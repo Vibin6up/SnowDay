@@ -186,14 +186,13 @@
   /* ---------- mugs, cups, bowl (merged per object, geometry cached by color) ---------- */
   function mugGeo(ctx, color) {
     const THREE = ctx.THREE;
-    return ctx.E.geo("co.mug2." + color, () => {
+    return ctx.E.geo("co.mug3." + color, () => {
       const B = merger(THREE), M = B.M, light = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35).getHex();
       B.add(new THREE.CylinderGeometry(0.26, 0.22, 0.48, 16), color, M(0, 0.24, 0), null, false);
       B.add(new THREE.CylinderGeometry(0.265, 0.255, 0.09, 16), 0xffffff, M(0, 0.28, 0), null, false);
       B.add(new THREE.TorusGeometry(0.245, 0.032, 6, 16), light, M(0, 0.48, 0, Math.PI / 2), null, false);
-      B.add(new THREE.CircleGeometry(0.225, 16), 0x6b3a22, M(0, 0.485, 0, -Math.PI / 2), null, false);
+      B.add(new THREE.CircleGeometry(0.225, 16), 0x4d2514, M(0, 0.485, 0, -Math.PI / 2), null, false);
       B.add(new THREE.TorusGeometry(0.12, 0.042, 6, 12, Math.PI), color, M(0.24, 0.25, 0, 0, 0, -Math.PI / 2), null, false);
-      [[-0.07, 0.03, 0.4, 0xffffff], [0.07, -0.04, 1.1, 0xffe3ec], [0.0, 0.08, 2.0, 0xffffff]].forEach(([x, z, r, c]) => B.add(new THREE.BoxGeometry(0.1, 0.08, 0.1), c, M(x, 0.51, z, 0.2, r, 0.1), null, false));
       return B.build();
     });
   }
@@ -245,13 +244,14 @@
       if (i >= 4) B.add(new THREE.SphereGeometry(0.0255, 6, 5), col, M(b.x, b.y, b.z), base, false);
     }
   }
-  /** Add a 3-tier whipped cream swirl with festive sprinkles into a merger builder. */
+  /** Add a 3-tier whipped cream swirl with creamy highlight shading and festive sprinkles. */
   function addWhipSwirl(THREE, B, M, cx, cy, cz, scale) {
     const base = M(cx, cy, cz, 0, 0, 0, scale, scale, scale);
-    B.add(new THREE.TorusGeometry(0.135, 0.066, 7, 14), 0xf2ebe2, M(0, 0.032, 0, Math.PI / 2), base, false);
-    B.add(new THREE.TorusGeometry(0.092, 0.054, 7, 14), 0xfffaf2, M(0.008, 0.092, 0.006, Math.PI / 2 + 0.08), base, false);
-    B.add(new THREE.SphereGeometry(0.068, 10, 7), 0xffffff, M(0, 0.148, 0), base, false);
+    B.add(new THREE.TorusGeometry(0.135, 0.066, 7, 14), 0xe9dac7, M(0, 0.032, 0, Math.PI / 2), base, false);
+    B.add(new THREE.TorusGeometry(0.092, 0.054, 7, 14), 0xfff3e4, M(0.008, 0.092, 0.006, Math.PI / 2 + 0.08), base, false);
+    B.add(new THREE.SphereGeometry(0.068, 10, 7), 0xfffcf6, M(0, 0.148, 0), base, false);
     B.add(new THREE.ConeGeometry(0.05, 0.105, 8), 0xffffff, M(0.008, 0.215, 0.008, 0, 0, -0.28), base, false);
+    B.add(new THREE.SphereGeometry(0.024, 6, 5), 0xffffff, M(-0.038, 0.165, 0.042), base, false);   // creamy highlight dot
     const spCol = [0xd93a48, 0x3fa56b, 0xffcf4a];
     for (let i = 0; i < 6; i++) {
       const a = i * 1.05 + 0.3, r = i % 2 ? 0.145 : 0.105, y = i % 2 ? 0.075 : 0.13;
@@ -374,6 +374,84 @@
   function softDot(E, w, inner, outer) {
     return E.canvasTex(w, w, (g) => { const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); r.addColorStop(0, inner); r.addColorStop(0.35, inner); r.addColorStop(1, outer); g.fillStyle = r; g.fillRect(0, 0, w, w); });
   }
+  function wispTex(E) {
+    return E.canvasTex(64, 64, (g) => {
+      const r1 = g.createRadialGradient(32, 34, 2, 32, 32, 30);
+      r1.addColorStop(0, "rgba(255,248,236,0.72)"); r1.addColorStop(0.42, "rgba(255,240,220,0.34)"); r1.addColorStop(1, "rgba(255,240,220,0)");
+      g.fillStyle = r1; g.fillRect(0, 0, 64, 64);
+      const r2 = g.createRadialGradient(23, 25, 1, 24, 26, 17);
+      r2.addColorStop(0, "rgba(255,255,255,0.45)"); r2.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = r2; g.fillRect(0, 0, 64, 64);
+      const r3 = g.createRadialGradient(41, 22, 1, 40, 23, 15);
+      r3.addColorStop(0, "rgba(255,246,232,0.38)"); r3.addColorStop(1, "rgba(255,246,232,0)");
+      g.fillStyle = r3; g.fillRect(0, 0, 64, 64);
+    });
+  }
+  function starHaloTex(E) {
+    return E.canvasTex(64, 64, (g) => {
+      const r = g.createRadialGradient(32, 32, 0, 32, 32, 31);
+      r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.28, "rgba(255,246,216,0.72)"); r.addColorStop(0.6, "rgba(255,232,175,0.22)"); r.addColorStop(1, "rgba(255,232,175,0)");
+      g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+      g.save(); g.translate(32, 32); g.fillStyle = "rgba(255,255,255,0.85)";
+      for (let i = 0; i < 2; i++) {
+        g.beginPath(); g.ellipse(0, 0, 24, 3.2, i * Math.PI / 2, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    });
+  }
+  // WebGL1 / Three.js r128 safe cocoa crema swirl + splash ripple shader (zero dFdx/dFdy/round/pow)
+  const COCOA_SWIRL_VERT = [
+    "attribute float aSplash;",
+    "varying vec2 vUv;",
+    "varying float vSplash;",
+    "void main() {",
+    "  vUv = uv;",
+    "  vSplash = aSplash;",
+    "  vec4 p = vec4(position, 1.0);",
+    "  #ifdef USE_INSTANCING",
+    "    p = instanceMatrix * p;",
+    "  #endif",
+    "  gl_Position = projectionMatrix * modelViewMatrix * p;",
+    "}"
+  ].join("\n");
+  const COCOA_SWIRL_FRAG = [
+    "uniform float uTime;",
+    "uniform float uCalm;",
+    "uniform float uLite;",
+    "varying vec2 vUv;",
+    "varying float vSplash;",
+    "void main() {",
+    "  vec2 q = vUv * 2.0 - 1.0;",
+    "  float r = length(q);",
+    "  float spd = mix(1.0, 0.14, uCalm);",
+    "  float t = uTime * spd;",
+    "  float ang = atan(q.y, q.x + 0.0001);",
+    "  float sw1 = 0.5 + 0.5 * sin(r * 13.0 - ang * 2.0 - t * 1.15);",
+    "  float sw2 = 0.5 + 0.5 * sin(r * 21.0 + ang * 3.0 + t * 0.7);",
+    "  float swirl = mix(sw1 * 0.65 + sw2 * 0.35, sw1, uLite);",
+    "  float edge = smoothstep(0.08, 0.92, r);",
+    "  vec3 deep = vec3(0.24, 0.105, 0.048);",
+    "  vec3 milk = vec3(0.49, 0.265, 0.14);",
+    "  vec3 crema = vec3(0.76, 0.53, 0.35);",
+    "  vec3 col = mix(deep, milk, swirl * (0.45 + 0.45 * (1.0 - edge * 0.5)));",
+    "  float froth = smoothstep(0.74, 0.97, r) * (0.72 + 0.28 * sin(ang * 7.0 + t * 0.35));",
+    "  col = mix(col, crema, froth * 0.52);",
+    "  vec2 hPos = vec2(-0.24 + sin(t * 0.65) * 0.08, 0.22 + cos(t * 0.5) * 0.06);",
+    "  float hd = length((q - hPos) * vec2(1.0, 1.35));",
+    "  float sheen = smoothstep(0.55, 0.0, hd) * 0.24;",
+    "  float glint = smoothstep(0.18, 0.0, length(q - vec2(-0.28, 0.26))) * 0.3;",
+    "  col += vec3(1.0, 0.93, 0.82) * (sheen + glint * (0.85 + 0.15 * sin(t * 1.8)));",
+    "  if (vSplash > 0.001 && vSplash < 1.0) {",
+    "    float rp = vSplash * 0.98;",
+    "    float d = r - rp;",
+    "    float ring = exp(-d * d * 120.0) * (1.0 - vSplash);",
+    "    float ring2 = exp(-(d + 0.14) * (d + 0.14) * 180.0) * (1.0 - vSplash) * 0.55;",
+    "    float amp = mix(1.0, 0.35, uCalm);",
+    "    col += vec3(0.98, 0.84, 0.66) * (ring + ring2) * 0.55 * amp;",
+    "  }",
+    "  gl_FragColor = vec4(col, 1.0);",
+    "}"
+  ].join("\n");
 
   /* ---------- HTML overlay (order bubble, marshmallow count, tap hint, flying coins) ---------- */
   const CSS = `
@@ -460,19 +538,48 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     /** walkTo that never resolves after the game ends (the player's kid keeps updating in the hub). */
     const walk = (k, x, z) => k.walkTo(x, z).then(() => (ctx.alive ? undefined : hang()));
 
+    const isCalm = () => !!(E.reduceMotion || (SD.save && SD.save.settings && SD.save.settings.calmMode));
+    const isLite = () => !!E.lite;
+    const ownedRes = [], timers = [];
+    let customerPool = null;
+    const own = (r) => { if (r) ownedRes.push(r); return r; };
+    const later = (fn, ms) => { const id = setTimeout(() => { const k = timers.indexOf(id); if (k >= 0) timers.splice(k, 1); fn(); }, ms); timers.push(id); return id; };
     injectCss();
     const layer = document.createElement("div"); layer.id = "coLayer";
     layer.innerHTML = `<div class="co-bub"></div><div class="co-count"><span class="n">0</span><span class="l">🍡 mallows</span></div><div class="co-hint">👇 Tap!</div>`;
     document.body.appendChild(layer); document.body.classList.add("co-on");   // co-on: the 4 build buttons stay on one row
     const bubEl = layer.querySelector(".co-bub"), countEl = layer.querySelector(".co-count"), countN = countEl.querySelector(".n"), hintEl = layer.querySelector(".co-hint");
     const flyers = [];
-    ctx.cocoa = { cleanup() { layer.remove(); document.body.classList.remove("co-on"); flyers.forEach((f) => f.remove()); if (A.hush) A.hush(); if (SD.Whiteboard) { if (SD.Whiteboard.close) SD.Whiteboard.close(); if (SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null); } if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(null); kid.root.position.y = 0; kid.speed = kidSpeed0; if (kid.pose) kid.pose(null); } };
+    ctx.cocoa = {
+      cleanup() {
+        layer.remove(); document.body.classList.remove("co-on");
+        flyers.forEach((f) => f.remove()); flyers.length = 0;
+        for (let i = 0; i < timers.length; i++) clearTimeout(timers[i]); timers.length = 0;
+        if (customerPool) for (let i = 0; i < customerPool.length; i++) {
+          const c = customerPool[i];
+          if (c.origMouth && c.kid && c.kid.look) { c.kid.look.mouth = c.origMouth; c.origMouth = null; }
+          if (c.kid && c.kid.body) c.kid.body.scale.set(1, 1, 1);
+          c.sipState = 0; c.sipT = 0;
+        }
+        for (let i = 0; i < ownedRes.length; i++) {
+          const r = ownedRes[i];
+          if (r && !(r.userData && r.userData.shared) && typeof r.dispose === "function") r.dispose();
+        }
+        ownedRes.length = 0;
+        if (A.hush) A.hush();
+        if (SD.Whiteboard) { if (SD.Whiteboard.close) SD.Whiteboard.close(); if (SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null); }
+        if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(null);
+        kid.root.position.y = 0; kid.speed = kidSpeed0; if (kid.pose) kid.pose(null);
+      }
+    };
 
     // materials: share E.mat when it is still plain Lambert (vertex colors / instancing), else our own Lambert
     let vmat = E.mat(0xffffff, { vertexColors: true });
-    if (vmat.type !== "MeshLambertMaterial") vmat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    if (vmat.type !== "MeshLambertMaterial") vmat = own(new THREE.MeshLambertMaterial({ vertexColors: true }));
     let mallowMat = E.mat(0xfffaf3);
-    if (mallowMat.type !== "MeshLambertMaterial") mallowMat = new THREE.MeshLambertMaterial({ color: 0xfffaf3 });
+    if (mallowMat.type !== "MeshLambertMaterial") mallowMat = own(new THREE.MeshLambertMaterial({ color: 0xfffaf3 }));
+    const ceramicMat = own(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 48, specular: 0xfff6ea }));
+    const whipMat = own(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 56, specular: 0xfff8e8, emissive: 0x160f09 }));
 
     /* ----- world ----- */
     // the shared look (FX-LOOK); mountains hazed toward a cool blue so their shade reads against the pale sky (R5 #6)
@@ -487,6 +594,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     ctx.add(ctx.Scenery.forest([[-9, -6, 1.3, 0], [-12.5, -2, 1.1, 1], [-7.5, -11, 1.5, 2], [-15, -8, 1.3, 0], [9.5, -8.5, 1.4, 1], [14, -4.5, 1.2, 0], [6.5, -13, 1.6, 2], [17, -10, 1.3, 1], [-10, 4, 1.0, 2], [-18, 2, 1.4, 0]]));
     ctx.add(ctx.Scenery.shadows([[-0.05, -0.55, 3.5, 1.5], [MENU[0], MENU[1] - 0.2, 0.95, 0.5], [SNOWMAN[0], SNOWMAN[1], 0.7], [4.55, 0, 0.22], [6.1, 0.75, 0.22], [7.6, 1.6, 0.22]]));
     // warm light: soft pools on the back wall, the counter and the snow, halos round the lanterns (ONE mesh, one texture)
+    let glowMat = null;
     {
       const P = [], UV = [], CL = [];
       const quad = (cx, cy, cz, w, h, flat, r, g, b) => {
@@ -497,79 +605,169 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       quad(-0.05, COUNTER_Y + 0.006, 0.08, 6.6, 1.5, true, 1, 0.9, 0.6);       // counter top
       quad(0.4, 0.035, 2.5, 11, 5, true, 1, 0.8, 0.5);                         // snow in front of the stand
       [[-2.68, 1], [2.58, 1]].forEach(([x]) => quad(x, LANTERN_Y + 0.03, 0.8, 1.7, 1.7, false, 1, 0.88, 0.5));
-      const gg = new THREE.BufferGeometry();
+      const gg = own(new THREE.BufferGeometry());
       gg.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); gg.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2)); gg.setAttribute("color", new THREE.Float32BufferAttribute(CL, 3));
-      const glow = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ map: softDot(E, 128, "rgba(255,255,255,.5)", "rgba(255,255,255,0)"), vertexColors: true, transparent: true, depthWrite: false, fog: false }));
+      const glowTex = own(softDot(E, 128, "rgba(255,255,255,.5)", "rgba(255,255,255,0)"));
+      glowMat = own(new THREE.MeshBasicMaterial({ map: glowTex, vertexColors: true, transparent: true, opacity: 1, depthWrite: false, fog: false }));
+      const glow = new THREE.Mesh(gg, glowMat);
       glow.renderOrder = 1; ctx.add(glow);
     }
     const sign = ctx.Scenery.sign("☕", "Hot Cocoa", 0xffe2b8, 2.4, 1.5); sign.position.set(-0.05, 4.7, -0.58); ctx.add(sign);
-    const menuTex = E.canvasTex(256, 320, drawMenu); menuTex.minFilter = THREE.LinearFilter;
-    const menu = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 1.7), new THREE.MeshBasicMaterial({ map: menuTex }));
+    const menuTex = own(E.canvasTex(256, 320, drawMenu)); menuTex.minFilter = THREE.LinearFilter;
+    const menu = new THREE.Mesh(own(new THREE.PlaneGeometry(1.44, 1.7)), own(new THREE.MeshBasicMaterial({ map: menuTex })));
     { const g = new THREE.Group(); g.position.set(MENU[0], 0, MENU[1]); g.rotation.y = MENU[2]; menu.position.set(0, 1.28, 0.1); menu.rotation.x = -0.17; g.add(menu); ctx.add(g); }
 
-    // string lights along the valance band, above the player's head: one Line + one Points (small, additive glow)
-    const BULBS = 21, bulbPos = new Float32Array(BULBS * 3), bulbCol = new Float32Array(BULBS * 3), bulbBase = [];
+    // string lights along the valance band, above the player's head: one Line + one Points (warm fairy-light star halo)
+    const BULBS = 21, bulbPos = new Float32Array(BULBS * 3), bulbCol = new Float32Array(BULBS * 3), bulbBase = new Float32Array(BULBS * 3), bulbPh = new Float32Array(BULBS);
     const swagY = (x) => { const seg = (x + 3.1) / 2.07, f = seg - Math.floor(seg); return 3.68 - Math.sin(f * Math.PI) * 0.14; };
     const linePts = [];
     for (let i = 0; i <= 60; i++) { const x = -3.1 + i / 60 * 6.2; linePts.push(x, swagY(x), 1.33); }
-    const lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute("position", new THREE.Float32BufferAttribute(linePts, 3));
-    ctx.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0x2a3550 })));
-    const bulbHex = [0xff5a5a, 0xffd23f, 0x5ad17a, 0x5aa9ff, 0xff8fd0];
-    for (let i = 0; i < BULBS; i++) { const x = -3.0 + i / (BULBS - 1) * 6.0; bulbPos.set([x, swagY(x) - 0.04, 1.35], i * 3); const c = new THREE.Color(bulbHex[i % 5]).lerp(new THREE.Color(0xffffff), 0.2); bulbBase.push(c.r, c.g, c.b); }
-    const bulbGeo = new THREE.BufferGeometry(); bulbGeo.setAttribute("position", new THREE.BufferAttribute(bulbPos, 3)); bulbGeo.setAttribute("color", new THREE.BufferAttribute(bulbCol, 3));
-    const bulbs = new THREE.Points(bulbGeo, new THREE.PointsMaterial({ size: 0.34, map: softDot(E, 64, "rgba(255,255,255,1)", "rgba(255,255,255,0)"), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const lineGeo = own(new THREE.BufferGeometry()); lineGeo.setAttribute("position", new THREE.Float32BufferAttribute(linePts, 3));
+    const lineMat = own(new THREE.LineBasicMaterial({ color: 0x2a3550 }));
+    ctx.add(new THREE.Line(lineGeo, lineMat));
+    const bulbHex = [0xff6a52, 0xffd24a, 0x62d982, 0x68b4ff, 0xff9bd2];
+    for (let i = 0; i < BULBS; i++) {
+      const x = -3.0 + i / (BULBS - 1) * 6.0;
+      bulbPos.set([x, swagY(x) - 0.04, 1.35], i * 3);
+      const c = new THREE.Color(bulbHex[i % 5]).lerp(new THREE.Color(0xfff5d8), 0.28);
+      bulbBase[i * 3] = c.r; bulbBase[i * 3 + 1] = c.g; bulbBase[i * 3 + 2] = c.b;
+      bulbPh[i] = i * 1.73 + (i % 3) * 0.9;
+    }
+    const bulbGeo = own(new THREE.BufferGeometry()); bulbGeo.setAttribute("position", new THREE.BufferAttribute(bulbPos, 3)); bulbGeo.setAttribute("color", new THREE.BufferAttribute(bulbCol, 3));
+    const bulbTex = own(starHaloTex(E));
+    const bulbs = new THREE.Points(bulbGeo, own(new THREE.PointsMaterial({ size: 0.44, map: bulbTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
     ctx.add(bulbs);
 
-    // steam: one Points system; emitters = pot + each mug/cup on the counter + 16 burst puffs for drink garnishes
-    const STEAM = 60, STEAM_BASE = 44;
-    const stPos = new Float32Array(STEAM * 3), stCol = new Float32Array(STEAM * 3), stX = new Float32Array(STEAM), stVx = new Float32Array(STEAM), stVz = new Float32Array(STEAM), stLife = new Float32Array(STEAM), stEm = new Int8Array(STEAM);
-    const steamGeo = new THREE.BufferGeometry(); steamGeo.setAttribute("position", new THREE.BufferAttribute(stPos, 3)); steamGeo.setAttribute("color", new THREE.BufferAttribute(stCol, 3));
-    const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ size: 0.5, map: softDot(E, 64, "rgba(255,255,255,.6)", "rgba(255,255,255,0)"), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    // pooled steam: curling warm wisps from pot + 4 mugs + big cup + active held mug + burst puffs (zero per-frame alloc)
+    const STEAM = 88, STEAM_BASE = 64;
+    const stPos = new Float32Array(STEAM * 3), stCol = new Float32Array(STEAM * 3), stX = new Float32Array(STEAM), stZ0 = new Float32Array(STEAM), stPhase = new Float32Array(STEAM), stAmp = new Float32Array(STEAM), stVx = new Float32Array(STEAM), stVz = new Float32Array(STEAM), stLife = new Float32Array(STEAM), stEm = new Int8Array(STEAM);
+    const stTmpV = new THREE.Vector3();
+    const steamGeo = own(new THREE.BufferGeometry()); steamGeo.setAttribute("position", new THREE.BufferAttribute(stPos, 3)); steamGeo.setAttribute("color", new THREE.BufferAttribute(stCol, 3));
+    const steamTex = own(wispTex(E));
+    const steam = new THREE.Points(steamGeo, own(new THREE.PointsMaterial({ size: 0.62, map: steamTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })));
     steam.frustumCulled = false; ctx.add(steam);
     for (let i = 0; i < STEAM; i++) {
       stPos[i * 3 + 1] = -50;
-      if (i < STEAM_BASE) { stLife[i] = Math.random() * 1.6; stEm[i] = i < 20 ? -1 : (i - 20) % 5; }
+      stPhase[i] = Math.random() * 6.283;
+      stAmp[i] = 0.14 + Math.random() * 0.14;
+      if (i < STEAM_BASE) { stLife[i] = Math.random() * 1.7; stEm[i] = i < 20 ? -1 : (i - 20) % 6; }
       else { stLife[i] = -1; stEm[i] = 99; }
     }
     function steamPuff(x, y, z) {
-      for (let i = STEAM_BASE; i < STEAM; i++) {
-        const a = ((i - STEAM_BASE) / (STEAM - STEAM_BASE)) * Math.PI * 2 + Math.random() * 0.35;
-        const sp = 0.18 + Math.random() * 0.24;
+      const cap = isLite() ? STEAM_BASE + 12 : STEAM;
+      for (let i = STEAM_BASE; i < cap; i++) {
+        const a = ((i - STEAM_BASE) / (cap - STEAM_BASE)) * Math.PI * 2 + Math.random() * 0.35;
+        const sp = (isCalm() ? 0.1 : 0.18) + Math.random() * (isCalm() ? 0.12 : 0.24);
         stLife[i] = Math.random() * 0.08;
         stPos[i * 3] = x + Math.cos(a) * 0.08; stPos[i * 3 + 1] = y; stPos[i * 3 + 2] = z + Math.sin(a) * 0.08;
         stVx[i] = Math.cos(a) * sp; stVz[i] = Math.sin(a) * sp;
       }
     }
 
+    // unified pooled micro-particles (0 splash droplets, 1 creamy whip glint, 2 VIP golden sparkles; reuses bulbTex = 0 extra tex)
+    const SPARKS = 54;
+    const spPos = new Float32Array(SPARKS * 3), spCol = new Float32Array(SPARKS * 3);
+    const spVx = new Float32Array(SPARKS), spVy = new Float32Array(SPARKS), spVz = new Float32Array(SPARKS);
+    const spLife = new Float32Array(SPARKS), spMax = new Float32Array(SPARKS), spGrav = new Float32Array(SPARKS);
+    const spKind = new Uint8Array(SPARKS);
+    for (let i = 0; i < SPARKS; i++) { spPos[i * 3 + 1] = -50; spLife[i] = -1; }
+    const sparkGeo = own(new THREE.BufferGeometry());
+    sparkGeo.setAttribute("position", new THREE.BufferAttribute(spPos, 3));
+    sparkGeo.setAttribute("color", new THREE.BufferAttribute(spCol, 3));
+    const sparkMat = own(new THREE.PointsMaterial({ size: 0.34, map: bulbTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const sparkFx = new THREE.Points(sparkGeo, sparkMat);
+    sparkFx.frustumCulled = false; sparkFx.visible = false; sparkFx.renderOrder = 3; ctx.add(sparkFx);
+    let spCursor = 0;
+    function spawnSparks(x, y, z, count, kind) {
+      let n = count;
+      if (isLite()) n = Math.max(1, Math.ceil(n * 0.5));
+      if (isCalm()) n = Math.max(1, Math.ceil(n * 0.45));
+      for (let j = 0; j < n; j++) {
+        const i = spCursor; spCursor = (spCursor + 1) % SPARKS;
+        const a = (j / n) * 6.283 + Math.random() * 0.65;
+        spKind[i] = kind;
+        spLife[i] = 0;
+        if (kind === 0) {
+          const sp = 0.42 + Math.random() * 0.48;
+          spPos[i * 3] = x + Math.cos(a) * 0.06; spPos[i * 3 + 1] = y; spPos[i * 3 + 2] = z + Math.sin(a) * 0.06;
+          spVx[i] = Math.cos(a) * sp; spVy[i] = 1.35 + Math.random() * 0.85; spVz[i] = Math.sin(a) * sp;
+          spGrav[i] = 6.8; spMax[i] = 0.34 + Math.random() * 0.16;
+        } else if (kind === 1) {
+          const sp = 0.22 + Math.random() * 0.3;
+          spPos[i * 3] = x + Math.cos(a) * 0.14; spPos[i * 3 + 1] = y + Math.random() * 0.08; spPos[i * 3 + 2] = z + Math.sin(a) * 0.14;
+          spVx[i] = Math.cos(a) * sp; spVy[i] = 0.35 + Math.random() * 0.42; spVz[i] = Math.sin(a) * sp;
+          spGrav[i] = 0.25; spMax[i] = 0.48 + Math.random() * 0.2;
+        } else {
+          const sp = 0.45 + Math.random() * 0.72;
+          spPos[i * 3] = x + Math.cos(a) * 0.28; spPos[i * 3 + 1] = y + (Math.random() - 0.3) * 0.35; spPos[i * 3 + 2] = z + Math.sin(a) * 0.22;
+          spVx[i] = Math.cos(a) * sp; spVy[i] = (isCalm() ? 0.5 : 0.9) + Math.random() * 1.05; spVz[i] = Math.sin(a) * sp * 0.5;
+          spGrav[i] = 0.85; spMax[i] = 0.9 + Math.random() * 0.45;
+        }
+      }
+      sparkFx.visible = true;
+    }
+
     // answer tags: one plane per slot, all in one geometry + one canvas atlas
     const tagCv = document.createElement("canvas"); tagCv.width = 1024; tagCv.height = 256;
-    const tagTex = new THREE.CanvasTexture(tagCv); tagTex.anisotropy = 4;
-    const tagGeo = new THREE.BufferGeometry(), tagP = new Float32Array(4 * 6 * 3), tagUV = new Float32Array(4 * 6 * 2);
+    const tagTex = own(new THREE.CanvasTexture(tagCv)); tagTex.anisotropy = 4;
+    const tagGeo = own(new THREE.BufferGeometry()), tagP = new Float32Array(4 * 6 * 3), tagUV = new Float32Array(4 * 6 * 2);
     for (let i = 0; i < 4; i++) { const u0 = i / 4, u1 = (i + 1) / 4, v0 = 0.25, v1 = 1; tagUV.set([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1], i * 12); }
     tagGeo.setAttribute("position", new THREE.BufferAttribute(tagP, 3)); tagGeo.setAttribute("uv", new THREE.BufferAttribute(tagUV, 2));
     tagGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, TAG_Y, TAG_Z), 5);
-    const tags = new THREE.Mesh(tagGeo, new THREE.MeshBasicMaterial({ map: tagTex, transparent: true }));
+    const tags = new THREE.Mesh(tagGeo, own(new THREE.MeshBasicMaterial({ map: tagTex, transparent: true })));
     tags.visible = false; ctx.add(tags);
 
     // invisible tap boxes (one per slot), big enough for small fingers: mug + tag
-    const hitGeo = new THREE.BoxGeometry(1.22, 1.85, 1.3), hitMat = new THREE.MeshBasicMaterial();
+    const hitGeo = own(new THREE.BoxGeometry(1.22, 1.85, 1.3)), hitMat = own(new THREE.MeshBasicMaterial());
     const hits = [0, 1, 2, 3].map((i) => { const h = new THREE.Mesh(hitGeo, hitMat); h.visible = false; h.userData.slot = i; ctx.add(h); return h; });
 
-    // mug pool (6: four on the counter while a leaving customer still holds one)
+    // mug pool (6: four on the counter while a leaving customer still holds one) + ceramic gloss
     const mugs = [];
-    for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(mugGeo(ctx, MUG_COLORS[i]), vmat); m.visible = false; m.userData = { free: true, handScale: 0.85, kind: "mug", top: null, straw: null, hasStraw: false }; ctx.add(m); mugs.push(m); }
+    for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(mugGeo(ctx, MUG_COLORS[i]), ceramicMat); m.visible = false; m.userData = { free: true, handScale: 0.85, kind: "mug", idx: i, top: null, straw: null, hasStraw: false }; ctx.add(m); mugs.push(m); }
     // big cups with marshmallow heaps (2 for the same reason)
     const SPOTS = mallowSpots(), mallowGeo = E.geo("co.mallow2", () => new THREE.BoxGeometry(0.145, 0.12, 0.145));
     const tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), te = new THREE.Euler(), tv = new THREE.Vector3(), ts = new THREE.Vector3(1, 1, 1);
-    const cups = [0, 1].map(() => {
-      const g = new THREE.Group(); g.add(new THREE.Mesh(cupGeo(ctx), vmat));
-      const inst = new THREE.InstancedMesh(mallowGeo, mallowMat, MAX_BUILD); inst.frustumCulled = false; inst.count = 0;
-      SPOTS.forEach((s, i) => { te.set(0.25 * (i % 3 - 1), s[3], 0.2); tq.setFromEuler(te); tv.set(s[0], s[1], s[2]); tm.compose(tv, tq, ts); inst.setMatrixAt(i, tm); });
-      g.add(inst); g.visible = false; g.userData = { free: true, handScale: 0.55, kind: "cup", inst, top: null, straw: null, hasStraw: false }; ctx.add(g); return g;
+    const tmpM1 = new THREE.Matrix4(), tmpM2 = new THREE.Matrix4(), tmpV1 = new THREE.Vector3(), tmpQ1 = new THREE.Quaternion(), tmpS1 = new THREE.Vector3(1, 1, 1);
+    const cups = [0, 1].map((i) => {
+      const g = new THREE.Group(); g.add(new THREE.Mesh(cupGeo(ctx), ceramicMat));
+      const inst = own(new THREE.InstancedMesh(mallowGeo, mallowMat, MAX_BUILD)); inst.frustumCulled = false; inst.count = 0;
+      SPOTS.forEach((s, j) => { te.set(0.25 * (j % 3 - 1), s[3], 0.2); tq.setFromEuler(te); tv.set(s[0], s[1], s[2]); tm.compose(tv, tq, ts); inst.setMatrixAt(j, tm); });
+      g.add(inst); g.visible = false; g.userData = { free: true, handScale: 0.55, kind: "cup", idx: i, inst, top: null, straw: null, hasStraw: false }; ctx.add(g); return g;
     });
-    // Whipped Cream + Candy Cane toppers (shared merged geometry, pooled and only drawn on served mugs/cups)
-    const pickTops = [0, 1, 2].map(() => { const m = new THREE.Mesh(pickTopGeo(ctx), vmat); m.visible = false; m.userData = { free: true }; ctx.add(m); return m; });
-    const cupTops = [0, 1].map(() => { const m = new THREE.Mesh(cupTopGeo(ctx), vmat); m.visible = false; m.userData = { free: true }; ctx.add(m); return m; });
+    // ONE InstancedMesh for ALL cocoa swirls (0 = stove pot, 1..6 = mugs[0..5], 7..8 = cups[0..1]; 1 draw call, 0 textures!)
+    const SWIRL_COUNT = 9, splashArr = new Float32Array(SWIRL_COUNT);
+    const swirlSplashAttr = new THREE.InstancedBufferAttribute(splashArr, 1);
+    const swirlGeo = own(new THREE.CircleGeometry(1, 20)); swirlGeo.rotateX(-Math.PI / 2); swirlGeo.setAttribute("aSplash", swirlSplashAttr);
+    const cocoaSwirlMat = own(new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uCalm: { value: 0 }, uLite: { value: 0 } },
+      vertexShader: COCOA_SWIRL_VERT,
+      fragmentShader: COCOA_SWIRL_FRAG
+    }));
+    const swirlInst = own(new THREE.InstancedMesh(swirlGeo, cocoaSwirlMat, SWIRL_COUNT));
+    swirlInst.frustumCulled = false; ctx.add(swirlInst);
+    function triggerSplash(slot) { splashArr[slot] = 0.002; }
+    // ONE InstancedMesh for ALL pick-mode floating marshmallows (6 mugs x 3 = 18 max; reuses mallowGeo/mallowMat!)
+    const MUG_MALLOW_OFF = [[-0.072, 0.515, 0.032, 0.4], [0.072, 0.515, -0.042, 1.15], [0.0, 0.515, 0.082, 2.05]];
+    const mugMallows = own(new THREE.InstancedMesh(mallowGeo, mallowMat, 18));
+    mugMallows.frustumCulled = false; mugMallows.count = 0; ctx.add(mugMallows);
+    const mmY = new Float32Array(18), mmV = new Float32Array(18), mmSq = new Float32Array(18), mmSqV = new Float32Array(18), mmSplashed = new Uint8Array(18);
+    // bouncy spring physics for cocoaBuild cup marshmallows (20 slots, zero alloc)
+    const cupMY = new Float32Array(MAX_BUILD), cupMV = new Float32Array(MAX_BUILD), cupMSq = new Float32Array(MAX_BUILD), cupMSqV = new Float32Array(MAX_BUILD), cupMSplashed = new Uint8Array(MAX_BUILD);
+    const trayPop = new Float32Array(MAX_BUILD);
+    let cupDirty = false;
+    function dropMugMallows(mi, high) {
+      for (let k = 0; k < 3; k++) {
+        const idx = mi * 3 + k;
+        mmY[idx] = high ? (0.34 + k * 0.09) : 0.11;
+        mmV[idx] = high ? -0.75 : 1.15;
+        mmSq[idx] = high ? 0.24 : -0.18;
+        mmSqV[idx] = 0;
+        mmSplashed[idx] = high ? 0 : 1;
+      }
+    }
+    // Whipped Cream + Candy Cane toppers (shared merged geometry + creamy glossy whipMat, pooled)
+    const pickTops = [0, 1, 2].map(() => { const m = new THREE.Mesh(pickTopGeo(ctx), whipMat); m.visible = false; m.userData = { free: true }; ctx.add(m); return m; });
+    const cupTops = [0, 1].map(() => { const m = new THREE.Mesh(cupTopGeo(ctx), whipMat); m.visible = false; m.userData = { free: true }; ctx.add(m); return m; });
     // Striped peppermint straws (pooled, attached to ~45% of mugs/cups)
     const sGeo = strawGeo(ctx);
     const straws = [0, 1, 2, 3, 4, 5].map(() => { const m = new THREE.Mesh(sGeo, vmat); m.visible = false; m.userData = { free: true }; ctx.add(m); return m; });
@@ -595,19 +793,20 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       if (!tp) return null;
       tp.userData.free = false; tp.position.set(0, 0, 0); tp.rotation.set(0, 0, 0); tp.scale.setScalar(0.01); tp.visible = true;
       o.add(tp); o.userData.top = tp;
-      tween(0.28, (k) => {
+      spawnSparks(o.position.x, o.position.y + (o.userData.kind === "cup" ? 0.92 : 0.72), o.position.z + 0.08, isCalm() ? 2 : 6, 1);
+      thumpObj(o, isCalm() ? 0.02 : 0.065, 0.28);
+      tween(0.32, (k) => {
         if (o.userData.top !== tp) return;
-        const s = k < 0.7 ? (k / 0.7) * 1.18 : 1.18 - ((k - 0.7) / 0.3) * 0.18;
-        tp.scale.setScalar(Math.max(0.01, s));
+        applyPopSettle(tp, k, 1.24);
       });
       return tp;
     }
-    const bowl = new THREE.Mesh(bowlGeo(ctx), vmat); bowl.position.set(BOWL_X, COUNTER_Y, MUG_Z); bowl.visible = false; ctx.add(bowl);
-    const bowlHit = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.4, 1.4), hitMat); bowlHit.position.set(BOWL_X, COUNTER_Y + 0.4, 0.3); bowlHit.visible = false; ctx.add(bowlHit);
-    const cupHit = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.9, 1.4), hitMat); cupHit.position.set(CUP_X, COUNTER_Y + 0.5, 0.3); cupHit.visible = false; ctx.add(cupHit);
+    const bowl = new THREE.Mesh(bowlGeo(ctx), ceramicMat); bowl.position.set(BOWL_X, COUNTER_Y, MUG_Z); bowl.visible = false; ctx.add(bowl);
+    const bowlHit = new THREE.Mesh(own(new THREE.BoxGeometry(1.3, 1.4, 1.4)), hitMat); bowlHit.position.set(BOWL_X, COUNTER_Y + 0.4, 0.3); bowlHit.visible = false; ctx.add(bowlHit);
+    const cupHit = new THREE.Mesh(own(new THREE.BoxGeometry(1.4, 1.9, 1.4)), hitMat); cupHit.position.set(CUP_X, COUNTER_Y + 0.5, 0.3); cupHit.visible = false; ctx.add(cupHit);
     const buildHits = [bowlHit, cupHit];
     // ten-frame tray on the counter front (build mode only): one textured plane + one InstancedMesh of 20 marshmallows
-    const trayTex = E.canvasTex(1024, 256, (g) => {
+    const trayTex = own(E.canvasTex(1024, 256, (g) => {
       const ppu = 1024 / TRAY.w, m = TRAY.m * ppu, gp = TRAY.gap * ppu, cw = TRAY_CELL * ppu, fw = cw * 5, top = (256 - cw * 2) / 2;
       rr(g, 2, 2, 1020, 252, 34); g.fillStyle = "#5a3a22"; g.fill();
       rr(g, 9, 9, 1006, 238, 28); g.fillStyle = "#c98a55"; g.fill();
@@ -616,32 +815,56 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         rr(g, x0 - 7, top - 7, fw + 14, cw * 2 + 14, 16); g.fillStyle = "#1d2b4f"; g.fill();
         for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++) { rr(g, x0 + c * cw + 4, top + r * cw + 4, cw - 8, cw - 8, 10); g.fillStyle = f ? "#9fb3d6" : "#a9b8d4"; g.fill(); }
       }
-    });
-    const tray = new THREE.Mesh(new THREE.PlaneGeometry(TRAY.w, TRAY.h), new THREE.MeshBasicMaterial({ map: trayTex }));
+    }));
+    const tray = new THREE.Mesh(own(new THREE.PlaneGeometry(TRAY.w, TRAY.h)), own(new THREE.MeshBasicMaterial({ map: trayTex })));
     tray.position.set(TRAY.x, TRAY.y, TRAY.z); tray.visible = false; ctx.add(tray);
     const trayGeo = E.geo("co.traymallow", () => new THREE.BoxGeometry(0.19, 0.17, 0.12));
-    const trayInst = new THREE.InstancedMesh(trayGeo, mallowMat, MAX_BUILD); trayInst.frustumCulled = false; trayInst.count = 0; trayInst.visible = false; ctx.add(trayInst);
+    const trayInst = own(new THREE.InstancedMesh(trayGeo, mallowMat, MAX_BUILD)); trayInst.frustumCulled = false; trayInst.count = 0; trayInst.visible = false; ctx.add(trayInst);
     /** World position of tray cell i (0-9 fill the left ten-frame row by row, 10-19 the right one). */
     const cellPos = (i, out) => {
       const f = i >= 10 ? 1 : 0, j = i % 10, r = j >= 5 ? 1 : 0, c = j % 5;
       return out.set(TRAY.x - TRAY.w / 2 + TRAY.m + f * (5 * TRAY_CELL + TRAY.gap) + (c + 0.5) * TRAY_CELL, TRAY.y + TRAY_CELL * (r ? -0.5 : 0.5), TRAY.z + 0.07);
     };
     const tsZero = new THREE.Vector3(0.001, 0.001, 0.001);
-    const placeCell = (i) => { cellPos(i, tv); te.set(0.1, 0.12 * ((i * 7) % 3 - 1), 0.08 * ((i * 5) % 3 - 1)); tq.setFromEuler(te); tm.compose(tv, tq, ts); trayInst.setMatrixAt(i, tm); };
+    const placeCell = (i, sc) => { cellPos(i, tv); te.set(0.1, 0.12 * ((i * 7) % 3 - 1), 0.08 * ((i * 5) % 3 - 1)); tq.setFromEuler(te); const s = sc == null ? 1 : sc; tmpS1.set(s, s, s); tm.compose(tv, tq, tmpS1); trayInst.setMatrixAt(i, tm); };
     for (let i = 0; i < MAX_BUILD; i++) placeCell(i);
 
     // green glow halo behind the right mug
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshBasicMaterial({ map: softDot(E, 128, "rgba(47,138,87,.8)", "rgba(47,138,87,0)"), transparent: true, depthWrite: false }));
+    const haloTex = own(softDot(E, 128, "rgba(47,138,87,.8)", "rgba(47,138,87,0)"));
+    const halo = new THREE.Mesh(own(new THREE.PlaneGeometry(1.7, 1.7)), own(new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, depthWrite: false })));
     halo.visible = false; ctx.add(halo);
 
-    // hearts that float up from a happy customer (one Points; drawn only during a burst)
-    const HEARTS = 7, hPos = new Float32Array(HEARTS * 3), hSeed = [];
-    const heartGeo = new THREE.BufferGeometry(); heartGeo.setAttribute("position", new THREE.BufferAttribute(hPos, 3));
-    const heartTex = E.canvasTex(64, 64, (g) => { g.fillStyle = "#ffffff"; heartPath(g, 32, 33, 20); g.fillStyle = "#ff5a7a"; heartPath(g, 32, 33, 16); g.fillStyle = "rgba(255,255,255,.75)"; g.beginPath(); g.arc(23, 25, 4, 0, Math.PI * 2); g.fill(); });
-    const hearts = new THREE.Points(heartGeo, new THREE.PointsMaterial({ size: 1.3, map: heartTex, transparent: true, depthWrite: false, alphaTest: 0.02 }));
+    // hearts that float up from a happy customer (one Points, zero per-frame alloc; richer golden tint for VIPs)
+    const HEARTS = 10, hPos = new Float32Array(HEARTS * 3), hCol = new Float32Array(HEARTS * 3);
+    const hSeedA = new Float32Array(HEARTS), hSeedS = new Float32Array(HEARTS), hSeedD = new Float32Array(HEARTS);
+    const heartGeo = own(new THREE.BufferGeometry());
+    heartGeo.setAttribute("position", new THREE.BufferAttribute(hPos, 3));
+    heartGeo.setAttribute("color", new THREE.BufferAttribute(hCol, 3));
+    const heartTex = own(E.canvasTex(64, 64, (g) => {
+      g.fillStyle = "#ffffff"; heartPath(g, 32, 33, 21);
+      g.fillStyle = "#ff5a7a"; heartPath(g, 32, 33, 17);
+      g.fillStyle = "#ff9bb5"; heartPath(g, 29, 29, 8);
+      g.fillStyle = "rgba(255,255,255,.85)"; g.beginPath(); g.arc(23, 24, 4.2, 0, Math.PI * 2); g.fill();
+    }));
+    const hearts = new THREE.Points(heartGeo, own(new THREE.PointsMaterial({ size: 1.38, map: heartTex, vertexColors: true, transparent: true, depthWrite: false, alphaTest: 0.02 })));
     hearts.frustumCulled = false; hearts.visible = false; hearts.renderOrder = 3; ctx.add(hearts);
-    let heartT = -1; const heartAt = [0, 0, 0];
-    function heartBurst(x, y, z) { heartAt[0] = x; heartAt[1] = y; heartAt[2] = z; heartT = 0; hSeed.length = 0; for (let i = 0; i < HEARTS; i++) hSeed.push(Math.random() * 6.28, 0.55 + Math.random() * 0.6, Math.random() * 0.2); hearts.visible = true; }
+    let heartT = -1, heartN = HEARTS, heartVip = false; const heartAt = [0, 0, 0];
+    function heartBurst(x, y, z, isVip) {
+      heartAt[0] = x; heartAt[1] = y; heartAt[2] = z; heartT = 0; heartVip = !!isVip;
+      heartN = isCalm() ? 5 : (heartVip ? HEARTS : 8);
+      for (let i = 0; i < HEARTS; i++) {
+        hSeedA[i] = (i / heartN) * 6.283 + Math.random() * 0.6;
+        hSeedS[i] = (isCalm() ? 0.36 : 0.58) + Math.random() * (heartVip ? 0.68 : 0.52);
+        hSeedD[i] = Math.random() * 0.24;
+        if (i >= heartN) { hPos[i * 3 + 1] = -50; hCol[i * 3] = hCol[i * 3 + 1] = hCol[i * 3 + 2] = 0; }
+        else if (heartVip && i % 3 === 0) { hCol[i * 3] = 1.0; hCol[i * 3 + 1] = 0.88; hCol[i * 3 + 2] = 0.36; }
+        else if (i % 2 === 1) { hCol[i * 3] = 1.0; hCol[i * 3 + 1] = 0.78; hCol[i * 3 + 2] = 0.86; }
+        else { hCol[i * 3] = 1.0; hCol[i * 3 + 1] = 1.0; hCol[i * 3 + 2] = 1.0; }
+      }
+      heartGeo.attributes.color.needsUpdate = true;
+      hearts.material.size = heartVip ? 1.56 : 1.38;
+      hearts.visible = true;
+    }
 
     // tip jar: glass, a stack of coins that grows with every tip, a "TIPS" tag; two coins that hop in
     const jar = new THREE.Group(); jar.position.set(JAR[0], COUNTER_Y + 0.03, JAR[1]); ctx.add(jar);
@@ -700,13 +923,14 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     // only ~2k fewer triangles per kid; the scene stays under budget (~72 calls / ~41k triangles with 4 customers)
     // G-56: on the Fastest level (E.lite) the four customers were half of the scene's triangles, so there they take the lighter cut
     const CUST_LOD = E.lite ? 1 : 0;
-    const pool = [0, 1, 2, 3].map(() => { const k = new SD.Kid.Kid(customerLook(false), { parent: E.world, lod: CUST_LOD }); k.root.visible = false; k.speed = 2.8 * TS; return { kid: k, busy: false, held: null, drink: 0, reach: 0, name: "", vip: false, fid: 2 }; });
+    const pool = [0, 1, 2, 3].map(() => { const k = new SD.Kid.Kid(customerLook(false), { parent: E.world, lod: CUST_LOD }); k.root.visible = false; k.speed = 2.8 * TS; return { kid: k, busy: false, held: null, drink: 0, reach: 0, name: "", vip: false, fid: 2, origMouth: null, sipState: 0, sipT: 0 }; });
+    customerPool = pool;
     const line = [];
     let spawned = 0;
     function spawn() {
       const c = pool.find((p) => !p.busy); if (!c || spawned >= SHIFT) return null;
       const orderIdx = spawned;
-      spawned++; c.busy = true; c.name = U.pick(NAMES); c.vip = vipIndices.has(orderIdx); c.kid.setLook(customerLook(c.vip));
+      spawned++; c.busy = true; c.name = U.pick(NAMES); c.vip = vipIndices.has(orderIdx); c.origMouth = null; c.sipState = 0; c.sipT = 0; c.kid.setLook(customerLook(c.vip));
       c.kid.place(SPOT.spawn[0], SPOT.spawn[1], -2.4); c.kid.root.visible = true;
       line.push(c); c.fid = U.rand(2, 4);
       const q = line.length > 2 ? SPOT.queue2 : SPOT.queue;       // line[0] is at (or on the way to) the counter
@@ -723,42 +947,83 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       await walk(c.kid, SPOT.exit1[0], SPOT.exit1[1]);
       await walk(c.kid, SPOT.exit2[0], SPOT.exit2[1]);
       c.kid.root.visible = false; if (c.held) { release(c.held); c.held = null; }
+      if (c.origMouth && c.kid.look) { c.kid.look.mouth = c.origMouth; c.origMouth = null; }
+      c.sipState = 0; c.sipT = 0;
       c.busy = false;
     }
 
-    /* ----- tweens (game time) ----- */
+    /* ----- tweens & cozy squash-stretch (game time) ----- */
     const tweens = [];
     const tween = (dur, fn) => new Promise((res) => tweens.push({ t: 0, dur: dur / TS, fn, res }));
+    function applyPopSettle(o, k, peak) {
+      if (isCalm()) { o.scale.setScalar(Math.max(0.01, ease(k))); return; }
+      const pk = peak || 1.2;
+      let sy, sxz;
+      if (k < 0.45) { const p = k / 0.45; const e = p * p * (3 - 2 * p); sy = 0.01 + e * (pk - 0.01); sxz = 0.01 + e * (0.91 - 0.01); }
+      else if (k < 0.72) { const p = (k - 0.45) / 0.27; sy = U.lerp(pk, 0.89, p); sxz = U.lerp(0.91, 1.09, p); }
+      else { const p = (k - 0.72) / 0.28; const e = 1 - (1 - p) * (1 - p); sy = U.lerp(0.89, 1, e); sxz = U.lerp(1.09, 1, e); }
+      o.scale.set(Math.max(0.01, sxz), Math.max(0.01, sy), Math.max(0.01, sxz));
+    }
+    function thumpObj(o, amp, dur) {
+      if (!o || o.parent !== E.world) return;
+      const a = isCalm() ? amp * 0.35 : amp;
+      tween(dur || 0.24, (k) => {
+        if (o.parent !== E.world || o.userData.moving) return;
+        const w = Math.sin(k * Math.PI * 2.2) * (1 - k) * a;
+        o.scale.set(1 + w * 0.65, 1 - w, 1 + w * 0.65);
+      });
+    }
 
     /* ----- per-frame ----- */
     const HOLD_DOWN = 0.19, HOLD_FWD = 0.2, holdV = new THREE.Vector3();   // held mug / cup: half its height, mitten to its middle
     const pv = new THREE.Vector3(), sp = { x: 0, y: 0, behind: false }, last = { tr: null, bx: -1, by: -1, cx: -1, cy: -1, hx: -1, hy: -1 };
-    let bubTarget = null, bubH = 120, bubW = 300, haloOn = null, haloT = 0;
+    let bubTarget = null, bubH = 120, bubW = 300, haloOn = null, haloT = 0, lastBulbCalm = false, lastHeldCup = null;
     function toScr(x, y, z) { pv.set(x, y, z); return E.toScreen(pv, sp); }   // fills sp (no allocation)
     let shiftT = 0, lastMin = -1;
     ctx.every((dt, t) => {
-      const gdt = dt * TS;
+      const gdt = dt * TS, calm = isCalm(), lite = isLite();
+      const sDt = Math.min(0.05, dt);
       for (let i = tweens.length - 1; i >= 0; i--) { const w = tweens[i]; w.t += dt; const k = Math.min(1, w.t / w.dur); w.fn(k); if (k >= 1) { tweens.splice(i, 1); w.res(); } }
+      lastHeldCup = null;
       for (let i = 0; i < pool.length; i++) {
         const c = pool[i]; if (!c.kid.root.visible) continue;
         c.kid.update(gdt);
         const arm = c.kid.arms[1];
         if (c.reach > 0) { c.reach -= gdt; arm.rotation.x = -1.3 * Math.min(1, c.reach / 0.25, (0.8 - c.reach) / 0.25); }
         if (c.held) {
+          if (c.drink > 0) lastHeldCup = c.held;
           let tilt = 0;
           if (c.drink > 0) {
+            if (c.sipState === 0) {
+              c.origMouth = c.kid.look ? c.kid.look.mouth : "smile";
+              c.sipState = 1; c.sipT = 0;
+              if (c.kid.look && c.kid.redrawFace) { c.kid.look.mouth = "small"; c.kid.redrawFace(); }
+            }
+            c.sipT += gdt;
             c.drink -= gdt;
             const env = Math.max(0, Math.min(1, (1.7 - c.drink) / 0.35, c.drink / 0.35));
+            const nod = calm ? 0 : Math.sin(c.sipT * 9.5) * 0.032;
             arm.rotation.x = -0.55 - 1.48 * env;
             arm.rotation.z = -0.26 * env;
             tilt = (c.held.userData.hasStraw ? -0.22 : -0.45) * env;
-            if (c.kid.head) c.kid.head.rotation.x = -0.14 * env;
+            if (c.kid.head) c.kid.head.rotation.x = (-0.16 + nod) * env;
+            if (c.kid.body && !calm) {
+              c.kid.body.scale.x *= 1 + 0.032 * env;
+              c.kid.body.scale.y *= 1 - 0.026 * env;
+              c.kid.body.scale.z *= 1 + 0.032 * env;
+            }
+          } else {
+            if (c.sipState === 1) {
+              c.sipState = 2;
+              if (c.kid.look && c.kid.redrawFace) { c.kid.look.mouth = "grin"; c.kid.redrawFace(); }
+            }
+            if (!c.kid.goal) arm.rotation.x = -0.55;
+            else arm.rotation.x = arm.rotation.x * 0.5 - 0.4;
           }
-          else if (!c.kid.goal) arm.rotation.x = -0.55;
-          else arm.rotation.x = arm.rotation.x * 0.5 - 0.4;
           c.held.rotation.x = -arm.rotation.x + tilt; c.held.rotation.z = -arm.rotation.z;
           // keep the mug's middle in the mitten (the new kid's hand sits at the mitten): offset in the mug's own upright frame
           c.held.position.copy(holdV.set(0, -HOLD_DOWN, HOLD_FWD).applyEuler(c.held.rotation));
+          c.kid.root.updateMatrixWorld(true);
         }
       }
       // the line is alive: waiting kids look around, wave, bounce on their toes
@@ -769,44 +1034,218 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         if (r < 0.3) c.kid.react("wave"); else if (r < 0.5) c.kid.react("hop"); else c.kid.faceTo(FACE_QUEUE + U.rand(-0.55, 0.45));
       }
       if (heartT >= 0) {
-        heartT += dt; const k = heartT / 1.8;
+        heartT += dt; const k = heartT / (calm ? 2.1 : 1.9);
         if (k >= 1) { heartT = -1; hearts.visible = false; }
         else {
-          for (let i = 0; i < HEARTS; i++) { const a = hSeed[i * 3], sp2 = hSeed[i * 3 + 1], d = Math.max(0, k * 1.25 - hSeed[i * 3 + 2]); hPos[i * 3] = heartAt[0] + Math.cos(a) * 0.42 * Math.min(1, d * 2) + Math.sin(d * 7 + a) * 0.07; hPos[i * 3 + 1] = d > 0 ? heartAt[1] + d * sp2 * 1.25 : -50; hPos[i * 3 + 2] = heartAt[2] + 0.5 + Math.sin(a) * 0.15; }
+          const swayAmt = calm ? 0.02 : 0.085;
+          for (let i = 0; i < heartN; i++) {
+            const a = hSeedA[i], sp2 = hSeedS[i], d = Math.max(0, k * 1.25 - hSeedD[i]);
+            hPos[i * 3] = heartAt[0] + Math.cos(a) * (heartVip ? 0.52 : 0.42) * Math.min(1, d * 2) + Math.sin(d * 6.5 + a) * swayAmt;
+            hPos[i * 3 + 1] = d > 0 ? heartAt[1] + d * sp2 * 1.3 : -50;
+            hPos[i * 3 + 2] = heartAt[2] + 0.5 + Math.sin(a) * 0.16;
+          }
           heartGeo.attributes.position.needsUpdate = true; hearts.material.opacity = Math.min(1, (1 - k) * 2.2);
         }
       }
-      // bulbs twinkle
-      for (let i = 0; i < BULBS; i++) { const f = 0.8 + 0.2 * Math.sin(t * 2.3 + i * 1.9); bulbCol[i * 3] = bulbBase[i * 3] * f; bulbCol[i * 3 + 1] = bulbBase[i * 3 + 1] * f; bulbCol[i * 3 + 2] = bulbBase[i * 3 + 2] * f; }
-      bulbGeo.attributes.color.needsUpdate = true;
-      // steam
+      // warm twinkling awning fairy-light pulse (reduceMotion / calmMode safe)
+      if (!calm || !lastBulbCalm) {
+        lastBulbCalm = calm;
+        for (let i = 0; i < BULBS; i++) {
+          const f = calm ? 0.92 : (0.72 + 0.28 * (0.65 * Math.sin(t * 2.1 + bulbPh[i]) + 0.35 * Math.sin(t * 4.3 + bulbPh[i] * 1.45)));
+          const warmth = calm ? 1.0 : (0.94 + 0.08 * f);
+          bulbCol[i * 3] = bulbBase[i * 3] * f * warmth;
+          bulbCol[i * 3 + 1] = bulbBase[i * 3 + 1] * f * (0.96 + 0.04 * warmth);
+          bulbCol[i * 3 + 2] = bulbBase[i * 3 + 2] * f * 0.94;
+        }
+        bulbGeo.attributes.color.needsUpdate = true;
+      }
+      if (glowMat) glowMat.opacity = calm ? 0.98 : (0.93 + 0.07 * Math.sin(t * 1.35));
+      // curling warm steam wisps (pooled, zero per-frame alloc)
+      const steamCap = lite ? 56 : STEAM;
       for (let i = 0; i < STEAM; i++) {
+        if (i >= steamCap && stEm[i] !== 99) { stPos[i * 3 + 1] = -50; continue; }
         const em = stEm[i];
         if (em === 99) {
           if (stLife[i] < 0) continue;
           stLife[i] += dt;
-          const life = 0.9;
+          const life = calm ? 1.0 : 0.92;
           if (stLife[i] >= life) { stLife[i] = -1; stPos[i * 3 + 1] = -50; stCol[i * 3] = stCol[i * 3 + 1] = stCol[i * 3 + 2] = 0; }
           else {
-            const k = stLife[i] / life, f = Math.min(1, k * 5) * (1 - k) * 0.85;
-            stPos[i * 3] += stVx[i] * dt; stPos[i * 3 + 1] += dt * (1.15 - 0.55 * k); stPos[i * 3 + 2] += stVz[i] * dt;
-            stCol[i * 3] = f; stCol[i * 3 + 1] = f * 0.96; stCol[i * 3 + 2] = f * 0.88;
+            const k = stLife[i] / life, f = Math.min(1, k * 5) * (1 - k) * (calm ? 0.55 : 0.88);
+            stPos[i * 3] += stVx[i] * dt + Math.sin(k * 6.0 + stPhase[i]) * (calm ? 0.03 : 0.14) * dt;
+            stPos[i * 3 + 1] += dt * (1.12 - 0.5 * k);
+            stPos[i * 3 + 2] += stVz[i] * dt;
+            stCol[i * 3] = f; stCol[i * 3 + 1] = f * (0.94 + 0.03 * k); stCol[i * 3 + 2] = f * (0.84 + 0.12 * k);
           }
           continue;
         }
         stLife[i] += dt;
-        let ex, ey, ez, on = true, life = 1.6;
-        if (em < 0) { ex = -2.5; ey = 1.7; ez = -1.5; life = 1.9; }
-        else { const o = em < 4 ? (cur && cur.list && cur.mugs[em]) : (em === 4 ? (cur && cur.cup) : null); on = !!(o && o.visible && o.parent === E.world && !o.userData.moving); if (on) { ex = o.position.x; ey = o.position.y + (o.userData.kind === "cup" ? 0.8 : 0.6); ez = o.position.z; } }
-        if (stLife[i] > life) { stLife[i] = 0; if (on) { stX[i] = ex + (Math.random() - 0.5) * 0.16; stPos[i * 3] = stX[i]; stPos[i * 3 + 1] = ey; stPos[i * 3 + 2] = ez + (Math.random() - 0.5) * 0.14; } else stPos[i * 3 + 1] = -50; }
-        else if (stPos[i * 3 + 1] > -40) {
-          // rise, slow down, and curl wider the higher it gets; fade in fast and out slowly
-          const k = stLife[i] / life, f = Math.min(1, k * 6) * (1 - k) * (em < 0 ? 0.62 : 0.5);
-          stPos[i * 3 + 1] += dt * (0.75 - 0.4 * k); stPos[i * 3] = stX[i] + Math.sin(k * 5.5 + i * 2.4 + t * 0.6) * 0.2 * k;
-          stCol[i * 3] = f; stCol[i * 3 + 1] = f * 0.97; stCol[i * 3 + 2] = f * 0.92;
+        let ex = 0, ey = 0, ez = 0, on = false, life = 1.7;
+        if (em < 0) { ex = -2.5; ey = 1.72; ez = -1.5; on = true; life = 2.05; }
+        else if (em === 5) {
+          if (lastHeldCup && lastHeldCup.visible) {
+            lastHeldCup.getWorldPosition(stTmpV);
+            ex = stTmpV.x; ey = stTmpV.y + (lastHeldCup.userData.kind === "cup" ? 0.65 : 0.45); ez = stTmpV.z; on = true; life = 1.35;
+          }
+        } else {
+          const o = em < 4 ? (cur && cur.list && cur.mugs[em]) : (em === 4 ? (cur && cur.cup) : null);
+          on = !!(o && o.visible && o.parent === E.world && !o.userData.moving);
+          if (on) { ex = o.position.x; ey = o.position.y + (o.userData.kind === "cup" ? 0.78 : 0.58); ez = o.position.z; }
+        }
+        if (stLife[i] > life) {
+          stLife[i] = 0;
+          if (on) {
+            stX[i] = ex + (Math.random() - 0.5) * 0.14; stZ0[i] = ez + (Math.random() - 0.5) * 0.12;
+            stPos[i * 3] = stX[i]; stPos[i * 3 + 1] = ey; stPos[i * 3 + 2] = stZ0[i];
+          } else stPos[i * 3 + 1] = -50;
+        } else if (stPos[i * 3 + 1] > -40) {
+          const k = stLife[i] / life, f = Math.min(1, k * 5.2) * (1 - k * k) * (em < 0 ? 0.64 : 0.52) * (calm ? 0.72 : 1);
+          const curl = calm ? 0.22 : 1.0;
+          stPos[i * 3 + 1] += dt * ((calm ? 0.52 : 0.78) - 0.34 * k);
+          stPos[i * 3] = stX[i] + Math.sin(k * 7.2 + stPhase[i] + t * 0.85) * stAmp[i] * (0.35 + k * 0.95) * curl;
+          stPos[i * 3 + 2] = stZ0[i] + Math.cos(k * 5.6 + stPhase[i] * 1.3 + t * 0.6) * stAmp[i] * 0.45 * k * curl;
+          stCol[i * 3] = f; stCol[i * 3 + 1] = f * (0.93 + 0.04 * k); stCol[i * 3 + 2] = f * (0.82 + 0.15 * k);
         }
       }
       steamGeo.attributes.position.needsUpdate = true; steamGeo.attributes.color.needsUpdate = true;
+      // cocoa swirl shimmer + per-instance plop-splash ripple update (ONE InstancedMesh = 1 draw call!)
+      cocoaSwirlMat.uniforms.uTime.value = t;
+      cocoaSwirlMat.uniforms.uCalm.value = calm ? 1 : 0;
+      cocoaSwirlMat.uniforms.uLite.value = lite ? 1 : 0;
+      for (let s = 0; s < SWIRL_COUNT; s++) {
+        if (splashArr[s] > 0) {
+          splashArr[s] += sDt * (calm ? 1.15 : 1.75);
+          if (splashArr[s] >= 1) splashArr[s] = 0;
+        }
+      }
+      swirlSplashAttr.needsUpdate = true;
+      // slot 0: stove pot
+      tmpV1.set(-2.5, 1.628, -1.5); tmpQ1.identity(); tmpS1.set(0.335, 1, 0.335);
+      tmpM1.compose(tmpV1, tmpQ1, tmpS1); swirlInst.setMatrixAt(0, tmpM1);
+      // slots 1..6: mugs
+      let mInstCount = 0;
+      const sk = calm ? 95 : 145, sd = calm ? 18 : 10.5;
+      for (let i = 0; i < 6; i++) {
+        const m = mugs[i];
+        if (!m.visible) {
+          tmpV1.set(0, -50, 0); tmpQ1.identity(); tmpS1.set(0.0001, 0.0001, 0.0001);
+          tmpM1.compose(tmpV1, tmpQ1, tmpS1); swirlInst.setMatrixAt(1 + i, tmpM1);
+          continue;
+        }
+        m.updateWorldMatrix(true, false);
+        tmpV1.set(0, 0.493, 0); tmpQ1.identity(); tmpS1.set(0.222, 1, 0.222);
+        tmpM2.compose(tmpV1, tmpQ1, tmpS1);
+        tmpM1.multiplyMatrices(m.matrixWorld, tmpM2);
+        swirlInst.setMatrixAt(1 + i, tmpM1);
+        // 3 buoyant bouncing marshmallows per visible mug
+        for (let k = 0; k < 3; k++) {
+          const idx = i * 3 + k;
+          const prevY = mmY[idx];
+          if (Math.abs(prevY) > 0.001 || Math.abs(mmV[idx]) > 0.002) {
+            const acc = mmSplashed[idx] ? (-sk * prevY - sd * mmV[idx]) : -10.5;
+            mmV[idx] += acc * sDt;
+            mmY[idx] += mmV[idx] * sDt;
+            if (!mmSplashed[idx] && mmY[idx] <= 0) {
+              mmSplashed[idx] = 1;
+              mmSq[idx] = calm ? -0.14 : -0.3;
+              mmSqV[idx] = 0;
+              triggerSplash(1 + i);
+              if (k === 0 || !lite) spawnSparks(m.position.x + MUG_MALLOW_OFF[k][0], m.position.y + 0.52, m.position.z + MUG_MALLOW_OFF[k][2], calm ? 1 : 3, 0);
+            }
+          } else { mmY[idx] = 0; mmV[idx] = 0; }
+          if (Math.abs(mmSq[idx]) > 0.001 || Math.abs(mmSqV[idx]) > 0.002) {
+            mmSqV[idx] += (-160 * mmSq[idx] - (calm ? 22 : 12) * mmSqV[idx]) * sDt;
+            mmSq[idx] += mmSqV[idx] * sDt;
+          } else { mmSq[idx] = 0; mmSqV[idx] = 0; }
+          const bob = calm ? 0 : Math.sin(t * 2.1 + idx * 1.45) * 0.007;
+          const tilt = calm ? 0 : Math.sin(t * 1.7 + idx * 1.9) * 0.055;
+          const off = MUG_MALLOW_OFF[k];
+          const sq = U.clamp(mmSq[idx], -0.38, 0.38);
+          const xz = 1 - sq * 0.45, sy = 1 + sq * 0.72;
+          tmpV1.set(off[0], off[1] + mmY[idx] + bob, off[2]);
+          te.set(0.18 + tilt, off[3], 0.1 - tilt * 0.8); tmpQ1.setFromEuler(te);
+          tmpS1.set(0.68 * xz, 0.66 * sy, 0.68 * xz);
+          tmpM2.compose(tmpV1, tmpQ1, tmpS1);
+          tmpM1.multiplyMatrices(m.matrixWorld, tmpM2);
+          mugMallows.setMatrixAt(mInstCount++, tmpM1);
+        }
+      }
+      mugMallows.count = mInstCount;
+      mugMallows.visible = mInstCount > 0;
+      if (mInstCount > 0) mugMallows.instanceMatrix.needsUpdate = true;
+      // slots 7..8: big cups
+      for (let i = 0; i < 2; i++) {
+        const cup = cups[i];
+        if (!cup.visible) {
+          tmpV1.set(0, -50, 0); tmpQ1.identity(); tmpS1.set(0.0001, 0.0001, 0.0001);
+          tmpM1.compose(tmpV1, tmpQ1, tmpS1); swirlInst.setMatrixAt(7 + i, tmpM1);
+          continue;
+        }
+        cup.updateWorldMatrix(true, false);
+        tmpV1.set(0, 0.673, 0); tmpQ1.identity(); tmpS1.set(0.402, 1, 0.402);
+        tmpM2.compose(tmpV1, tmpQ1, tmpS1);
+        tmpM1.multiplyMatrices(cup.matrixWorld, tmpM2);
+        swirlInst.setMatrixAt(7 + i, tmpM1);
+      }
+      swirlInst.instanceMatrix.needsUpdate = true;
+      // bouncy spring physics for cocoaBuild cup marshmallows (works seamlessly with ten-frame tray!)
+      if (cur && cur.mode === "build" && cur.cup && cur.cup.visible && cur.count > 0) {
+        const inst = cur.cup.userData.inst;
+        let moving = cupDirty;
+        cupDirty = false;
+        for (let i = 0; i < cur.count; i++) {
+          const s = SPOTS[i];
+          const py = cupMY[i];
+          if (Math.abs(py) > 0.001 || Math.abs(cupMV[i]) > 0.002) {
+            moving = true;
+            const acc = cupMSplashed[i] ? (-sk * py - sd * cupMV[i]) : -11.5;
+            cupMV[i] += acc * sDt;
+            cupMY[i] += cupMV[i] * sDt;
+            if (!cupMSplashed[i] && cupMY[i] <= 0) {
+              cupMSplashed[i] = 1;
+              cupMSq[i] = calm ? -0.14 : -0.32;
+              cupMSqV[i] = 0;
+              triggerSplash(7 + cur.cup.userData.idx);
+              spawnSparks(cur.cup.position.x + s[0], cur.cup.position.y + 0.69, cur.cup.position.z + s[2], calm ? 1 : 4, 0);
+            }
+          } else { cupMY[i] = 0; cupMV[i] = 0; }
+          if (Math.abs(cupMSq[i]) > 0.001 || Math.abs(cupMSqV[i]) > 0.002) {
+            moving = true;
+            cupMSqV[i] += (-165 * cupMSq[i] - (calm ? 22 : 11.5) * cupMSqV[i]) * sDt;
+            cupMSq[i] += cupMSqV[i] * sDt;
+          } else { cupMSq[i] = 0; cupMSqV[i] = 0; }
+          if (!calm && s[1] < 0.74) moving = true;
+          const bob = (!calm && s[1] < 0.74) ? Math.sin(t * 2.0 + i * 1.2) * 0.006 : 0;
+          const sq = U.clamp(cupMSq[i], -0.38, 0.38);
+          const xz = 1 - sq * 0.45, sy = 1 + sq * 0.75;
+          te.set(0.25 * (i % 3 - 1) + bob * 3, s[3], 0.2); tq.setFromEuler(te);
+          tv.set(s[0], s[1] + cupMY[i] + bob, s[2]); tmpS1.set(xz, sy, xz);
+          tm.compose(tv, tq, tmpS1); inst.setMatrixAt(i, tm);
+        }
+        if (moving) inst.instanceMatrix.needsUpdate = true;
+      }
+      // unified pooled micro-particles (splash droplets, whip shine glints, VIP golden sparkles)
+      if (sparkFx.visible) {
+        let alive = 0;
+        for (let i = 0; i < SPARKS; i++) {
+          if (spLife[i] < 0) continue;
+          spLife[i] += dt;
+          if (spLife[i] >= spMax[i]) { spLife[i] = -1; spPos[i * 3 + 1] = -50; spCol[i * 3] = spCol[i * 3 + 1] = spCol[i * 3 + 2] = 0; continue; }
+          alive++;
+          const k = spLife[i] / spMax[i], kind = spKind[i];
+          spVy[i] -= spGrav[i] * dt;
+          spPos[i * 3] += spVx[i] * dt;
+          spPos[i * 3 + 1] += spVy[i] * dt;
+          spPos[i * 3 + 2] += spVz[i] * dt;
+          const tw = calm ? 1.0 : (0.72 + 0.28 * Math.sin(t * 18 + i * 2.1));
+          const f = Math.min(1, k * 6) * (1 - k) * tw;
+          if (kind === 0) { spCol[i * 3] = f; spCol[i * 3 + 1] = f * 0.85; spCol[i * 3 + 2] = f * 0.65; }
+          else if (kind === 1) { spCol[i * 3] = f; spCol[i * 3 + 1] = f * 0.97; spCol[i * 3 + 2] = f * 0.86; }
+          else { const gold = i % 2 === 0; spCol[i * 3] = f; spCol[i * 3 + 1] = f * (gold ? 0.86 : 0.96); spCol[i * 3 + 2] = f * (gold ? 0.32 : 0.72); }
+        }
+        sparkGeo.attributes.position.needsUpdate = true; sparkGeo.attributes.color.needsUpdate = true;
+        if (!alive) sparkFx.visible = false;
+      }
       // halo pulse, facing the camera
       if (haloOn) { haloT += dt; halo.position.set(haloOn.position.x, haloOn.position.y + 0.32, haloOn.position.z - 0.06); halo.scale.setScalar(1 + Math.sin(haloT * 6) * 0.1); halo.quaternion.copy(E.camera.quaternion); }
       // overlay positions (only touch the DOM when something moved a pixel)
@@ -942,8 +1381,9 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         const m = mugs.find((x) => x.userData.free); m.userData.free = false; m.userData.moving = false;
         m.geometry = mugGeo(ctx, colors[i]); m.position.set(slotX(i, n), COUNTER_Y, MUG_Z); m.rotation.set(0, -0.3, 0); m.scale.setScalar(0.01); m.visible = true;
         setStraw(m, Math.random() < 0.45);
+        dropMugMallows(m.userData.idx, true);
         cur.mugs.push(m);
-        wait(i * 0.12).then(() => { sfx("pop"); return tween(0.3, (k) => m.scale.setScalar(Math.max(0.01, k < 0.7 ? k / 0.7 * 1.15 : 1.15 - (k - 0.7) / 0.3 * 0.15))); });
+        wait(i * 0.12).then(() => { sfx("pop"); return tween(0.36, (k) => applyPopSettle(m, k, 1.2)); });
       }
       setTags(n); drawTags(-1, -1); tags.visible = true;
     }
@@ -952,8 +1392,9 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       const m = mugs.find((x) => x.userData.free); m.userData.free = false; m.userData.moving = false;
       m.geometry = mugGeo(ctx, U.pick(MUG_COLORS)); m.position.set(slotX(0, 1), COUNTER_Y, MUG_Z); m.rotation.set(0, -0.3, 0); m.scale.setScalar(0.01); m.visible = true;
       setStraw(m, Math.random() < 0.45);
+      dropMugMallows(m.userData.idx, true);
       cur.cup = m; cur.mugs = [m]; sfx("pop");
-      return tween(0.3, (k) => m.scale.setScalar(Math.max(0.01, k)));
+      return tween(0.36, (k) => applyPopSettle(m, k, 1.2));
     }
     function release(o) {
       if (o.userData.top) {
@@ -963,6 +1404,13 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       else o.userData.hasStraw = false;
       E.world.add(o); o.visible = false; o.userData.free = true; o.userData.moving = false;
       o.scale.setScalar(1); o.rotation.set(0, 0, 0);
+      if (o.userData.kind === "mug" && o.userData.idx != null) {
+        const base = o.userData.idx * 3;
+        for (let k = 0; k < 3; k++) { mmY[base + k] = 0; mmV[base + k] = 0; mmSq[base + k] = 0; mmSqV[base + k] = 0; mmSplashed[base + k] = 1; }
+        splashArr[1 + o.userData.idx] = 0;
+      } else if (o.userData.kind === "cup" && o.userData.idx != null) {
+        splashArr[7 + o.userData.idx] = 0;
+      }
       if (o.userData.inst) o.userData.inst.count = 0;
     }
     function clearCounter(keep) {
@@ -976,13 +1424,23 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
 
     /* ----- build it: marshmallows onto the ten-frame tray (and into the big cup) ----- */
     const flyQ = [];   // marshmallows on their way from the bowl to a tray cell: {i, t}
+    function snapCupMallows(cup) {
+      if (!cup || !cup.userData.inst) return;
+      const inst = cup.userData.inst;
+      for (let i = 0; i < MAX_BUILD; i++) {
+        cupMY[i] = 0; cupMV[i] = 0; cupMSq[i] = 0; cupMSqV[i] = 0; cupMSplashed[i] = 1;
+        const s = SPOTS[i]; te.set(0.25 * (i % 3 - 1), s[3], 0.2); tq.setFromEuler(te); tv.set(s[0], s[1], s[2]); tm.compose(tv, tq, ts); inst.setMatrixAt(i, tm);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+    }
     function setupBuild() {
       const cup = cups.find((x) => x.userData.free); cup.userData.free = false; cup.userData.moving = false;
       cup.position.set(CUP_X, COUNTER_Y, MUG_Z); cup.rotation.set(0, -0.4, 0); cup.scale.setScalar(0.01); cup.visible = true;
-      cup.userData.inst.count = 0; setStraw(cup, Math.random() < 0.45); cur.cup = cup; cur.count = 0; cur.mugs = [];
-      tween(0.3, (k) => cup.scale.setScalar(Math.max(0.01, k))); sfx("pop");
+      snapCupMallows(cup); cup.userData.inst.count = 0; setStraw(cup, Math.random() < 0.45); cur.cup = cup; cur.count = 0; cur.mugs = [];
+      triggerSplash(7 + cup.userData.idx);
+      tween(0.36, (k) => applyPopSettle(cup, k, 1.18)); sfx("pop");
       bowl.visible = true; bowl.scale.setScalar(1);
-      flyQ.length = 0; for (let i = 0; i < MAX_BUILD; i++) placeCell(i);
+      flyQ.length = 0; for (let i = 0; i < MAX_BUILD; i++) { trayPop[i] = 0; placeCell(i); }
       trayInst.count = 0; trayInst.instanceMatrix.needsUpdate = true; trayInst.visible = true; tray.visible = true;
       tray.scale.set(1, 0.01, 1); tween(0.3, (k) => tray.scale.set(1, Math.max(0.01, ease(k)), 1));
       countN.textContent = "0"; countEl.className = "co-count show"; hintEl.classList.add("show"); last.cx = last.hx = -1;
@@ -996,7 +1454,15 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     function snapFlies() { if (!flyQ.length) return; flyQ.forEach((f) => placeCell(f.i)); flyQ.length = 0; trayInst.instanceMatrix.needsUpdate = true; }
     function setCount(n) {
       snapFlies();
+      const prev = cur.count;
       cur.count = n; cur.cup.userData.inst.count = n; trayInst.count = n; countN.textContent = String(n);
+      for (let i = n; i < MAX_BUILD; i++) { cupMY[i] = 0; cupMV[i] = 0; cupMSq[i] = 0; cupMSqV[i] = 0; cupMSplashed[i] = 1; }
+      if (n > prev && n - prev === 1) {
+        const idx = n - 1;
+        cupMY[idx] = 0.28; cupMV[idx] = -0.6; cupMSq[idx] = 0.22; cupMSqV[idx] = 0; cupMSplashed[idx] = 0;
+        thumpObj(cur.cup, 0.04, 0.2);
+      }
+      cupDirty = true;
       countEl.classList.remove("bump"); void countEl.offsetWidth; countEl.classList.add("bump");
       syncHook();
     }
@@ -1008,28 +1474,46 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       if (add >= 3) wait(0.07).then(() => { if (SD.A && SD.A.sfx && SD.A.sfx.marshmallow) SD.A.sfx.marshmallow(); });
       hintEl.classList.remove("show");
       const c0 = cur.count; setCount(c0 + add);
-      for (let j = 0; j < add; j++) { flyQ.push({ i: c0 + j, t: -j * 0.3 }); tm.compose(tv.set(0, -50, 0), tq.identity(), tsZero); trayInst.setMatrixAt(c0 + j, tm); }
+      for (let j = 0; j < add; j++) {
+        const idx = c0 + j;
+        cupMY[idx] = 0.42 + (j % 4) * 0.11; cupMV[idx] = -0.8; cupMSq[idx] = 0.26; cupMSqV[idx] = 0; cupMSplashed[idx] = 0;
+        flyQ.push({ i: idx, t: -j * 0.3 }); tm.compose(tv.set(0, -50, 0), tq.identity(), tsZero); trayInst.setMatrixAt(idx, tm);
+      }
+      cupDirty = true;
+      thumpObj(cur.cup, Math.min(0.095, 0.045 + add * 0.012), 0.26);
       trayInst.instanceMatrix.needsUpdate = true;
       bowl.scale.set(1.08, 0.92, 1.08); tween(0.15, (q) => bowl.scale.set(1.08 - 0.08 * q, 0.92 + 0.08 * q, 1.08 - 0.08 * q));
     }
-    // each new marshmallow arcs from the bowl down to its tray cell (world coordinates)
+    // each new marshmallow arcs from the bowl down to its tray cell (world coordinates) + landing pop-bounce
     const flyFrom = new THREE.Vector3(), flyTo = new THREE.Vector3();
     ctx.every((dt) => {
-      if (!flyQ.length) return;
-      flyFrom.set(BOWL_X, COUNTER_Y + 0.5, MUG_Z + 0.1);
-      for (let n = flyQ.length - 1; n >= 0; n--) {
-        const f = flyQ[n]; f.t += (dt * TS) / 0.32;
-        if (f.t < 0) continue;
-        if (f.t >= 1) { placeCell(f.i); flyQ.splice(n, 1); continue; }
-        const k = f.t; cellPos(f.i, flyTo);
-        te.set(k * 4, k * 3, 0); tq.setFromEuler(te);
-        tv.set(flyFrom.x + (flyTo.x - flyFrom.x) * k, flyFrom.y + (flyTo.y - flyFrom.y) * k + Math.sin(k * Math.PI) * 0.6, flyFrom.z + (flyTo.z - flyFrom.z) * k);
-        tm.compose(tv, tq, ts); trayInst.setMatrixAt(f.i, tm);
+      let dirty = false;
+      const calm = isCalm();
+      for (let i = 0; i < MAX_BUILD; i++) {
+        if (trayPop[i] > 0) {
+          trayPop[i] = Math.max(0, trayPop[i] - dt * 5.2);
+          const sc = calm ? 1 : (1 + Math.sin(trayPop[i] * Math.PI) * 0.24);
+          placeCell(i, sc); dirty = true;
+        }
       }
-      trayInst.instanceMatrix.needsUpdate = true;
+      if (flyQ.length) {
+        dirty = true;
+        flyFrom.set(BOWL_X, COUNTER_Y + 0.5, MUG_Z + 0.1);
+        for (let n = flyQ.length - 1; n >= 0; n--) {
+          const f = flyQ[n]; f.t += (dt * TS) / 0.32;
+          if (f.t < 0) continue;
+          if (f.t >= 1) { trayPop[f.i] = calm ? 0 : 1; placeCell(f.i, calm ? 1 : 1.18); flyQ.splice(n, 1); continue; }
+          const k = f.t; cellPos(f.i, flyTo);
+          te.set(k * 4, k * 3, 0); tq.setFromEuler(te);
+          tv.set(flyFrom.x + (flyTo.x - flyFrom.x) * k, flyFrom.y + (flyTo.y - flyFrom.y) * k + Math.sin(k * Math.PI) * 0.6, flyFrom.z + (flyTo.z - flyFrom.z) * k);
+          tm.compose(tv, tq, ts); trayInst.setMatrixAt(f.i, tm);
+        }
+      }
+      if (dirty) trayInst.instanceMatrix.needsUpdate = true;
     });
     function endBuild() {
       countEl.classList.remove("show"); hintEl.classList.remove("show"); bowl.visible = false; snapFlies(); trayInst.visible = false;
+      if (cur && cur.cup) snapCupMallows(cur.cup);
       tween(0.25, (k) => tray.scale.set(1, Math.max(0.01, 1 - k), 1)).then(() => { if (!cur || cur.mode !== "build" || cur.answered) { tray.visible = false; trayInst.visible = false; } });
     }
 
@@ -1043,10 +1527,12 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         steamPuff(o.position.x, o.position.y + (o.userData.kind === "cup" ? 0.72 : 0.54), o.position.z);
         await wait(0.28);
       }
+      if (o.userData.kind === "cup") snapCupMallows(o);
       kid.react("hop"); sfx("whoosh");
       const x0 = o.position.x;
       walk(kid, KID_X, KID_Z).then(() => kid.faceTo(KID_FACE));
       await tween(0.6, (k) => { o.position.x = x0 + (SERVE_X - x0) * ease(k); o.rotation.y = -0.3 + k * 0.6; });
+      if (!isCalm()) await tween(0.14, (k) => { const w = Math.sin(k * Math.PI) * 0.06; o.scale.set(1 + w, 1 - w * 1.15, 1 + w); });
       c.reach = 0.8;
       await wait(0.15);
       const hand = c.kid.hands[1]; hand.getWorldPosition(tv);
@@ -1063,7 +1549,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         const el = document.createElement("span"); el.className = "coin co-fly"; el.style.transform = `translate(${fx + (i % 2) * 22 - 11}px,${fy}px)`;
         document.body.appendChild(el); flyers.push(el);
         requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transitionDelay = i * 0.12 + "s"; el.style.transform = `translate(${r.left + 14}px,${r.top + r.height / 2 - 23}px) scale(.75)`; el.style.opacity = "0"; }));
-        setTimeout(() => { el.remove(); const k = flyers.indexOf(el); if (k >= 0) flyers.splice(k, 1); }, 1300 + i * 120);
+        later(() => { el.remove(); const k = flyers.indexOf(el); if (k >= 0) flyers.splice(k, 1); }, 1300 + i * 120);
       }
     }
     function popTip(text, isGold) {
@@ -1072,7 +1558,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       el.style.transform = `translate(${Math.round(s.x - 44)}px,${Math.round(s.y - 16)}px) scale(.85)`;
       document.body.appendChild(el); flyers.push(el);
       requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transform = `translate(${Math.round(s.x - 44)}px,${Math.round(s.y - 78)}px) scale(1.06)`; el.style.opacity = "0"; }));
-      setTimeout(() => { el.remove(); const k = flyers.indexOf(el); if (k >= 0) flyers.splice(k, 1); }, 1100);
+      later(() => { el.remove(); const k = flyers.indexOf(el); if (k >= 0) flyers.splice(k, 1); }, 1100);
     }
 
     /* ----- one order ----- */
@@ -1165,7 +1651,13 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       let give;
       if (cur.mode === "pick") {
         const m = cur.mugs[ans]; const y0 = m.position.y;
-        tween(0.3, (k) => { m.position.y = y0 + Math.sin(k * Math.PI) * 0.3; });
+        dropMugMallows(m.userData.idx, false);
+        triggerSplash(1 + m.userData.idx);
+        tween(0.32, (k) => {
+          if (m.parent !== E.world) return;
+          m.position.y = y0 + Math.sin(k * Math.PI) * 0.3;
+          if (!isCalm()) { const sq = Math.sin(k * Math.PI * 2) * 0.08 * (1 - k); m.scale.set(1 + sq * 0.7, 1 - sq, 1 + sq * 0.7); }
+        });
         if (ok) { give = m; drawTags(ans, -1); }
         else {
           const ri = cur.list.indexOf(rightA); give = cur.mugs[ri];
@@ -1186,7 +1678,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         await serve(give, c, true);
         c.drink = 1.7; await wait(1.6);
         c.kid.react(c.vip || streak >= 3 ? "cheer" : "hop"); sfx("cheer"); if (c.vip) sfx("sparkle"); lineReact("clap");
-        { const p = c.kid.root.position; heartBurst(p.x, 2.2, p.z); }
+        { const p = c.kid.root.position; heartBurst(p.x, 2.25, p.z, c.vip); if (c.vip) spawnSparks(p.x, 2.35, p.z + 0.25, isCalm() ? 4 : 18, 2); }
         let idx = U.randi(0, THANKS_LINES.length - 1);
         if (idx === lastThanksIdx) idx = (idx + 1 + U.randi(0, THANKS_LINES.length - 2)) % THANKS_LINES.length;
         lastThanksIdx = idx;
@@ -1285,7 +1777,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       const c = line[0];
       await c.arrive;
       await walk(c.kid, SPOT.counter[0], SPOT.counter[1]);
-      c.kid.faceTo(FACE_COUNTER); sfx(c.vip ? "sparkle" : "jingle"); if (c.vip) sfx("jingle"); c.kid.react(c.vip ? "hop" : "wave");
+      c.kid.faceTo(FACE_COUNTER); sfx(c.vip ? "sparkle" : "jingle"); if (c.vip) { sfx("jingle"); spawnSparks(c.kid.root.position.x, 2.15, c.kid.root.position.z + 0.2, isCalm() ? 3 : 12, 2); } c.kid.react(c.vip ? "hop" : "wave");
       kid.faceTo(0.45); kid.react("wave");   // the player waves hello to every new customer (R5 #5)
       await wait(0.5);
       await takeOrder(c, i);
@@ -1302,7 +1794,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     // closing time: the board flips to "Sold out!", the kid cheers, the jar's tips fly up to the coin counter
     closed = true; drawMenu(menuTex.sdCanvas.getContext("2d"), 256, 320, true); menuTex.needsUpdate = true;
     tween(0.4, (k) => { menu.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.12); });
-    kid.faceTo(KID_FACE); kid.react("cheer", { hold: true }); sfx("cheer"); heartBurst(KID_X, KID_Y + 2.15, KID_Z);
+    kid.faceTo(KID_FACE); kid.react("cheer", { hold: true }); sfx("cheer"); heartBurst(KID_X, KID_Y + 2.15, KID_Z, true);
     (async () => { for (let n = 0; n < 6 && ctx.alive; n++) { await wait(1.3); if (ctx.alive) kid.react("cheer", { hold: true }); } })();
     // the customers still in the yard finish their cocoa and clap
     lingerers.forEach((c, j) => (async () => {

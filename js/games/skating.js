@@ -18,8 +18,11 @@
   const MAX_SPD = 9.2;
   const ACCEL = 22;
   const COAST_DRAG = 2.2;
-  const MAX_PTS = 160;
-  const CARVE_MAX = 48;
+  const MAX_PTS = 260;
+  const MAX_PTS_LITE = 180;
+  const LANTERN_SLOTS = 14;
+  const CARVE_MAX = 88;
+  const CARVE_MAX_LITE = 52;
 
   const GATE_COLS = [0x38a9f5, 0xf27449, 0x9466f5, 0x25b49b];
   const GATE_CSS = ["#2d9ae6", "#e8683c", "#8354e8", "#1ca58d"];
@@ -29,6 +32,12 @@
     [0.52, 0.96, 0.65],
     [1.0, 0.56, 0.78],
     [1.0, 1.0, 1.0]
+  ];
+  const RIBBON_COLS = [
+    [1.0, 0.88, 0.34],
+    [0.42, 0.95, 0.82],
+    [0.58, 0.92, 1.0],
+    [1.0, 0.70, 0.86]
   ];
   const FONT = 'SDDigits, "Fredoka", "Andika", sans-serif';
 
@@ -338,19 +347,21 @@
     }
   }
 
-  /** Build wooden rink boards, perimeter light posts, festoon cables, bulb mesh, and north entrance gazebo. */
-  function buildRinkPerimeter(THREE, E, S) {
+  /** Build wooden rink boards, perimeter light posts, cozy glowing lanterns, festoon cables, and north entrance gazebo. */
+  function buildRinkPerimeter(THREE, E, S, uTime, uNight, uCalm) {
     const C = S.C;
     const B = [];
     const L = [];
+    const lanterns = [];
     const segs = 24;
     const rBoard = RINK_R + 0.14;
     const segLen = (2 * Math.PI * rBoard) / segs + 0.08;
-    const lightCols = [0xffcf4a, 0xff6b7a, 0x6ed4ff, 0x72eb9a, 0xffa447];
+    const lightCols = [0xffcf5a, 0xffa84c, 0xffe49e, 0xff825e, 0x8ee2ff];
 
     const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-    const cyl = (r1, r2, h, n) => new THREE.CylinderGeometry(r1, r2, h, n || 7);
-    const dome = (r) => new THREE.SphereGeometry(r, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+    const cyl = (r1, r2, h, n, open) => new THREE.CylinderGeometry(r1, r2, h, n || 6, 1, !!open);
+    const dome = (r) => new THREE.SphereGeometry(r, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2);
+    const cone = (r, h, n) => new THREE.ConeGeometry(r, h, n || 4);
 
     for (let i = 0; i < segs; i++) {
       const a = ((i + 0.5) / segs) * Math.PI * 2;
@@ -363,17 +374,28 @@
       B.push({ g: box(segLen * 0.96, 0.09, 0.28), c: 0xd3e4f8, c2: 0xf6faff, p: [x, 0.68, z], r: [0, a, 0] });
     }
 
-    // 12 timber string-light posts around perimeter + draped festoon wires + glowing bulbs
+    // 12 timber posts + cozy wrought-iron hanging lanterns + draped festoon wires + glowing bulbs
     const nPosts = 12;
     const rPost = RINK_R + 0.32;
     const posts = [];
     for (let i = 0; i < nPosts; i++) {
       const a = (i / nPosts) * Math.PI * 2;
-      const x = Math.sin(a) * rPost;
-      const z = Math.cos(a) * rPost;
+      const sx = Math.sin(a), cz = Math.cos(a);
+      const x = sx * rPost;
+      const z = cz * rPost;
       posts.push([x, z]);
-      B.push({ g: cyl(0.11, 0.14, 2.55, 7), c: 0x5c3a20, c2: 0x8d5c36, ao: 0.25, p: [x, 1.28, z] });
+      B.push({ g: cyl(0.11, 0.14, 2.55, 6, true), c: 0x5c3a20, c2: 0x8d5c36, ao: 0.25, p: [x, 1.28, z] });
       B.push({ g: dome(0.19), c: 0xd0e2f6, c2: 0xf7fbff, p: [x, 2.54, z], s: [1, 0.6, 1] });
+
+      // cozy inward-hanging perimeter lantern
+      const lx = x - sx * 0.34;
+      const lz = z - cz * 0.34;
+      const ly = 2.12;
+      B.push({ g: box(0.05, 0.055, 0.42), c: C.iron, p: [x - sx * 0.19, 2.38, z - cz * 0.19], r: [0, a, 0] });
+      B.push({ g: cone(0.19, 0.13, 4), c: 0x2f3545, c2: 0x566075, p: [lx, ly + 0.17, lz], r: [0, a + Math.PI / 4, 0] });
+      B.push({ g: cyl(0.12, 0.09, 0.06, 4, true), c: 0x2f3545, p: [lx, ly - 0.13, lz], r: [0, a + Math.PI / 4, 0] });
+      L.push({ g: new THREE.BoxGeometry(0.15, 0.22, 0.15), c: 0xffc65c, c2: 0xfff0b2, p: [lx, ly + 0.01, lz], r: [0, a, 0] });
+      lanterns.push([lx, ly, lz, 1.75, 0.44]);
     }
 
     const up = new THREE.Vector3(0, 1, 0);
@@ -394,7 +416,7 @@
         dir.normalize();
         mid.addVectors(vA, vB).multiplyScalar(0.5);
         q.setFromUnitVectors(up, dir);
-        B.push({ g: new THREE.CylinderGeometry(0.018, 0.018, len + 0.02, 4), c: C.iron, m: new THREE.Matrix4().compose(mid, q, scl) });
+        B.push({ g: new THREE.CylinderGeometry(0.018, 0.018, len + 0.02, 3, 1, true), c: C.iron, m: new THREE.Matrix4().compose(mid, q, scl) });
         if (k > 0) {
           L.push({ g: new THREE.OctahedronGeometry(0.11, 0), c: lightCols[(i * 3 + k) % lightCols.length], p: [vA.x, vA.y - 0.1, vA.z] });
         }
@@ -405,16 +427,51 @@
     const gz = -RINK_R - 0.85;
     [-2.4, 2.4].forEach((gx) => {
       B.push({ g: box(0.45, 0.5, 0.45), c: 0x68758b, c2: 0x9aa6bc, p: [gx, 0.25, gz] });
-      B.push({ g: cyl(0.16, 0.19, 3.3, 8), c: 0x5c3a20, c2: 0x8d5c36, p: [gx, 2.05, gz] });
+      B.push({ g: cyl(0.16, 0.19, 3.3, 6, true), c: 0x5c3a20, c2: 0x8d5c36, p: [gx, 2.05, gz] });
+      // flanking hero warm pavilion lanterns
+      const hlz = gz + 0.44;
+      B.push({ g: box(0.06, 0.06, 0.36), c: C.iron, p: [gx, 3.24, gz + 0.24] });
+      B.push({ g: cone(0.24, 0.16, 4), c: 0x2f3545, c2: 0x566075, p: [gx, 3.10, hlz], r: [0, Math.PI / 4, 0] });
+      B.push({ g: cyl(0.15, 0.11, 0.07, 4, true), c: 0x2f3545, p: [gx, 2.74, hlz], r: [0, Math.PI / 4, 0] });
+      L.push({ g: new THREE.BoxGeometry(0.20, 0.28, 0.20), c: 0xffd06a, c2: 0xfff5c8, p: [gx, 2.91, hlz] });
+      lanterns.push([gx, 2.91, hlz, 2.25, 0.52]);
     });
     B.push({ g: box(5.8, 0.26, 0.85), c: 0x4b2c18, c2: 0x7b4c2a, p: [0, 3.72, gz] });
     B.push({ g: box(6.0, 0.22, 0.96), c: 0xd0e2f6, c2: 0xffffff, p: [0, 3.94, gz] });
     B.push({ g: box(3.6, 0.85, 0.18), c: 0xb9473b, c2: 0xd95b4e, p: [0, 3.32, gz + 0.22] });
 
+    // WebGL1-safe breathing warm lantern & festoon bulb shader (0 extra draw calls)
+    const lanternMat = new THREE.ShaderMaterial({
+      uniforms: { uTime, uNight, uCalm },
+      vertexShader: [
+        "attribute vec3 color;",
+        "varying vec3 vColor;",
+        "varying float vPulse;",
+        "uniform float uTime;",
+        "uniform float uCalm;",
+        "void main() {",
+        "  vColor = color;",
+        "  vec4 wp = modelMatrix * vec4(position, 1.0);",
+        "  float ph = wp.x * 0.73 + wp.z * 0.59 + wp.y * 1.1;",
+        "  vPulse = 1.0 + (0.09 * sin(uTime * 2.1 + ph) + 0.04 * sin(uTime * 4.5 + ph * 1.7)) * (1.0 - uCalm);",
+        "  gl_Position = projectionMatrix * viewMatrix * wp;",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "varying vec3 vColor;",
+        "varying float vPulse;",
+        "uniform float uNight;",
+        "void main() {",
+        "  vec3 col = vColor * (vPulse + uNight * 0.18);",
+        "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);",
+        "}"
+      ].join("\n")
+    });
+
     const grp = new THREE.Group();
     grp.add(E.mesh(E.merge(B), E.vmat({ sparkle: true })));
-    grp.add(E.mesh(E.merge(L), E.basic(0xffffff, { vertexColors: true })));
-    return grp;
+    grp.add(E.mesh(E.merge(L), lanternMat));
+    return { group: grp, lanterns };
   }
 
   /** Shared Ice Arch Gate geometry: icy crystal pillars + snow plinths + faceted ice arch + crystal finials. */
@@ -423,7 +480,7 @@
       const P = [];
       const cyl = (r1, r2, h, n) => new THREE.CylinderGeometry(r1, r2, h, n || 8);
       const cone = (r, h, n) => new THREE.ConeGeometry(r, h, n || 6);
-      const dome = (r) => new THREE.SphereGeometry(r, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+      const dome = (r) => new THREE.SphereGeometry(r, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2);
 
       // left & right crystalline ice columns
       [-1, 1].forEach((s) => {
@@ -493,6 +550,19 @@
       const young = grade <= 2;
       const a11yT = ctx.timeScale || 1;
       const maxSpd = a11yT > 1 ? MAX_SPD * Math.max(0.68, 1 / Math.sqrt(a11yT)) : MAX_SPD;
+      const isLite = !!E.lite;
+      const calmMode0 = !!(ctx.settings && ctx.settings.calmMode);
+      const isCalm = () => !!(E.reduceMotion || (ctx.settings && ctx.settings.calmMode));
+      const carveCap = isLite ? CARVE_MAX_LITE : CARVE_MAX;
+      const ptsCap = isLite ? MAX_PTS_LITE : MAX_PTS;
+      const uTime = E.uTime || { value: 0 };
+      const uNight = E.nightFactor || { value: 0 };
+      const uPtScale = E.uPointScale || { value: 420 };
+      const uCalm = { value: (E.reduceMotion || calmMode0) ? 1.0 : 0.0 };
+      const uSkater = { value: new THREE.Vector3(0, 5.4, 0) };
+      const uSheenOffset = { value: new THREE.Vector2(0, 0) };
+      const uIceGlow = { value: isLite ? 0.72 : 1.0 };
+      const uIceSparkle = { value: isLite ? 0.0 : (E.reduceMotion || calmMode0 ? 0.2 : 1.0) };
 
       const sfx = (n, arg) => {
         try {
@@ -524,17 +594,82 @@
       ];
       ctx.add(S.drifts(drifts));
 
-      // glossy sparkling ice rink surface
+      // glossy sparkling ice rink surface with motion-reactive sheen shimmer (WebGL1/r128 safe, 1 draw call)
       const iceTex = E.canvasTex(512, 512, (g, w, hh) => drawRinkIce(g, w, hh, U));
       iceTex.anisotropy = Math.min(4, E.renderer.capabilities.getMaxAnisotropy());
-      const iceMat = E.soft(new THREE.MeshLambertMaterial({ map: iceTex }), { sparkle: true, rim: 0.25, fill: 0.25 });
+      const iceMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uIceMap: { value: iceTex },
+          uTime,
+          uNight,
+          uCalm,
+          uSkater,
+          uSheenOffset,
+          uGlow: uIceGlow,
+          uSparkle: uIceSparkle
+        },
+        vertexShader: [
+          "varying vec2 vUv;",
+          "varying vec3 vWorld;",
+          "void main() {",
+          "  vUv = uv;",
+          "  vec4 wp = modelMatrix * vec4(position, 1.0);",
+          "  vWorld = wp.xyz;",
+          "  gl_Position = projectionMatrix * viewMatrix * wp;",
+          "}"
+        ].join("\n"),
+        fragmentShader: [
+          "uniform sampler2D uIceMap;",
+          "uniform float uTime;",
+          "uniform float uNight;",
+          "uniform float uCalm;",
+          "uniform vec3 uSkater;",
+          "uniform vec2 uSheenOffset;",
+          "uniform float uGlow;",
+          "uniform float uSparkle;",
+          "varying vec2 vUv;",
+          "varying vec3 vWorld;",
+          "void main() {",
+          "  vec3 base = texture2D(uIceMap, vUv).rgb;",
+          "  vec3 dayTint = mix(vec3(0.97, 0.99, 1.02), vec3(0.46, 0.57, 0.80), uNight);",
+          "  vec3 col = base * dayTint;",
+          "  float drift = (1.0 - uCalm) * (uTime * 0.16);",
+          "  vec2 sUv = vWorld.xz * 0.11 + uSheenOffset * 0.85;",
+          "  float d1 = sin(sUv.x * 2.1 + sUv.y * 1.45 - drift);",
+          "  float d2 = sin(sUv.x * 1.1 - sUv.y * 2.3 + drift * 0.7 + 1.4);",
+          "  float band = smoothstep(0.60, 0.99, d1 * 0.65 + d2 * 0.45);",
+          "  float bandSoft = smoothstep(0.28, 0.96, 0.5 + 0.5 * d1);",
+          "  vec3 sheenCol = mix(vec3(0.20, 0.27, 0.34), vec3(0.09, 0.16, 0.28), uNight);",
+          "  col += sheenCol * (band * 0.52 + bandSoft * 0.11) * uGlow;",
+          "  vec2 ds = vWorld.xz - uSkater.xy;",
+          "  float pool = exp(-dot(ds, ds) * 0.18) * (0.10 + 0.18 * uSkater.z) * uGlow;",
+          "  col += vec3(0.75, 0.92, 1.0) * pool;",
+          "  if (uSparkle > 0.01) {",
+          "    vec2 sp = vWorld.xz * 1.65;",
+          "    float h = fract(sin(dot(floor(sp), vec2(12.9898, 78.233))) * 43758.5453);",
+          "    vec2 dc = abs(fract(sp) - 0.5 - (vec2(h, fract(h * 17.3)) - 0.5) * 0.48);",
+          "    float st = max(0.0, 1.0 - (dc.x + dc.y) * 9.0 - min(dc.x, dc.y) * 42.0);",
+          "    float tw = 0.5 + 0.5 * sin(uTime * (1.8 + h * 2.2) * (1.0 - uCalm * 0.85) + h * 50.0 + (uSkater.x + uSkater.y) * 0.35);",
+          "    col += vec3(1.0, 0.99, 0.94) * (step(0.86, h) * st * tw * tw * uSparkle * 0.68);",
+          "  }",
+          "  float rNorm = length(vWorld.xz) / 13.85;",
+          "  float ang = (rNorm > 0.05) ? atan(vWorld.x, vWorld.z) : 0.0;",
+          "  float lob = 0.45 + 0.55 * (0.5 + 0.5 * cos(ang * 12.0));",
+          "  float rimGlow = smoothstep(0.75, 1.0, rNorm) * lob;",
+          "  float lPulse = 0.92 + 0.08 * sin(uTime * 1.8 + ang * 3.0) * (1.0 - uCalm);",
+          "  col += vec3(1.0, 0.72, 0.34) * rimGlow * (0.14 + 0.24 * uNight) * lPulse;",
+          "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);",
+          "}"
+        ].join("\n")
+      });
       const iceMesh = E.mesh(new THREE.CircleGeometry(RINK_R + 0.35, 64), iceMat, 0, 0.02, 0);
       iceMesh.rotation.x = -Math.PI / 2;
       iceMesh.userData.noShadow = true;
       ctx.add(iceMesh);
 
-      // perimeter boards, string lights, gazebo, benches, lamps, snowman, firepit
-      ctx.add(buildRinkPerimeter(THREE, E, S));
+      // perimeter boards, glowing warm lanterns, string lights, gazebo, benches, lamps, snowman, firepit
+      const perim = buildRinkPerimeter(THREE, E, S, uTime, uNight, uCalm);
+      ctx.add(perim.group);
       [[-14.9, -2.5, Math.PI / 2], [14.9, -2.5, -Math.PI / 2]].forEach(([x, z, ry]) => {
         const b = S.bench();
         b.position.set(x, 0, z);
@@ -564,48 +699,127 @@
       ctx.add(tapRing);
       let tapPulse = 0;
 
-      const carveGeo = new THREE.PlaneGeometry(0.11, 0.48);
+      const carveGeo = new THREE.PlaneGeometry(0.088, 0.72);
       carveGeo.rotateX(-Math.PI / 2);
-      const carveMat = new THREE.MeshBasicMaterial({ color: 0xf2faff, transparent: true, opacity: 0.42, depthWrite: false });
-      const carveMesh = new THREE.InstancedMesh(carveGeo, carveMat, CARVE_MAX);
+      const carveAlpha = new Float32Array(carveCap);
+      const carveTint = new Float32Array(carveCap * 3);
+      for (let i = 0; i < carveCap; i++) {
+        carveTint[i * 3] = 0.92;
+        carveTint[i * 3 + 1] = 0.97;
+        carveTint[i * 3 + 2] = 1.0;
+      }
+      const carveAlphaAttr = new THREE.InstancedBufferAttribute(carveAlpha, 1);
+      carveAlphaAttr.setUsage(THREE.DynamicDrawUsage);
+      const carveTintAttr = new THREE.InstancedBufferAttribute(carveTint, 3);
+      carveTintAttr.setUsage(THREE.DynamicDrawUsage);
+      carveGeo.setAttribute("aAlpha", carveAlphaAttr);
+      carveGeo.setAttribute("aTint", carveTintAttr);
+      const carveMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        vertexShader: [
+          "attribute float aAlpha;",
+          "attribute vec3 aTint;",
+          "varying vec2 vUv;",
+          "varying float vAlpha;",
+          "varying vec3 vTint;",
+          "void main() {",
+          "  vUv = uv;",
+          "  vAlpha = aAlpha;",
+          "  vTint = aTint;",
+          "  vec4 mp = vec4(position, 1.0);",
+          "  #ifdef USE_INSTANCING",
+          "    mp = instanceMatrix * mp;",
+          "  #endif",
+          "  gl_Position = projectionMatrix * modelViewMatrix * mp;",
+          "}"
+        ].join("\n"),
+        fragmentShader: [
+          "varying vec2 vUv;",
+          "varying float vAlpha;",
+          "varying vec3 vTint;",
+          "void main() {",
+          "  if (vAlpha <= 0.01) discard;",
+          "  float cx = abs(vUv.x - 0.5) * 2.0;",
+          "  float cy = abs(vUv.y - 0.5) * 2.0;",
+          "  float taper = max(0.0, 1.0 - cy * cy);",
+          "  float edge = smoothstep(taper + 0.08, max(0.0, taper * 0.22), cx);",
+          "  float glint = smoothstep(0.60, 0.0, cx) * smoothstep(0.95, 0.14, cy);",
+          "  vec3 col = mix(vTint * vec3(0.76, 0.90, 1.0), vec3(1.0, 1.0, 1.0), glint * 0.85);",
+          "  float a = edge * smoothstep(1.0, 0.62, cy) * vAlpha;",
+          "  if (a <= 0.01) discard;",
+          "  gl_FragColor = vec4(col, a);",
+          "}"
+        ].join("\n")
+      });
+      const carveMesh = new THREE.InstancedMesh(carveGeo, carveMat, carveCap);
       carveMesh.frustumCulled = false;
       carveMesh.renderOrder = 2;
       ctx.add(carveMesh);
-      const carveLife = new Float32Array(CARVE_MAX);
-      const carvePos = new Float32Array(CARVE_MAX * 3);
-      const carveAng = new Float32Array(CARVE_MAX);
-      let carveHead = 0;
+      const carveLife = new Float32Array(carveCap);
+      const carveMax = new Float32Array(carveCap);
+      const carvePos = new Float32Array(carveCap * 3);
+      const carveAng = new Float32Array(carveCap);
+      const carveWid = new Float32Array(carveCap);
+      let carveHead = 0, carveTintDirty = false;
       const cM4 = new THREE.Matrix4(), cQ = new THREE.Quaternion(), cE = new THREE.Euler();
       const cPos = new THREE.Vector3(), cScl = new THREE.Vector3();
-      for (let i = 0; i < CARVE_MAX; i++) {
+      for (let i = 0; i < carveCap; i++) {
         cM4.makeScale(0, 0, 0);
         carveMesh.setMatrixAt(i, cM4);
       }
       carveMesh.instanceMatrix.needsUpdate = true;
 
-      function dropCarve(x, z, ang, sideSign) {
+      function dropCarve(x, z, ang, sideSign, r, g, b, wMul, lifeSec) {
         const i = carveHead;
-        carveHead = (carveHead + 1) % CARVE_MAX;
-        const ox = Math.cos(ang) * 0.14 * sideSign;
-        const oz = -Math.sin(ang) * 0.14 * sideSign;
+        carveHead = (carveHead + 1) % carveCap;
+        const ox = Math.cos(ang) * 0.135 * sideSign;
+        const oz = -Math.sin(ang) * 0.135 * sideSign;
         carvePos[i * 3] = x + ox;
-        carvePos[i * 3 + 1] = 0.027;
+        carvePos[i * 3 + 1] = 0.028;
         carvePos[i * 3 + 2] = z + oz;
         carveAng[i] = ang;
-        carveLife[i] = 2.4;
+        carveWid[i] = wMul || 1.0;
+        const lf = lifeSec || 2.75;
+        carveLife[i] = lf;
+        carveMax[i] = lf;
+        carveAlpha[i] = isCalm() ? 0.56 : 0.78;
+        carveTint[i * 3] = r;
+        carveTint[i * 3 + 1] = g;
+        carveTint[i * 3 + 2] = b;
+        carveTintDirty = true;
       }
 
-      /* ----- Single THREE.Points pool (ice-blade spray, wrong snow puff, right/star sparkles) ----- */
-      const ptPos = new Float32Array(MAX_PTS * 3);
-      const ptVel = new Float32Array(MAX_PTS * 3);
-      const ptCol = new Float32Array(MAX_PTS * 3);
-      const ptLife = new Float32Array(MAX_PTS);
-      const ptMax = new Float32Array(MAX_PTS);
-      const ptSize = new Float32Array(MAX_PTS);
-      const ptAlpha = new Float32Array(MAX_PTS);
-      const ptKind = new Float32Array(MAX_PTS);
-      const ptGrav = new Float32Array(MAX_PTS);
-      for (let i = 0; i < MAX_PTS; i++) ptPos[i * 3 + 1] = -999;
+      /* ----- Single THREE.Points pool (slots 0..13 = warm lantern halos; 14+ = ice shavings, puffs, sparkles, star ribbons) ----- */
+      const ptPos = new Float32Array(ptsCap * 3);
+      const ptVel = new Float32Array(ptsCap * 3);
+      const ptCol = new Float32Array(ptsCap * 3);
+      const ptLife = new Float32Array(ptsCap);
+      const ptMax = new Float32Array(ptsCap);
+      const ptSize = new Float32Array(ptsCap);
+      const ptAlpha = new Float32Array(ptsCap);
+      const ptKind = new Float32Array(ptsCap);
+      const ptGrav = new Float32Array(ptsCap);
+      const ptRot = new Float32Array(ptsCap);
+      const ptSpin = new Float32Array(ptsCap);
+      const ptSwirl = new Float32Array(ptsCap);
+      for (let i = 0; i < ptsCap; i++) ptPos[i * 3 + 1] = -999;
+
+      // Seed fixed cozy warm perimeter lantern halo slots (zero extra draw calls!)
+      const lList = perim.lanterns;
+      for (let i = 0; i < LANTERN_SLOTS && i < lList.length; i++) {
+        const ln = lList[i];
+        ptPos[i * 3] = ln[0];
+        ptPos[i * 3 + 1] = ln[1];
+        ptPos[i * 3 + 2] = ln[2];
+        ptCol[i * 3] = 1.0;
+        ptCol[i * 3 + 1] = 0.76;
+        ptCol[i * 3 + 2] = 0.34;
+        ptSize[i] = ln[3];
+        ptAlpha[i] = ln[4];
+        ptKind[i] = 4.0;
+        ptLife[i] = 0;
+      }
 
       const ptGeo = new THREE.BufferGeometry();
       const posAttr = new THREE.BufferAttribute(ptPos, 3); posAttr.setUsage(THREE.DynamicDrawUsage);
@@ -613,42 +827,81 @@
       const sizeAttr = new THREE.BufferAttribute(ptSize, 1); sizeAttr.setUsage(THREE.DynamicDrawUsage);
       const alphaAttr = new THREE.BufferAttribute(ptAlpha, 1); alphaAttr.setUsage(THREE.DynamicDrawUsage);
       const kindAttr = new THREE.BufferAttribute(ptKind, 1); kindAttr.setUsage(THREE.DynamicDrawUsage);
+      const rotAttr = new THREE.BufferAttribute(ptRot, 1); rotAttr.setUsage(THREE.DynamicDrawUsage);
       ptGeo.setAttribute("position", posAttr);
       ptGeo.setAttribute("aColor", colAttr);
       ptGeo.setAttribute("aSize", sizeAttr);
       ptGeo.setAttribute("aAlpha", alphaAttr);
       ptGeo.setAttribute("aKind", kindAttr);
+      ptGeo.setAttribute("aRot", rotAttr);
       const ptMat = new THREE.ShaderMaterial({
-        uniforms: { uScale: E.uPointScale },
+        uniforms: { uScale: uPtScale, uTime, uCalm, uNight },
         transparent: true,
         depthWrite: false,
         vertexShader: [
           "uniform float uScale;",
-          "attribute vec3 aColor; attribute float aSize; attribute float aAlpha; attribute float aKind;",
-          "varying vec3 vColor; varying float vAlpha; varying float vKind;",
+          "uniform float uTime;",
+          "uniform float uCalm;",
+          "uniform float uNight;",
+          "attribute vec3 aColor; attribute float aSize; attribute float aAlpha; attribute float aKind; attribute float aRot;",
+          "varying vec3 vColor; varying float vAlpha; varying float vKind; varying float vRot;",
           "void main() {",
-          "  vColor = aColor; vAlpha = aAlpha; vKind = aKind;",
+          "  vColor = aColor; vKind = aKind; vRot = aRot;",
+          "  float a = aAlpha;",
+          "  float sz = aSize;",
+          "  if (aKind > 3.5) {",
+          "    float ph = position.x * 0.71 + position.z * 0.53;",
+          "    float pulse = (0.09 * sin(uTime * 1.9 + ph) + 0.04 * sin(uTime * 3.7 + ph * 1.4)) * (1.0 - uCalm);",
+          "    sz *= 1.0 + pulse * 0.45;",
+          "    a *= (0.86 + pulse + uNight * 0.38);",
+          "  }",
+          "  vAlpha = a;",
           "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
           "  gl_Position = projectionMatrix * mv;",
-          "  gl_PointSize = clamp(aSize * uScale / max(0.5, -mv.z), 1.0, 68.0);",
+          "  gl_PointSize = clamp(sz * uScale / max(0.5, -mv.z), 1.0, 96.0);",
           "}"
         ].join("\n"),
         fragmentShader: [
-          "varying vec3 vColor; varying float vAlpha; varying float vKind;",
+          "varying vec3 vColor; varying float vAlpha; varying float vKind; varying float vRot;",
           "void main() {",
           "  if (vAlpha <= 0.01) discard;",
           "  vec2 d = gl_PointCoord - 0.5;",
+          "  float c = cos(vRot);",
+          "  float s = sin(vRot);",
+          "  vec2 dr = vec2(d.x * c - d.y * s, d.x * s + d.y * c);",
           "  float r = length(d) * 2.0;",
           "  float a = 0.0;",
+          "  vec3 col = vColor;",
           "  if (vKind < 0.5) {",
-          "    a = smoothstep(1.0, 0.25, r);",
-          "  } else {",
-          "    vec2 ad = abs(d);",
+          "    a = smoothstep(1.0, 0.22, r);",
+          "  } else if (vKind < 1.5) {",
+          "    vec2 ad = abs(dr);",
           "    float star = max(0.0, 1.0 - (ad.x + ad.y) * 3.8 - min(ad.x, ad.y) * 18.0);",
           "    float core = smoothstep(0.55, 0.0, r);",
-          "    a = clamp(star + core * 0.7, 0.0, 1.0);",
+          "    a = clamp(star + core * 0.72, 0.0, 1.0);",
+          "    col = mix(vColor, vec3(1.0, 1.0, 1.0), core * 0.45);",
+          "  } else if (vKind < 2.5) {",
+          "    float ex = abs(dr.x) * 2.2;",
+          "    float ey = abs(dr.y) * 6.8;",
+          "    float shard = smoothstep(1.0, 0.15, ex + ey);",
+          "    col = mix(vColor, vec3(1.0, 1.0, 1.0), shard * 0.65);",
+          "    a = shard;",
+          "  } else if (vKind < 3.5) {",
+          "    float rx = abs(dr.x) * 2.05;",
+          "    float ry = abs(dr.y - dr.x * dr.x * 0.65) * 4.4;",
+          "    float rib = smoothstep(1.0, 0.18, rx * 0.72 + ry);",
+          "    float halo = smoothstep(1.0, 0.0, r) * 0.48;",
+          "    float core = smoothstep(0.42, 0.0, rx + ry * 0.8);",
+          "    col = mix(vColor, vec3(1.0, 0.99, 0.92), core * 0.75);",
+          "    a = clamp(rib + halo, 0.0, 1.0);",
+          "  } else {",
+          "    float g = clamp(1.0 - r, 0.0, 1.0);",
+          "    float core = smoothstep(0.32, 0.0, r);",
+          "    col = mix(vColor, vec3(1.0, 0.95, 0.76), core * 0.65);",
+          "    a = g * g * 0.48;",
           "  }",
-          "  gl_FragColor = vec4(vColor, a * vAlpha);",
+          "  if (a * vAlpha <= 0.01) discard;",
+          "  gl_FragColor = vec4(col, a * vAlpha);",
           "}"
         ].join("\n")
       });
@@ -656,48 +909,87 @@
       ptsMesh.frustumCulled = false;
       ptsMesh.renderOrder = 6;
       ctx.add(ptsMesh);
-      let ptHead = 0, ptDirty = false;
+      const ptPoolSpan = Math.max(1, ptsCap - LANTERN_SLOTS);
+      let ptHead = LANTERN_SLOTS, ptDirty = false;
 
-      function emitPt(x, y, z, vx, vy, vz, life, size, r, g, b, kind, grav) {
+      function emitPt(x, y, z, vx, vy, vz, life, size, r, g, b, kind, grav, rot, spin, swirl) {
         const i = ptHead;
-        ptHead = (ptHead + 1) % MAX_PTS;
+        ptHead = LANTERN_SLOTS + ((ptHead - LANTERN_SLOTS + 1) % ptPoolSpan);
         ptPos[i * 3] = x; ptPos[i * 3 + 1] = y; ptPos[i * 3 + 2] = z;
         ptVel[i * 3] = vx; ptVel[i * 3 + 1] = vy; ptVel[i * 3 + 2] = vz;
         ptCol[i * 3] = r; ptCol[i * 3 + 1] = g; ptCol[i * 3 + 2] = b;
         ptLife[i] = life; ptMax[i] = life; ptSize[i] = size; ptAlpha[i] = 1;
         ptKind[i] = kind; ptGrav[i] = grav;
+        ptRot[i] = rot || 0; ptSpin[i] = spin || 0; ptSwirl[i] = swirl || 0;
         ptDirty = true;
       }
 
       function burstSparkles(x, y, z, count, spread) {
-        const n = E.reduceMotion ? Math.ceil(count * 0.45) : count;
+        const rm = !!E.reduceMotion;
+        const calm = rm || !!(ctx.settings && ctx.settings.calmMode);
+        const n = rm ? Math.ceil(count * 0.42) : calm ? Math.ceil(count * 0.65) : count;
         for (let i = 0; i < n; i++) {
           const c = SPARK_COLS[i % SPARK_COLS.length];
           const a = U.rand(0, Math.PI * 2);
-          const sp = U.rand(0.8, spread || 4.8);
+          const sp = U.rand(0.8, (spread || 4.8) * (calm ? 0.78 : 1.0));
           emitPt(
             x + U.rand(-0.35, 0.35), y + U.rand(-0.2, 0.4), z + U.rand(-0.35, 0.35),
-            Math.cos(a) * sp, U.rand(1.8, 5.2), Math.sin(a) * sp,
-            U.rand(0.5, 1.05), U.rand(0.24, 0.46), c[0], c[1], c[2], 1, 5.2
+            Math.cos(a) * sp, U.rand(1.8, calm ? 3.8 : 5.2), Math.sin(a) * sp,
+            U.rand(0.5, 1.05), U.rand(0.24, 0.46), c[0], c[1], c[2], 1, 5.2,
+            U.rand(0, 6.28), rm ? 0 : U.rand(-3.2, 3.2), 0
+          );
+        }
+      }
+
+      /** Swirling double-helix glowing star-ribbon burst when passing through rink rings & collecting stars. */
+      function burstStarRibbon(x, y, z, ry, isGate, count) {
+        const rm = !!E.reduceMotion;
+        const calm = rm || !!(ctx.settings && ctx.settings.calmMode);
+        const n = rm ? Math.ceil(count * 0.42) : calm ? Math.ceil(count * 0.62) : count;
+        const cR = Math.cos(ry || 0), sR = Math.sin(ry || 0);
+        const baseR = isGate ? 1.15 : 0.45;
+        for (let i = 0; i < n; i++) {
+          const strand = i % 2 === 0 ? 1 : -1;
+          const u = i / Math.max(1, n);
+          const a = u * Math.PI * 2.2 * strand + (isGate ? 0 : 0.4);
+          const lx = Math.cos(a) * (baseR + U.rand(-0.18, 0.25));
+          const ly = (isGate ? -0.35 + u * 2.1 : -0.15 + u * 0.9) + U.rand(-0.15, 0.15);
+          const lz = Math.sin(a) * 0.35;
+          const wx = x + lx * cR - lz * sR;
+          const wz = z + lx * sR + lz * cR;
+          const sp = (isGate ? U.rand(2.0, 4.4) : U.rand(1.4, 3.0)) * (calm ? 0.72 : 1.0);
+          const c = RIBBON_COLS[i % RIBBON_COLS.length];
+          const isRib = i % 3 !== 0;
+          emitPt(
+            wx, y + ly * 0.55, wz,
+            Math.cos(a) * sp, U.rand(isGate ? 1.4 : 1.2, calm ? 3.2 : 4.6), Math.sin(a) * sp,
+            U.rand(0.68, 1.18), isRib ? U.rand(0.38, 0.62) : U.rand(0.28, 0.48),
+            c[0], c[1], c[2], isRib ? 3 : 1, isRib ? 2.4 : 3.8,
+            a, rm ? 0 : strand * U.rand(2.2, 4.5), rm ? 0 : strand * (calm ? 1.1 : 2.6)
           );
         }
       }
 
       function burstPuff(x, y, z, count, spread) {
-        const n = E.reduceMotion ? Math.ceil(count * 0.5) : count;
+        const rm = !!E.reduceMotion;
+        const calm = rm || !!(ctx.settings && ctx.settings.calmMode);
+        const n = rm ? Math.ceil(count * 0.5) : calm ? Math.ceil(count * 0.72) : count;
         for (let i = 0; i < n; i++) {
           const a = U.rand(0, Math.PI * 2);
-          const sp = U.rand(0.6, spread || 3.2);
+          const sp = U.rand(0.6, (spread || 3.2) * (calm ? 0.8 : 1.0));
           emitPt(
             x + U.rand(-0.3, 0.3), y + U.rand(0.05, 0.35), z + U.rand(-0.3, 0.3),
             Math.cos(a) * sp, U.rand(1.1, 3.0), Math.sin(a) * sp,
-            U.rand(0.35, 0.72), U.rand(0.22, 0.42), 0.93, 0.97, 1.0, 0, 4.8
+            U.rand(0.35, 0.72), U.rand(0.22, 0.42), 0.93, 0.97, 1.0, 0, 4.8,
+            0, 0, 0
           );
         }
       }
 
       /* ----- Ice Arch Gates pool (4 gates) ----- */
       const archGeo = buildArchGeo(THREE, E);
+      const padGeo = E.geo("sk.gatePad", () => new THREE.PlaneGeometry(2.85, 1.5));
+      const boardGeo = E.geo("sk.gateBoard", () => new THREE.PlaneGeometry(3.2, 1.36));
       const padTex = E.canvasTex(256, 128, drawGatePad);
       const gates = [];
       const gateHitObjs = [];
@@ -710,7 +1002,7 @@
         grp.add(arch);
 
         const padMat = new THREE.MeshBasicMaterial({ map: padTex, color: GATE_COLS[i], transparent: true, opacity: 0.72, depthWrite: false });
-        const pad = new THREE.Mesh(new THREE.PlaneGeometry(2.85, 1.5), padMat);
+        const pad = new THREE.Mesh(padGeo, padMat);
         pad.rotation.x = -Math.PI / 2;
         pad.position.y = 0.032;
         pad.renderOrder = 2;
@@ -721,7 +1013,7 @@
         tex.minFilter = THREE.LinearMipmapLinearFilter;
         tex.anisotropy = Math.min(4, E.renderer.capabilities.getMaxAnisotropy());
         const boardMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide });
-        const board = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.36), boardMat);
+        const board = new THREE.Mesh(boardGeo, boardMat);
         board.position.set(0, BANNER_Y, 0);
         board.userData.gateIdx = i;
         grp.add(board);
@@ -735,8 +1027,11 @@
       /* ----- Collectible Floating Ice Stars pool (4 stars in figure-8 arc) ----- */
       const starGeo = buildStarGeo(THREE, E);
       const starMat = E.soft(new THREE.MeshLambertMaterial({ color: 0xffdf59, emissive: 0x5c3e00, emissiveIntensity: 0.45 }), { rim: 1.4, sparkle: true });
-      const starShadowGeo = new THREE.RingGeometry(0.18, 0.46, 20);
-      starShadowGeo.rotateX(-Math.PI / 2);
+      const starShadowGeo = E.geo("sk.starRing", () => {
+        const g = new THREE.RingGeometry(0.18, 0.46, 20);
+        g.rotateX(-Math.PI / 2);
+        return g;
+      });
       const starShadowMat = new THREE.MeshBasicMaterial({ color: 0x70dcff, transparent: true, opacity: 0.42, depthWrite: false });
       const iceStars = [];
       for (let i = 0; i < STAR_COUNT; i++) {
@@ -756,8 +1051,29 @@
       /* ----- Equip Kid with Ice Skates ----- */
       let kx = 0, kz = 5.4, prevKx = 0, prevKz = 5.4;
       let vx = 0, vz = 0, heading = Math.PI;
-      let carveLean = 0, carveStepAcc = 0, sprayAcc = 0;
+      let carveLean = 0, carveLeanV = 0, glidePitch = 0, carveStepAcc = 0, sprayAcc = 0;
+      let sqY = 1, sqV = 0, jumpT = 0, jumpDur = 0, jumpAmp = 0, spinSprayT = 0, ribbonGlowT = 0;
+      let sheenX = 0, sheenZ = 0;
       let tx = 0, tz = 5.4, hasTarget = false, dragging = false;
+      function triggerJumpTwirl(power) {
+        const rm = !!E.reduceMotion;
+        const calm = rm || !!(ctx.settings && ctx.settings.calmMode);
+        const p = power || 1.0;
+        sqV = Math.max(sqV, rm ? 1.8 * p : calm ? 2.8 * p : 4.2 * p);
+        jumpDur = rm ? 0.36 : 0.62;
+        jumpT = jumpDur;
+        jumpAmp = rm ? 0.16 * p : calm ? 0.28 * p : 0.44 * p;
+        spinSprayT = rm ? 0.25 : 0.68;
+      }
+      function triggerMiniHop() {
+        const rm = !!E.reduceMotion;
+        sqV = Math.max(sqV, rm ? 1.2 : 2.5);
+        if (jumpT <= 0.01) {
+          jumpDur = 0.28;
+          jumpT = jumpDur;
+          jumpAmp = rm ? 0.08 : 0.18;
+        }
+      }
       /* When is a gate an answer? Only when the child chose the way into it: the gate they tapped, or any gate they steer into by key or by a
          tap on the ice. Not one on the way to a tapped gate, nor one the skater still glides into after a change of mind. Counted in game
          time, so a slow frame changes nothing. A gate that did not count stays closed until the skater is clear of it (G.crossing). */
@@ -773,9 +1089,36 @@
       kid.place(kx, kz, Math.PI);
       if (typeof kid.setRide === "function") kid.setRide("skates");
       kid.poseHook = (k) => {
-        const actFade = k.act ? 0.25 : 1;
-        k.body.rotation.z += carveLean * actFade;
-        if (k.rideG) k.rideG.rotation.z += carveLean * actFade;
+        const actFade = k.act ? 0.35 : 1;
+        const lean = carveLean * actFade;
+        const jumpLift = jumpT > 0 && jumpDur > 0 ? Math.sin(U.clamp(jumpT / jumpDur, 0, 1) * Math.PI) * jumpAmp : 0;
+        const sy = U.clamp(sqY, 0.84, 1.22);
+        const sxz = 1 / Math.sqrt(sy);
+        if (k.body) {
+          if (k.body.rotation) {
+            k.body.rotation.z += lean;
+            k.body.rotation.x += glidePitch * actFade;
+          }
+          if (k.body.position && jumpLift > 0) k.body.position.y += jumpLift;
+          if (k.body.scale) {
+            k.body.scale.x *= sxz;
+            k.body.scale.y *= sy;
+            k.body.scale.z *= sxz;
+          }
+        }
+        if (k.torso && k.torso.rotation) {
+          k.torso.rotation.z += lean * 0.42;
+          k.torso.rotation.x += glidePitch * 0.65 * actFade;
+        }
+        if (k.head && k.head.rotation) {
+          // head counter-balances softly to gaze gracefully into the turn
+          k.head.rotation.z -= lean * 0.56;
+        }
+        if (k.rideG) {
+          if (k.rideG.rotation) k.rideG.rotation.z += lean;
+          if (k.rideG.position && jumpLift > 0) k.rideG.position.y += jumpLift;
+        }
+        k.airY = jumpLift;
       };
 
       /* ----- Game State ----- */
@@ -892,6 +1235,7 @@
 
       function setGateVisual(G, state) {
         G.state = state;
+        if (state !== 1) G.pad.scale.setScalar(1);
         drawGateBanner(G.tex.sdCanvas.getContext("2d"), G.text, G.idx, state);
         G.tex.needsUpdate = true;
         if (state === 1) {
@@ -1083,7 +1427,9 @@
         stateT = 1.55 * a11yT;
 
         kid.react(E.reduceMotion ? "hop" : "spin");
-        burstSparkles(kx, 1.2, kz, 22, 4.2);
+        ribbonGlowT = 1.65;
+        triggerJumpTwirl(1.0);
+        burstSparkles(kx, 1.2, kz, 18, 4.2);
         if (A && A.sfx && A.sfx.combo) sfx("combo", streak);
         else sfx("right");
         if (streak >= 3 && A && A.sfx && A.sfx.sparkle) sfx("sparkle");
@@ -1095,6 +1441,7 @@
       function skateWrong() {
         streak = 0;
         roundState = "explain";
+        sqV = Math.min(sqV, -2.6);
         if (A && A.sfx && A.sfx.oops) sfx("oops");
         else sfx("wrong");
         sfx("crunch");
@@ -1112,7 +1459,8 @@
             G.pulse = 1;
             sfx("right");
             kid.react("hop");
-            burstSparkles(G.x, 1.4, G.z, 22, 4.2);
+            triggerJumpTwirl(0.55);
+            burstStarRibbon(G.x, 1.4, G.z, G.ry, true, 22);
             ctx.banner("That’s it! ✨", 1000);
             stateT = Math.min(stateT, Math.max(0.75, wrongT + ctx.wrongSecs() * TS - T));     // the explanation still stays its time
           }
@@ -1131,7 +1479,7 @@
         if (ok) {
           setGateVisual(G, 1);
           G.pulse = 1;
-          burstSparkles(G.x, 1.5, G.z, 34, 5.4);
+          burstStarRibbon(G.x, 1.5, G.z, G.ry, true, 36);
           skateRight(G.text);
         } else {
           skateWrong();
@@ -1155,7 +1503,8 @@
         st.grp.visible = false;
         starsCollected++;
         ctx.pickup("star");
-        burstSparkles(st.x, 1.15, st.z, 18, 3.8);
+        burstStarRibbon(st.x, 1.15, st.z, heading, false, 18);
+        triggerMiniHop();
         if (starsCollected % 3 === 0) {
           sfx("jingle");
           if (roundState !== "celebrate" && roundState !== "explain") {
@@ -1311,61 +1660,137 @@
 
         const curSpd = Math.hypot(vx, vz);
         const speed01 = U.clamp(curSpd / MAX_SPD, 0, 1);
+        const rmNow = !!E.reduceMotion;
+        const calmNow = rmNow || !!(ctx.settings && ctx.settings.calmMode);
+        uCalm.value = calmNow ? 1.0 : 0.0;
+        uIceSparkle.value = isLite ? 0.0 : (rmNow ? 0.14 : calmNow ? 0.28 : 1.0);
+        const sdt = Math.min(0.05, dt);
+
         let turnRate = 0;
         if (curSpd > 0.25) {
           const wantH = Math.atan2(vx, vz);
           const diff = Math.atan2(Math.sin(wantH - heading), Math.cos(wantH - heading));
-          turnRate = U.clamp(diff / Math.max(0.016, dt), -6, 6);
+          turnRate = U.clamp(diff / Math.max(0.016, dt), -6.5, 6.5);
           heading = wantH;
           kid.faceTo(heading);
         } else if (phase === "finish") {
           kid.faceTo(0);
         }
 
-        const wantLean = U.clamp(-turnRate * 0.055 * speed01, -0.26, 0.26);
-        carveLean += (wantLean - carveLean) * Math.min(1, dt * 10);
+        // Graceful damped spring banking lean + forward glide tuck
+        const leanLimit = rmNow ? 0.15 : calmNow ? 0.24 : 0.34;
+        const wantLean = U.clamp(-turnRate * 0.068 * (0.35 + speed01 * 0.65), -leanLimit, leanLimit);
+        carveLeanV += ((wantLean - carveLean) * 85 - carveLeanV * 13) * sdt;
+        carveLean = U.clamp(carveLean + carveLeanV * sdt, -leanLimit, leanLimit);
+        const wantPitch = (rmNow ? 0.04 : 0.13) * speed01;
+        glidePitch += (wantPitch - glidePitch) * Math.min(1, sdt * 8);
+
+        // Joyful jump-twirl squash-stretch spring (zero allocations)
+        if (jumpT > 0) {
+          jumpT = Math.max(0, jumpT - dt);
+          if (jumpT === 0) sqV = Math.min(sqV, rmNow ? -1.4 : -3.2); // soft landing squash
+        }
+        sqV += ((1.0 - sqY) * 145 - sqV * 12) * sdt;
+        sqY = U.clamp(sqY + sqV * sdt, 0.84, 1.22);
+        if (spinSprayT > 0) spinSprayT = Math.max(0, spinSprayT - dt);
+        if (ribbonGlowT > 0) ribbonGlowT = Math.max(0, ribbonGlowT - dt);
+
+        // Soft motion-reactive glossy ice sheen offset & skater reflection pool
+        if (calmNow) {
+          sheenX *= Math.exp(-sdt * 3.0);
+          sheenZ *= Math.exp(-sdt * 3.0);
+        } else {
+          sheenX += (kx * 0.08 + vx * 0.045 - sheenX) * Math.min(1, sdt * 3.2);
+          sheenZ += (kz * 0.08 + vz * 0.045 - sheenZ) * Math.min(1, sdt * 3.2);
+        }
+        uSkater.value.set(kx, kz, speed01);
+        uSheenOffset.value.set(sheenX, sheenZ);
 
         kid.root.position.set(kx, 0, kz);
         kid.walk = speed01 > 0.03 ? U.clamp(speed01 * 1.12, 0.15, 1) : 0;
 
         if (A.rideAudio) A.rideAudio(phase === "finish" ? null : "skates", phase === "finish" ? 0 : speed01);
 
-        // skate carve tracks + ice shaving spray
-        if (curSpd > 0.85) {
-          carveStepAcc += curSpd * dt;
-          if (carveStepAcc >= 0.42) {
+        // Crisp silver skate carve trails + fine ice-shaving spray on turns & spins
+        const sharpness = Math.abs(turnRate);
+        const turningHard = sharpness > 1.15;
+        const spinning = spinSprayT > 0;
+        if (curSpd > 0.65 || spinning) {
+          const stepGoal = spinning ? 0.24 : turningHard ? 0.28 : 0.38;
+          carveStepAcc += Math.max(curSpd, spinning ? 4.2 : 0) * dt;
+          if (carveStepAcc >= stepGoal) {
             carveStepAcc = 0;
-            const ang = Math.atan2(vx, vz);
-            dropCarve(kx, kz, ang, -1);
-            dropCarve(kx, kz, ang, 1);
+            const ang = spinning ? T * 9.5 : Math.atan2(vx, vz);
+            const gMix = ribbonGlowT > 0;
+            const cr = gMix ? 1.0 : 0.92;
+            const cg = gMix ? 0.92 : 0.97;
+            const cb = gMix ? 0.56 : 1.0;
+            const wMul = spinning ? 1.38 : turningHard ? 1.28 : 1.0;
+            const lifeSec = rmNow ? 1.7 : 2.85;
+            if (spinning) {
+              const rx = kx + Math.cos(ang) * 0.42;
+              const rz = kz + Math.sin(ang) * 0.42;
+              dropCarve(rx, rz, ang + Math.PI / 2, 1, cr, cg, cb, wMul, lifeSec);
+            } else {
+              dropCarve(kx, kz, ang, -1, cr, cg, cb, wMul, lifeSec);
+              dropCarve(kx, kz, ang, 1, gMix ? 0.52 : cr, gMix ? 0.96 : cg, 1.0, wMul, lifeSec);
+            }
           }
-          sprayAcc += dt * (curSpd * 2.1 + Math.abs(turnRate) * 4.5);
+          const sprayRate = rmNow ? 0.4 : calmNow ? 0.68 : 1.0;
+          sprayAcc += dt * (curSpd * 2.2 + sharpness * 7.2 + (spinning ? 18.0 : 0)) * sprayRate;
           while (sprayAcc >= 1) {
             sprayAcc -= 1;
-            const s = Math.random() < 0.5 ? -1 : 1;
-            const backX = -vx / curSpd, backZ = -vz / curSpd;
-            emitPt(
-              kx + backX * 0.35 + s * 0.18, 0.09, kz + backZ * 0.35,
-              backX * U.rand(0.6, 1.8) + s * U.rand(0.3, 1.4), U.rand(0.9, 2.2), backZ * U.rand(0.6, 1.8),
-              U.rand(0.24, 0.45), U.rand(0.14, 0.26), 0.9, 0.97, 1.0, 0, 5.5
-            );
+            if (spinning) {
+              const sa = U.rand(0, Math.PI * 2);
+              const outSp = U.rand(1.4, 3.2);
+              emitPt(
+                kx + Math.cos(sa) * 0.36, 0.12, kz + Math.sin(sa) * 0.36,
+                Math.cos(sa) * outSp, U.rand(1.0, 2.5), Math.sin(sa) * outSp,
+                U.rand(0.28, 0.52), U.rand(0.18, 0.32), 0.94, 0.98, 1.0,
+                Math.random() < 0.55 ? 2 : 1, 5.2, sa, rmNow ? 0 : U.rand(-5, 5), 0
+              );
+            } else {
+              const s = turnRate > 0.25 ? -1 : turnRate < -0.25 ? 1 : (Math.random() < 0.5 ? -1 : 1);
+              const spNorm = Math.max(0.01, curSpd);
+              const backX = -vx / spNorm, backZ = -vz / spNorm;
+              const sideX = -backZ * s, sideZ = backX * s;
+              const isShard = turningHard && Math.random() < 0.65;
+              const fanSp = turningHard ? U.rand(1.0, 2.5) : U.rand(0.35, 1.3);
+              emitPt(
+                kx + backX * 0.32 + sideX * 0.18, 0.09, kz + backZ * 0.32 + sideZ * 0.18,
+                backX * U.rand(0.6, 1.9) + sideX * fanSp, U.rand(0.9, turningHard ? 2.6 : 1.9), backZ * U.rand(0.6, 1.9) + sideZ * fanSp,
+                U.rand(0.24, 0.48), isShard ? U.rand(0.18, 0.30) : U.rand(0.13, 0.24),
+                0.92, 0.98, 1.0, isShard ? 2 : 0, 5.8,
+                isShard ? Math.atan2(sideZ, sideX) : 0, isShard && !rmNow ? U.rand(-4, 4) : 0, 0
+              );
+            }
           }
         }
 
-        // update skate carve marks
+        // update crisp silver skate carve tracks (zero alloc)
         let carveDirty = false;
-        for (let i = 0; i < CARVE_MAX; i++) {
+        const cBaseA = calmNow ? 0.56 : 0.78;
+        for (let i = 0; i < carveCap; i++) {
           if (carveLife[i] <= 0) continue;
           carveDirty = true;
           carveLife[i] = Math.max(0, carveLife[i] - dt);
-          const k = carveLife[i] / 2.4;
+          const k = carveLife[i] / Math.max(0.01, carveMax[i]);
+          carveAlpha[i] = k * (2 - k) * cBaseA;
           cPos.set(carvePos[i * 3], carvePos[i * 3 + 1], carvePos[i * 3 + 2]);
           cQ.setFromEuler(cE.set(0, carveAng[i], 0));
-          cScl.set(k, 1, k > 0 ? 1 : 0);
+          const wScl = k > 0 ? carveWid[i] * (0.42 + 0.58 * k) : 0;
+          cScl.set(wScl, 1, k > 0 ? 1 : 0);
           cM4.compose(cPos, cQ, cScl);
           carveMesh.setMatrixAt(i, cM4);
         }
-        if (carveDirty) carveMesh.instanceMatrix.needsUpdate = true;
+        if (carveDirty) {
+          carveMesh.instanceMatrix.needsUpdate = true;
+          carveAlphaAttr.needsUpdate = true;
+        }
+        if (carveTintDirty) {
+          carveTintDirty = false;
+          carveTintAttr.needsUpdate = true;
+        }
 
         // update tap target ripple
         if (tapPulse > 0) {
@@ -1397,7 +1822,14 @@
             const G = gates[i];
             if (!G.active || !G.grp.visible) continue;
             if (G.pulse > 0) G.pulse = Math.max(0, G.pulse - dt * 2.2);
-            const bounce = 1 + Math.sin(G.pulse * Math.PI) * 0.18;
+            const pulseWave = Math.sin(G.pulse * Math.PI);
+            const bounce = 1 + pulseWave * 0.18;
+            if (G.state === 1) {
+              G.pad.scale.setScalar(1 + pulseWave * 0.45);
+              G.archMat.emissiveIntensity = 0.52 + pulseWave * 0.62;
+            } else if (G.pad.scale.x !== 1) {
+              G.pad.scale.setScalar(1);
+            }
             if (roundState === "between") {
               const shrink = U.clamp(stateT / 0.45, 0, 1);
               G.grp.scale.setScalar(Math.max(0.001, shrink * shrink));
@@ -1467,7 +1899,9 @@
                 sfx("win");
                 sfx("cheer");
                 kid.react(E.reduceMotion ? "cheer" : "spin");
-                burstSparkles(kx, 1.5, kz, 40, 6.0);
+                ribbonGlowT = 2.0;
+                triggerJumpTwirl(1.25);
+                burstStarRibbon(kx, 1.55, kz, heading, true, 44);
                 reportTestState();
               }
             }
@@ -1480,14 +1914,15 @@
             sfx("jingle");
           }
           if (!E.reduceMotion) {
-            confAcc += dt * 26;
+            confAcc += dt * (calmNow ? 14 : 26);
             while (confAcc >= 1) {
               confAcc -= 1;
               const c = SPARK_COLS[(Math.random() * SPARK_COLS.length) | 0];
               emitPt(
                 kx + U.rand(-5, 5), U.rand(4.5, 6.2), kz + U.rand(-5, 4),
                 U.rand(-0.5, 0.5), U.rand(-1.2, 0.2), U.rand(-0.5, 0.5),
-                U.rand(1.2, 2.0), U.rand(0.24, 0.42), c[0], c[1], c[2], 1, 2.5
+                U.rand(1.2, 2.0), U.rand(0.24, 0.42), c[0], c[1], c[2], 1, 2.5,
+                U.rand(0, 6.28), U.rand(-2.5, 2.5), 0
               );
             }
           }
@@ -1497,8 +1932,9 @@
           }
         }
 
-        // update unified particle pool (0 allocations)
-        for (let i = 0; i < MAX_PTS; i++) {
+        // update unified particle pool (skip fixed lantern halo slots 0..LANTERN_SLOTS-1; zero allocations)
+        let rotDirty = false;
+        for (let i = LANTERN_SLOTS; i < ptsCap; i++) {
           if (ptLife[i] <= 0) continue;
           ptLife[i] -= dt;
           if (ptLife[i] <= 0) {
@@ -1506,20 +1942,35 @@
             ptAlpha[i] = 0;
             continue;
           }
-          ptVel[i * 3 + 1] -= ptGrav[i] * dt;
-          ptPos[i * 3] += ptVel[i * 3] * dt;
-          ptPos[i * 3 + 1] += ptVel[i * 3 + 1] * dt;
-          ptPos[i * 3 + 2] += ptVel[i * 3 + 2] * dt;
-          if (ptPos[i * 3 + 1] < 0.05) {
-            ptPos[i * 3 + 1] = 0.05;
-            ptVel[i * 3 + 1] *= -0.25;
-            ptVel[i * 3] *= 0.8;
-            ptVel[i * 3 + 2] *= 0.8;
+          const ix = i * 3;
+          const sw = ptSwirl[i];
+          if (sw !== 0) {
+            const sa = sw * dt;
+            const cs = Math.cos(sa), sn = Math.sin(sa);
+            const nvx = ptVel[ix] * cs - ptVel[ix + 2] * sn;
+            const nvz = ptVel[ix] * sn + ptVel[ix + 2] * cs;
+            ptVel[ix] = nvx;
+            ptVel[ix + 2] = nvz;
+          }
+          if (ptSpin[i] !== 0) {
+            ptRot[i] += ptSpin[i] * dt;
+            rotDirty = true;
+          }
+          ptVel[ix + 1] -= ptGrav[i] * dt;
+          ptPos[ix] += ptVel[ix] * dt;
+          ptPos[ix + 1] += ptVel[ix + 1] * dt;
+          ptPos[ix + 2] += ptVel[ix + 2] * dt;
+          if (ptPos[ix + 1] < 0.05) {
+            ptPos[ix + 1] = 0.05;
+            ptVel[ix + 1] *= -0.25;
+            ptVel[ix] *= 0.8;
+            ptVel[ix + 2] *= 0.8;
           }
           ptAlpha[i] = U.clamp(ptLife[i] / Math.max(0.01, ptMax[i]), 0, 1);
         }
         ptGeo.attributes.position.needsUpdate = true;
         ptGeo.attributes.aAlpha.needsUpdate = true;
+        if (rotDirty || ptDirty) ptGeo.attributes.aRot.needsUpdate = true;
         if (ptDirty) {
           ptDirty = false;
           ptGeo.attributes.aColor.needsUpdate = true;
@@ -1552,7 +2003,18 @@
         if (A && A.rideAudio) A.rideAudio(null, 0);
         kid.poseHook = null;
         kid.walk = 0;
-        kid.body.rotation.set(0, 0, 0);
+        kid.airY = 0;
+        if (kid.body) {
+          if (kid.body.rotation) kid.body.rotation.set(0, 0, 0);
+          if (kid.body.scale) kid.body.scale.set(1, 1, 1);
+          if (kid.body.position) { kid.body.position.x = 0; kid.body.position.z = 0; }
+        }
+        if (kid.torso && kid.torso.rotation) kid.torso.rotation.set(0, 0, 0);
+        if (kid.head && kid.head.rotation) kid.head.rotation.set(0, 0, 0);
+        if (kid.rideG) {
+          if (kid.rideG.rotation) kid.rideG.rotation.set(0, 0, 0);
+          if (kid.rideG.position) kid.rideG.position.y = 0;
+        }
         if (typeof kid.setRide === "function") {
           try { kid.setRide(null); } catch (e) { console.error(e); }
         }
