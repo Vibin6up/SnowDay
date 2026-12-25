@@ -747,3 +747,108 @@ test("KitBridge.mapLook and lookKey map Closet jacketStyle, hat, backpack, and f
   const k4 = Bridge.lookKey({ jacketStyle: "puffer", hat: "none", backpack: "none", faceItem: "glasses" }, 0);
   assert.equal(new Set([k0, k1, k2, k3, k4]).size, 5);
 });
+
+/* ---------- M6 Track 4: Animal Onesie Suits & Always-Free Inclusivity Set ---------- */
+test("manifest ships all 8 animal hoods, 6 onesie suits, dev_wheelchair, and dev_hearing_aid", () => {
+  const expected = [
+    "hood_cat", "hood_dog", "hood_penguin", "hood_fox", "hood_owl", "hood_bear", "hood_bunny", "hood_snowman",
+    "suit_cat", "suit_dog", "suit_fox", "suit_bird", "suit_bunny", "suit_snowman",
+    "dev_hearing_aid", "dev_wheelchair"
+  ];
+  for (const id of expected) {
+    assert.ok(MANIFEST.assets[id], "missing asset in manifest: " + id);
+    assert.equal(MANIFEST.assets[id].tris.length, 3, id + " must carry 3 LODs");
+  }
+  assert.equal(MANIFEST.assets.dev_hearing_aid.slot, "ear_device");
+  assert.equal(MANIFEST.assets.dev_hearing_aid.class, "device");
+  assert.equal(MANIFEST.assets.dev_wheelchair.class, "ride");
+  assert.ok(MANIFEST.assets.dev_wheelchair.sockets.includes("seat"));
+  assert.ok(MANIFEST.assets.dev_wheelchair.sockets.includes("gripL"));
+  assert.ok(MANIFEST.assets.dev_wheelchair.sockets.includes("footL"));
+});
+
+test("Kit.kid assembles animal onesie + wheelchair + hearing aids with <= 3 draws near/mid and 1 draw far", async () => {
+  const fetchImpl = (url) => Promise.resolve({
+    ok: true,
+    json: () => Promise.resolve(url.endsWith("manifest.json") ? MANIFEST : PALETTE)
+  });
+  const { Kit, THREE } = loadKitContext({ fetchImpl });
+  THREE.GLTFLoader._handler = (url, onLoad) => {
+    const id = path.basename(url.split("?")[0], ".glb");
+    const entry = MANIFEST.assets[id] || {};
+    const isSkinned = id === "kid_body" || entry.class === "coat" || entry.class === "legwear";
+    onLoad(makeFakePart(id, {
+      THREE,
+      skinned: isSkinned,
+      shapes: id === "kid_head" ? ["v_bandK1", "x_smile"] : [],
+      socket: id === "kid_body" ? "seat" : null
+    }));
+  };
+
+  await Kit.load("assets/kit/");
+  const wear = {
+    hair: "hair_puffs",
+    torso: "suit_fox",
+    head_top: "hood_fox",
+    ear_device: "dev_hearing_aid",
+    mobility: "dev_wheelchair"
+  };
+  const resolved = Kit.resolveWearIds(wear, MANIFEST.assets, MANIFEST.contract);
+  assert.equal(resolved.mobilityId, "dev_wheelchair");
+  assert.ok(resolved.bodyIds.includes("suit_fox"));
+  assert.ok(resolved.bodyIds.includes("dev_wheelchair"));
+  assert.ok(resolved.headIds.includes("hood_fox"));
+  assert.ok(resolved.headIds.includes("dev_hearing_aid"));
+
+  const near = await Kit.kid({ band: "g23", lod: 0, wear });
+  const mid = await Kit.kid({ band: "k1", lod: 1, wear });
+  const far = await Kit.kid({ band: "g45", lod: 2, wear });
+  assert.ok(near.userData.meshes.length <= 3, "near draw calls must be <= 3 (got " + near.userData.meshes.length + ")");
+  assert.ok(mid.userData.meshes.length <= 3, "mid draw calls must be <= 3 (got " + mid.userData.meshes.length + ")");
+  assert.equal(far.userData.meshes.length, 1, "far draw calls must be 1");
+  Kit.releaseKid(near);
+  Kit.releaseKid(mid);
+  Kit.releaseKid(far);
+});
+
+test("KitBridge.mapLook and lookKey wire all animal suits, wheelchair, and hearing aids", () => {
+  const BRIDGE_SRC = fs.readFileSync(path.join(ROOT, "js/core/kit_bridge.js"), "utf8");
+  const { win, Kit } = loadKitContext({ search: "?kit=0" });
+  Kit.manifest = MANIFEST;
+  Kit.palette = PALETTE;
+  const ctx = vm.createContext(win);
+  new vm.Script(BRIDGE_SRC, { filename: "js/core/kit_bridge.js" }).runInContext(ctx);
+  const Bridge = win.SD.KitBridge;
+
+  const suits = [
+    ["cat", "hood_cat", "suit_cat"],
+    ["dog", "hood_dog", "suit_dog"],
+    ["penguin", "hood_penguin", "suit_bird"],
+    ["fox", "hood_fox", "suit_fox"],
+    ["owl", "hood_owl", "suit_bird"],
+    ["bear", "hood_bear", "suit_bunny"],
+    ["bunny", "hood_bunny", "suit_bunny"],
+    ["snowman", "hood_snowman", "suit_snowman"]
+  ];
+  for (const [id, hood, body] of suits) {
+    const spec = Bridge.mapLook({ suit: id, hat: "beanie" }, 0);
+    assert.equal(spec.wear.head_top, hood, id + " hood mismatch");
+    assert.equal(spec.wear.torso, body, id + " body mismatch");
+  }
+
+  const inclSpec = Bridge.mapLook({ suit: "fox", wheelchair: true, hearingAid: true }, 0);
+  assert.equal(inclSpec.wear.head_top, "hood_fox");
+  assert.equal(inclSpec.wear.torso, "suit_fox");
+  assert.equal(inclSpec.wear.mobility, "dev_wheelchair");
+  assert.equal(inclSpec.wear.ear_device, "dev_hearing_aid");
+
+  // lookKey reacts to suit, suitVariant, wheelchair, and hearingAid changes
+  const keys = [
+    Bridge.lookKey({ suit: "none" }, 0),
+    Bridge.lookKey({ suit: "cat", suitVariant: "default" }, 0),
+    Bridge.lookKey({ suit: "cat", suitVariant: "calico" }, 0),
+    Bridge.lookKey({ suit: "cat", suitVariant: "calico", wheelchair: true }, 0),
+    Bridge.lookKey({ suit: "cat", suitVariant: "calico", wheelchair: true, hearingAid: true }, 0)
+  ];
+  assert.equal(new Set(keys).size, 5);
+});

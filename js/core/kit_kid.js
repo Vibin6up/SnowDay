@@ -89,6 +89,8 @@
     var headId = headOption === null ? null : (headOption || "kid_head");
     var bodyIds = ["kid_body", w.torso, w.legs, w.feet, w.hands, w.neck].filter(Boolean);
     if (w.back && assets[w.back]) bodyIds.push(w.back);
+    var mobilityId = (w.mobility && assets[w.mobility]) ? w.mobility : null;
+    if (mobilityId) bodyIds.push(mobilityId);
     var headIds = [headId, hairId, w.head_top, earId, w.eyes, w.ear_device, w.lower_face, w.face_fun].filter(function (x) { return x && assets[x]; });
     return {
       wear: w,
@@ -98,6 +100,7 @@
       earId: earId,
       hairVar: hairVar,
       hairId: hairId,
+      mobilityId: mobilityId,
       bodyIds: bodyIds,
       headIds: headIds
     };
@@ -331,6 +334,10 @@
           var cln = Math.hypot(cbx, cby, cbz) || 1;
           nor[o] = cbx / cln; nor[o + 1] = cby / cln; nor[o + 2] = cbz / cln;
           ji[o4] = CHEST; jw[o4] = 255;
+        } else if (p.frame === "ground" || !d.ji) {
+          pos[o] = x; pos[o + 1] = y; pos[o + 2] = z;
+          nor[o] = nx; nor[o + 1] = ny; nor[o + 2] = nz;
+          ji[o4] = 0; jw[o4] = 255;
         } else {
           var ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0;
           for (k = 0; k < 4; k++) {
@@ -411,7 +418,8 @@
         var drop = collectCoveredBones(bodyIds, A, names);
         var bp = assets.slice(0, bodyIds.length).map(function (a, i) {
           var slotDef = a && a.entry && a.entry.slot && C.wear_slots && C.wear_slots[a.entry.slot];
-          var frm = (slotDef && slotDef.frame) || "root";
+          var clsDef = a && a.entry && a.entry.class && C.classes && C.classes[a.entry.class];
+          var frm = (slotDef && slotDef.frame) || (clsDef && clsDef.base === "ground" ? "ground" : "root");
           return { d: Kit.decode(a, lod), frame: frm, drop: i === 0 ? drop : null };
         });
         var hp = assets.slice(bodyIds.length).map(function (a) {
@@ -459,7 +467,7 @@
       var extra = (C.kid_extra_slots || []).filter(function (s) { return resolved.wear[s] && A[resolved.wear[s]]; }).slice(1);
       var budget = C.kid_dressed_tris[lod] + extra.reduce(function (n, s) {
         return n + C.classes[C.wear_slots[s].cls].tris[lod];
-      }, 0);
+      }, 0) + (resolved.mobilityId && C.classes && C.classes.ride ? C.classes.ride.tris[lod] : 0);
 
       grp.userData = {
         kid: true,
