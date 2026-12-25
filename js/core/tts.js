@@ -15,10 +15,14 @@
   "use strict";
 
   const MANIFEST_URL = "assets/audio/voices/manifest.json";
+  const Q_INDEX_URL = "assets/audio/q/index.json";
 
   let manifest = null;
   let manifestPromise = null;
   let phraseIndex = new Map(); // normPhrase -> clipKey
+  let qIndex = null;
+  let qIndexPromise = null;
+  let qPhraseIndex = new Map(); // normPhrase -> assets/audio/q/<file>
 
   const clipCache = new Map(); // path -> AudioBuffer
   const MAX_CLIP_CACHE = 160;
@@ -135,15 +139,45 @@
     return manifestPromise;
   }
 
+  function loadQIndex() {
+    if (qIndex) return Promise.resolve(qIndex);
+    if (qIndexPromise) return qIndexPromise;
+    if (typeof fetch !== "function") return Promise.resolve(null);
+    qIndexPromise = fetch(Q_INDEX_URL)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && data.phrases && typeof data.phrases === "object") {
+          qIndex = data;
+          const next = new Map();
+          Object.keys(data.phrases).forEach((k) => {
+            const fn = data.phrases[k];
+            if (k && typeof fn === "string" && /^[a-z0-9_-]+\.mp3$/i.test(fn)) {
+              next.set(k, "assets/audio/q/" + fn);
+            }
+          });
+          qPhraseIndex = next;
+        }
+        return qIndex;
+      })
+      .catch(() => null);
+    return qIndexPromise;
+  }
+
   function findPhrase(text, gender) {
-    if (!manifest || !phraseIndex.size) return null;
     const np = normPhrase(text);
     if (!np) return null;
-    const key = phraseIndex.get(np);
-    if (!key) return null;
-    const entry = resolveClipEntry(key, gender);
-    if (!entry || !entry.path) return null;
-    return { key, path: entry.path, text: entry.text || String(text || "") };
+    if (manifest && phraseIndex.size) {
+      const key = phraseIndex.get(np);
+      if (key) {
+        const entry = resolveClipEntry(key, gender);
+        if (entry && entry.path) return { key, path: entry.path, text: entry.text || String(text || "") };
+      }
+    }
+    if (qPhraseIndex.size) {
+      const qPath = qPhraseIndex.get(np);
+      if (qPath) return { key: "q:" + qPath.slice("assets/audio/q/".length), path: qPath, text: String(text || "") };
+    }
+    return null;
   }
 
   function resolveClipEntry(clipKey, gender) {
@@ -465,7 +499,12 @@
           if (opts.onPart) { try { opts.onPart(i); } catch (e) {} }
 
           const str = String(p);
-          const match = !opts.noClipMatch ? findPhrase(str, opts.gender) : null;
+          let match = !opts.noClipMatch ? findPhrase(str, opts.gender) : null;
+          if (!match && !opts.noClipMatch && !qIndex) {
+            await Promise.race([loadQIndex(), new Promise((r) => setTimeout(r, 150))]);
+            if (myToken !== activeToken) return;
+            match = findPhrase(str, opts.gender);
+          }
           if (match && match.path) {
             let clipPlayed = false;
             if (ctx && ctx.state === "running" && typeof fetch === "function") {
@@ -518,6 +557,8 @@
     return {
       manifestLoaded: !!manifest,
       phraseCount: phraseIndex.size,
+      qIndexLoaded: !!qIndex,
+      qPhraseCount: qPhraseIndex.size,
       cachedClips: clipCache.size
     };
   }
@@ -527,6 +568,7 @@
   SD.TTS = {
     playClip,
     findPhrase,
+    loadQIndex,
     speak,
     stop,
     isSpeaking,
