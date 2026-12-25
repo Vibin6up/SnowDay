@@ -558,6 +558,14 @@
       } catch (e) { /* audio optional */ }
     }
 
+    function showDoorbellCaption() {
+      var curSD = getSD();
+      var cap = (SD && SD.Captions) || (curSD && curSD.Captions);
+      if (cap && typeof cap.show === "function") {
+        try { cap.show("doorbell"); } catch (e) { /* captions optional */ }
+      }
+    }
+
     function resolvePeerInfo(r) {
       if (!r) return null;
       var info = (r.uid && state.peopleById && state.peopleById[String(r.uid)]) || null;
@@ -1357,6 +1365,7 @@
           onResult: function (res) {
             if (res && res.ok) {
               playSparkleSfx();
+              showDoorbellCaption();
               if (live && typeof live.sendAct === "function") {
                 live.sendAct(ACT.STICKER, target.lot, 0);
               }
@@ -1403,6 +1412,7 @@
         } catch (e) { /* fallback */ }
       }
       if (!playedAudio) playChime();
+      showDoorbellCaption();
 
       if (live && typeof live.sendAct === "function") {
         live.sendAct(ACT.RING_BELL, target.lot, 0);
@@ -1761,7 +1771,17 @@
             : null;
           if (myLot && Number(msg.target) === Number(myLot.lot)) {
             playChime();
+            showDoorbellCaption();
             toast("🔔 Ding-dong! A neighbor rang your doorbell!");
+          }
+        } else if (act === ACT.STICKER) {
+          var myStickerLot = state.street && Array.isArray(state.street.lots)
+            ? state.street.lots.find(function (l) { return l && l.occupied && l.house && l.house.is_mine; })
+            : null;
+          if (myStickerLot && Number(msg.target) === Number(myStickerLot.lot)) {
+            playSparkleSfx();
+            showDoorbellCaption();
+            toast("✨ A neighbor left a sticker on your porch!");
           }
         } else if (act === ACT.JOIN_EVENT && state.blizzard && Number(msg.arg) === 1) {
           catchStar(Number(msg.target) || 0, true);

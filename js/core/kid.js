@@ -115,7 +115,8 @@
       ["halo", "Starlight halo", 50, "Floating warm golden halo accented with a 5-point star."],
       ["icecrown", "Ice crown", 55, "Frosted glacier circlet ringed with crystalline ice spikes."]
     ]).concat([
-      { id: "aurora_crown", name: "Aurora Crown", icon: "👑", price: 0, secretReward: true, blurb: "Shimmering northern-lights crystal crown!", key: "hat:aurora_crown" }
+      { id: "aurora_crown", name: "Aurora Crown", icon: "👑", price: 0, secretReward: true, blurb: "Shimmering northern-lights crystal crown!", key: "hat:aurora_crown" },
+      { id: "founder", name: "Founder Crown", icon: "❄️", price: 0, secretReward: true, blurb: "Golden snowflake crown for Founding Snow Friends!", key: "hat:founder" }
     ]),
     jacket: makeGear("jacket", [
       ["puffer", "Puffer", 0, "Quilted insulated winter puffer jacket."],
@@ -1650,7 +1651,7 @@
      they neither float over short hair nor sink into big hair. Bands go in front of puffs and buns (which move back a little) and
      around the back of tall tops. Crowns, the top hat and the halo are lifted onto the hair ("perch"). */
   const TWINS = { puffs: 1, buns: 1, spacebuns: 1 };
-  const PERCH_HATS = { crown: 1, icecrown: 1, aurora_crown: 1, tophat: 1 };
+  const PERCH_HATS = { crown: 1, icecrown: 1, aurora_crown: 1, founder: 1, tophat: 1 };
   /** Which way a band leans over this hair: + = toward the forehead, - = toward the back of the head. */
   const BAND_LEAN = { puffs: 0.30, buns: 0.30, spacebuns: 0.30, undercut: -0.38, pomp: -0.38, fade: -0.95 };
   const EAR_LEAN = { fade: 0.05, undercut: -0.26, pomp: -0.26, spiky: 0.20 }, EAR_OUT = { undercut: 0.24, pomp: 0.24 };   // cat ears and antlers stay up where they can be seen
@@ -1697,7 +1698,7 @@
       return Object.assign({}, pt, { m: M.clone().multiply(new THREE.Matrix4().compose(new V3(q[0], q[1], q[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(e[0], e[1], e[2])), typeof s === "number" ? new V3(s, s, s) : new V3(s[0], s[1], s[2]))) }); }); };
   /** How far a crown or top hat must rise to sit on this hair, and the hair pressed flat under it. Changes `pos`. */
   function perch(pos, hat, style) {
-    const top = hat === "tophat", by = (hat === "aurora_crown" ? 0.244 : hat === "crown" ? 0.250 : top ? 0.240 : 0.246) * HSCL, bz = 0.008 * HSCL, tl = -0.14, c = Math.cos(tl), sn = Math.sin(tl);
+    const top = hat === "tophat", by = (hat === "aurora_crown" ? 0.244 : (hat === "crown" || hat === "founder") ? 0.250 : top ? 0.240 : 0.246) * HSCL, bz = 0.008 * HSCL, tl = -0.14, c = Math.cos(tl), sn = Math.sin(tl);
     const rim = (top ? 0.285 : 0.195) * HSCL, H = [];
     const hOf = (y, z) => (y - by) * c + (z - bz) * sn, rOf = (x, y, z) => Math.hypot(x, (z - bz) * c - (y - by) * sn);
     for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); if (y > 0.1 && rOf(x, y, z) < rim && rOf(x, y, z) > rim * 0.6) H.push(hOf(y, z)); }
@@ -1898,6 +1899,29 @@
           const gz = lz * 1.04, gdy = 0.008 * HSCL;
           a.push({ g: ball(5, 4), c: pc[1], c2: 0xffe885, p: [x * 1.04, by + gdy * Math.cos(tilt) - gz * Math.sin(tilt), bz + gdy * Math.sin(tilt) + gz * Math.cos(tilt)], s: [0.018 * HSCL, 0.022 * HSCL, 0.014 * HSCL], spec: true });
         }
+        return a;
+      },
+      founder() {
+        const tilt = -0.14, by = 0.250 * HSCL, bz = 0.008 * HSCL;
+        const ct = Math.cos(tilt), st = Math.sin(tilt);
+        const at = (x, dy, lz) => [x, by + dy * ct - lz * st, bz + dy * st + lz * ct];
+        const a = [
+          { g: ring("founderBand", 0.172 * HSCL, 0.022 * HSCL, 1.15, 0, 16, 4), c: 0xd99e1e, c2: 0xffe885, p: [0, by, bz], r: [tilt, 0, 0], s: [1, 1, 1.05], spec: true }
+        ];
+        const n = 6;
+        for (let i = 0; i < n; i++) {
+          const ph = i * TAU / n, r = 0.170 * HSCL;
+          const x = Math.sin(ph) * r, lz = Math.cos(ph) * r * 1.05;
+          const tipH = (i === 0 ? 0.128 : (i === 1 || i === n - 1) ? 0.096 : 0.078) * HSCL;
+          const starS = (i === 0 ? 0.044 : (i === 1 || i === n - 1) ? 0.032 : 0.026) * HSCL;
+          a.push({ g: ball(5, 4), c: 0xe2a822, c2: 0xfff0a8, p: at(x, tipH * 0.45, lz), s: [0.014 * HSCL, tipH * 0.48, 0.014 * HSCL], spec: true });
+          a.push({ g: starGeo(), c: 0xf5be2e, c2: 0xfff6b8, p: at(x * 1.02, tipH, lz * 1.02), r: [tilt, ph, 0], s: starS, spec: true });
+        }
+        a.push({ g: ball(6, 4), c: 0x56ccf8, c2: 0xe8fbff, p: at(0, 0.022 * HSCL, 0.184 * HSCL), s: [0.024 * HSCL, 0.028 * HSCL, 0.018 * HSCL], spec: true });
+        [-0.56, 0.56].forEach((ph) => {
+          const r = 0.180 * HSCL;
+          a.push({ g: ball(5, 4), c: 0x7fe0ff, c2: 0xffffff, p: at(Math.sin(ph) * r, 0.014 * HSCL, Math.cos(ph) * r * 1.05), s: [0.015 * HSCL, 0.018 * HSCL, 0.012 * HSCL], spec: true });
+        });
         return a;
       }
     },
