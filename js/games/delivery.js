@@ -701,10 +701,10 @@
           "void main() {",
           "  vec2 d = gl_PointCoord - 0.5;",
           "  float r = length(d) * 2.0;",
-          "  float mask = smoothstep(1.0, 0.42, r) * vA;",
+          "  float mask = (1.0 - smoothstep(0.42, 1.0, r)) * vA;",
           "  if (mask < 0.01) discard;",
           "  vec3 warmCol = mix(vec3(1.0, 0.90, 0.74), vec3(0.84, 0.90, 0.98), smoothstep(0.0, 0.38, vK));",
-          "  vec3 col = mix(warmCol, vec3(1.0, 0.99, 0.98), smoothstep(0.35, -0.45, d.y));",
+          "  vec3 col = mix(warmCol, vec3(1.0, 0.99, 0.98), 1.0 - smoothstep(-0.45, 0.35, d.y));",
           "  gl_FragColor = vec4(col, mask);",
           "}"
         ].join("\n")
