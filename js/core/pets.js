@@ -1267,6 +1267,7 @@
       this.species = "none";
       this.variant = "default";
       this.gender = normGender(opts.gender);
+      this._noKit = !!opts.noKit;
       this.t = Math.random() * 8;
       this.phase = Math.random() * TAU;
       this.facing = 0;
@@ -1285,6 +1286,7 @@
 
       this.setSpecies(species, opts.variant, this.gender);
       if (opts.parent !== null) (opts.parent || E.scene).add(this.root);
+      if (!this._noKit && SD.KitWorld && SD.KitWorld.attachPet) SD.KitWorld.attachPet(this);
     }
 
     /** Switch pet species and optional color/breed variant & gender ("none" hides the pet for 0 draw calls). */
@@ -1304,6 +1306,7 @@
         this.root.visible = false;
         if (this.noseMesh) this.noseMesh.visible = false;
         if (this.noseHalo) this.noseHalo.visible = false;
+        if (!this._noKit && SD.KitWorld && SD.KitWorld.syncPet) SD.KitWorld.syncPet(this);
         return this;
       }
       this.root.visible = true;
@@ -1338,6 +1341,7 @@
       }
       this.partPivot.position.set(spec.pivot[0], spec.pivot[1], spec.pivot[2]);
       if (this.shadow) this.shadow.scale.setScalar(0.32 * (spec.shadow || 1));
+      if (!this._noKit && SD.KitWorld && SD.KitWorld.syncPet) SD.KitWorld.syncPet(this);
       return this;
     }
 
@@ -1468,6 +1472,7 @@
       }
       const rm = E.reduceMotion ? 0.25 : 1;
       SPECS[this.species].anim(this, dt, move, spd, following, rm);
+      if (!this._noKit && SD.KitWorld && SD.KitWorld.updatePet) SD.KitWorld.updatePet(this, dt);
     }
 
     applyTransform(y, sq, rx, ry, rz, prx, pry, prz, partSy) {
@@ -1483,7 +1488,10 @@
       }
     }
 
-    dispose() { E.dispose(this.root); }
+    dispose() {
+      if (SD.KitWorld && SD.KitWorld.detachPet) SD.KitWorld.detachPet(this);
+      E.dispose(this.root);
+    }
   }
 
   /* ---------- Cached Offscreen Thumbnail Renderer ---------- */
@@ -1497,7 +1505,7 @@
     const sun = new T3.DirectionalLight(0xffe8c6, 0.62);
     sun.position.set(-4, 9, 8);
     scene.add(sun);
-    const pet = new Pet("penguin", { parent: scene, shadow: false, allowChirp: false });
+    const pet = new Pet("penguin", { parent: scene, shadow: false, allowChirp: false, noKit: true });
     pet.allowChirp = false;
     return (studio = { scene, cam, pet, rts: {}, col: new T3.Color(), shade: new T3.Color(), box: new T3.Box3(), sph: new T3.Sphere() });
   }
