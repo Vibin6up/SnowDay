@@ -15,26 +15,37 @@
   if (SD.Workspace) return;                       // fetched twice after a slow start
   const $ = (id) => document.getElementById(id), A = SD.A, Q = SD.Q;
   const INKS = [["Blue", "#1d2b4f"], ["Red", "#c22a3a"], ["Green", "#1f7a48"]];
+  const HILITES = [
+    ["Yellow", "rgba(255, 224, 71, 0.48)", "#f5c800"],
+    ["Mint", "rgba(116, 232, 178, 0.46)", "#38c682"],
+    ["Coral", "rgba(255, 138, 128, 0.45)", "#f06a5e"]
+  ];
   const LINE = 44, UNDOS = 200;
   const LETTERS = "ABCD";
   const el = (tag, cls, html) => { const x = document.createElement(tag); if (cls) x.className = cls; if (html != null) x.innerHTML = html; return x; };
   const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICON = {
-    type: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>', pen: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', erase: '<path d="M8 20l-5-5L14 4l7 7-9 9zM8 20h12M9 9l7 7"/>',
+    type: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>', pen: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>',
+    highlight: '<path d="M9 11l6-6 4 4-6 6H9v-4zM5 19l4-4M4 20h16"/>',
+    erase: '<path d="M8 20l-5-5L14 4l7 7-9 9zM8 20h12M9 9l7 7"/>',
     click: '<path d="M6 3l12 9-6 1-3 6z"/>', undo: '<path d="M9 6L4 11l5 5M4 11h10a6 6 0 0 1 0 9h-2"/>', redo: '<path d="M15 6l5 5-5 5M20 11H10a6 6 0 0 0 0 9h2"/>',
     clear: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', grid: '<path d="M4 4h16v16H4zM4 12h16M12 4v16"/>', pad: '<path d="M6 6h.1M12 6h.1M18 6h.1M6 12h.1M12 12h.1M18 12h.1M6 18h.1M12 18h.1M18 18h.1" stroke-width="4"/>',
     steps: '<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 6h.1M4 12h.1M4 18h.1" stroke-width="4"/>',
-    cross: '<path d="M4 12h16M7 6h10M7 18h10"/>', hear: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>', back: '<path d="M6 6l12 12M18 6L6 18"/>'
+    cross: '<path d="M4 12h16M7 6h10M7 18h10"/>', hear: '<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>', back: '<path d="M6 6l12 12M18 6L6 18"/>',
+    numline: '<path d="M3 16h18M5 13v6M12 13v6M19 13v6M5 13c2-6 5-6 7 0M12 13c2-6 5-6 7 0"/>',
+    fracbars: '<path d="M4 5h16v4H4zM4 11h16v4H4zM12 11v4M4 17h16v3H4zM9 17v3M15 17v3"/>',
+    tenframe: '<path d="M3 6h18v12H3zM3 12h18M6.6 6v12M10.2 6v12M13.8 6v12M17.4 6v12"/>'
   };
 
   /* ---------- State ---------- */
   const kept = new WeakMap();                     // question -> its work, for as long as the question is up
   let root = null, ui = null;                     // the page, and its parts by name
   let q = null, o = null, W = null;               // the question, what whiteboard.js passed, its work { items, old, undone, sel, crossed, tool }
-  let ink = 0, clickDraw = /CrOS/.test(navigator.userAgent), mouseSeen = false, penSeen = false, touching = matchMedia("(pointer:coarse)").matches;
+  let ink = 0, hiInk = 0, clickDraw = /CrOS/.test(navigator.userAgent), mouseSeen = false, penSeen = false, touching = matchMedia("(pointer:coarse)").matches;
   let typer = null;                               // { box, x, y, was } the text box being typed in; was = the item it came from
   let at = null;                                  // { g, r, c, back } the grid cell being typed in; g = index of the grid in W.items
   let padOn = false, crossing = false, view = { w: 0, h: 0 };
+  let wordSwipe = null, wordCursor = -1;          // active clue-word highlighter drag & keyboard reading cursor
   /** A switch user picks from what lights up, so nothing here may wait for typing or drawing by hand. */
   const scanning = () => { const C = SD.Access && SD.Access.current && SD.Access.current(); return !!(C && C.switchScan > 0); };
   const math = () => q.subject === "math" && !q.pics, words = () => !q.pics;
@@ -173,9 +184,14 @@
   const nice = (s) => (!math() ? s : (slash() ? s : s.replace(/\//g, "÷")).replace(/\*/g, "×").replace(/-/g, "−"));
   /** Board px an item takes up: [left, top, right, bottom]. */
   function bounds(it) {
+    if (it.t === "wordhi") return [0, 0, 0, 0];
     if (it.t === "grid") { const s = gridSize(it); return [it.x, it.y, it.x + s.w, it.y + s.h]; }
     if (it.t === "text") { const c = ui.ctx; c.font = FONT(); return [it.x, it.y, it.x + c.measureText(it.text).width + 12, it.y + LINE]; }
-    if (!it.b) it.b = it.pts.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
+    if (!it.b) {
+      const pad = it.t === "hi" ? Math.ceil((it.w || 22) / 2) : 0;
+      const b = it.pts.reduce((acc, p) => [Math.min(acc[0], p[0]), Math.min(acc[1], p[1]), Math.max(acc[2], p[0]), Math.max(acc[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
+      it.b = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
+    }
     return it.b;
   }
   const FONT = () => `700 28px Andika, "Trebuchet MS", sans-serif`;
@@ -223,31 +239,150 @@
     return true;
   }
 
-  /* ---------- Drawing ---------- */
+  /* ---------- Drawing & Reading Highlighter ---------- */
+  function ensureHighlightStyles() {
+    if (typeof document === "undefined" || !document.head || document.getElementById("wsHighlightStyles")) return;
+    const s = document.createElement("style");
+    s.id = "wsHighlightStyles";
+    s.textContent = [
+      ".ws-board[data-tool='highlight']{cursor:crosshair;}",
+      ".ws-tool[data-tool='highlight'] span,.ws-tool[data-tool='fracbars'] span{font-size:11px;letter-spacing:-0.02em;}",
+      ".ws.ws-docked:not(.tall) .ws-pic.read{width:26vw;min-width:250px;}",
+      ".ws-hi-bar{position:absolute;z-index:2;left:8px;top:calc(var(--st,0px) + 8px);display:flex;align-items:center;gap:6px;padding:4px 8px;border:2.5px solid var(--ink,#1d2b4f);border-radius:999px;background:rgba(255,255,255,.95);box-shadow:0 4px 14px rgba(22,40,92,.18);}",
+      ".ws-hi-bar[hidden]{display:none !important;}",
+      ".ws-hi-swatch{min-width:44px;min-height:44px;padding:0 11px;border:2.5px solid var(--ink,#1d2b4f);border-radius:999px;background:#fff;color:var(--ink,#1d2b4f);font-family:var(--display,Fredoka,sans-serif);font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;}",
+      ".ws-hi-swatch[aria-pressed='true']{background:#eef6ff;box-shadow:inset 0 0 0 2px #fff,0 0 0 2.5px #1c5faf;}",
+      ".ws-hi-dot{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink,#1d2b4f);display:inline-block;flex:none;}",
+      ".ws-hw{border-radius:5px;padding:0 2px;}",
+      ".ws.hi-mode .ws-hw{cursor:pointer;}",
+      ".ws.hi-mode .ws-hw.is-cur{outline:2.5px solid #1c5faf;outline-offset:1px;}",
+      ".ws.hi-mode .ws-pic.read,.ws.hi-mode .ws-q h2{touch-action:none;}",
+      "body.a11y-contrast .ws-hw.is-hi{box-shadow:inset 0 -3px 0 #0b1224;}",
+      "@media (prefers-reduced-motion:no-preference){body:not(.a11y-calm) .ws-hw{transition:background-color .08s;}}"
+    ].join("\n");
+    document.head.appendChild(s);
+  }
+  /** Lazily wrap words in #wsTitle and text-only .ws-picin so students can highlight clue words without mutating DOM until needed. */
+  function wrapWordsIn(container, prefix) {
+    if (!container || container.dataset.hwReady === "1") return;
+    let idx = 0;
+    const walk = (node) => {
+      if (!node) return;
+      if (node.nodeType === 3) {
+        const text = node.nodeValue;
+        if (!text || !text.trim()) return;
+        const frag = document.createDocumentFragment();
+        const parts = text.split(/(\s+)/);
+        for (let i = 0; i < parts.length; i++) {
+          const part = parts[i];
+          if (!part) continue;
+          if (/^\s+$/.test(part)) frag.appendChild(document.createTextNode(part));
+          else {
+            const sp = document.createElement("span");
+            sp.className = "ws-hw";
+            sp.dataset.hw = prefix + ":" + (idx++);
+            sp.textContent = part;
+            frag.appendChild(sp);
+          }
+        }
+        if (node.parentNode) node.parentNode.replaceChild(frag, node);
+      } else if (node.nodeType === 1) {
+        const tag = node.tagName;
+        if (tag === "SVG" || tag === "IMG" || tag === "TABLE" || tag === "BUTTON" || (node.classList && node.classList.contains("ws-hw"))) return;
+        Array.from(node.childNodes).forEach(walk);
+      }
+    };
+    walk(container);
+    container.dataset.hwReady = "1";
+  }
+  function ensureWordTokens() {
+    if (!ui) return;
+    wrapWordsIn(ui.title, "t");
+    if (ui.pic && !ui.pic.hidden && ui.pic.classList.contains("read")) wrapWordsIn(ui.picin, "p");
+  }
+  function syncWordHighlights(itemsList) {
+    const list = itemsList || (W ? W.items : []);
+    const map = {};
+    let hasWordHi = false;
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      if (it && it.t === "wordhi") { map[it.id] = it.col; hasWordHi = true; }
+    }
+    if (hasWordHi || (W && W.tool === "highlight")) ensureWordTokens();
+    const tokens = root ? root.querySelectorAll(".ws-hw") : [];
+    for (let i = 0; i < tokens.length; i++) {
+      const sp = tokens[i], col = map[sp.dataset.hw] || "";
+      sp.classList.toggle("is-hi", !!col);
+      sp.style.backgroundColor = col;
+      sp.classList.toggle("is-cur", W && W.tool === "highlight" && i === wordCursor);
+    }
+  }
+  function applyWordSwipe(hwEl) {
+    if (!wordSwipe || !hwEl || !hwEl.dataset || !hwEl.dataset.hw) return;
+    const id = hwEl.dataset.hw;
+    if (wordSwipe.touched.has(id)) return;
+    wordSwipe.touched.add(id);
+    const filtered = wordSwipe.nextItems.filter((it) => !(it.t === "wordhi" && it.id === id));
+    if (wordSwipe.add) filtered.push({ t: "wordhi", id, col: wordSwipe.col, name: wordSwipe.name });
+    wordSwipe.nextItems = filtered;
+    wordSwipe.changed = true;
+    syncWordHighlights(wordSwipe.nextItems);
+  }
+  function onWordDown(e) {
+    if (!W || (W.tool !== "highlight" && W.tool !== "erase") || e.button > 0) return;
+    if (W.tool === "highlight") ensureWordTokens();
+    const hw = e.target && e.target.closest && e.target.closest(".ws-hw");
+    if (!hw) return;
+    e.preventDefault();
+    e.stopPropagation();
+    endTyping();
+    const id = hw.dataset.hw;
+    const cur = W.items.find((it) => it.t === "wordhi" && it.id === id);
+    const hi = HILITES[hiInk];
+    const shouldAdd = W.tool === "highlight" && !(cur && cur.col === hi[1]);
+    wordSwipe = { add: shouldAdd, col: hi[1], name: hi[0], touched: new Set(), nextItems: W.items.slice(), changed: false };
+    applyWordSwipe(hw);
+  }
+  function onWordMove(e) {
+    if (!wordSwipe) return;
+    const elAt = document.elementFromPoint ? document.elementFromPoint(e.clientX, e.clientY) : e.target;
+    const hw = elAt && elAt.closest && elAt.closest(".ws-hw");
+    if (hw) applyWordSwipe(hw);
+  }
+  function onWordUp() {
+    if (!wordSwipe) return;
+    const sw = wordSwipe;
+    wordSwipe = null;
+    if (sw.changed) set(sw.nextItems);
+  }
   function line(g, it) {
-    const p = it.pts; g.strokeStyle = g.fillStyle = it.col; g.lineWidth = 4; g.lineCap = g.lineJoin = "round"; g.beginPath();
-    if (p.length < 2) { g.arc(p[0][0], p[0][1], 3, 0, 7); g.fill(); return; }
+    const p = it.pts, isHi = it.t === "hi", lw = isHi ? (it.w || 22) : 4;
+    g.strokeStyle = g.fillStyle = it.col; g.lineWidth = lw; g.lineCap = g.lineJoin = "round"; g.beginPath();
+    if (p.length < 2) { g.arc(p[0][0], p[0][1], isHi ? lw / 2 : 3, 0, 7); g.fill(); return; }
     g.moveTo(p[0][0], p[0][1]);
     for (let i = 1; i < p.length - 1; i++) g.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2);
     g.lineTo(p[p.length - 1][0], p[p.length - 1][1]); g.stroke();
   }
   function paint() {
     const g = ui.ctx; g.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0); g.clearRect(0, 0, ui.cw, ui.ch);
+    W.items.forEach((it) => { if (it.t === "hi") line(g, it); });
+    if (stroke && stroke.t === "hi") line(g, stroke);
     W.items.forEach((it) => { if (it.t === "ink") line(g, it); });
-    if (stroke) line(g, stroke);
+    if (stroke && stroke.t === "ink") line(g, stroke);
   }
-  /** Show W.items: ink on the canvas, text and grids as page elements (sharp, and readable by a screen reader). */
+  /** Show W.items: ink and highlights on the canvas, word highlights on text, text and grids as page elements (sharp, and readable by a screen reader). */
   function draw() {
     const hadGrid = ui.grid && document.activeElement === ui.grid;
     ui.sheet.querySelectorAll(".ws-text,.ws-grid").forEach((x) => x.remove()); ui.grid = null;
     W.items.forEach((it, i) => {
-      if (it.t === "ink" || (typer && typer.was === it)) return;
+      if (it.t === "ink" || it.t === "hi" || it.t === "wordhi" || (typer && typer.was === it)) return;
       let x;
       if (it.t === "grid") { x = gridDom(it, i); if (at && at.g === i) ui.grid = x; }
       else { x = el("div", "ws-text"); x.textContent = it.text; x.style.cssText = `left:${it.x}px;top:${it.y}px;color:${it.col}`; }
       ui.sheet.appendChild(x);
     });
     if (hadGrid && ui.grid) ui.grid.focus({ preventScroll: true });
+    syncWordHighlights();
     layout(); sync();
   }
   let stroke = null, latched = false, downAt = null;      // latched: "click to draw", the pen is down without a button held
@@ -258,9 +393,11 @@
     if (s && !drop) add(s); else if (s) paint();
   }
   function rub(p, tap) {
-    const r = touching ? 22 : 14, near = (it) => {
+    const baseR = touching ? 22 : 14, near = (it) => {
+      if (it.t === "wordhi") return false;
+      const r = it.t === "hi" ? baseR + 10 : baseR;
       const b = bounds(it); if (p[0] < b[0] - r || p[0] > b[2] + r || p[1] < b[1] - r || p[1] > b[3] + r) return false;
-      if (it.t !== "ink") return tap && p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3];
+      if (it.t !== "ink" && it.t !== "hi") return tap && p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3];
       return it.pts.some((a, i) => { const c = it.pts[i + 1] || a, dx = c[0] - a[0], dy = c[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a[0] + k * dx - p[0], a[1] + k * dy - p[1]) < r; });
     };
     for (let i = W.items.length - 1; i >= 0; i--) if (near(W.items[i])) { at = null; swap(i, null); return; }
@@ -272,7 +409,7 @@
     if (e.pointerType === "touch") {
       fingers.set(e.pointerId, [e.clientX, e.clientY]);
       if (fingers.size > 1) { if (stroke) endStroke(true); return; }          // two fingers move the board
-      if (penSeen && W.tool === "pen") return;                                // a hand resting beside the pen
+      if (penSeen && (W.tool === "pen" || W.tool === "highlight")) return;    // a hand resting beside the pen
     }
     const p = spot(e), cell = e.target.closest && e.target.closest(".ws-cell"), grid = e.target.closest && e.target.closest(".ws-grid");
     if (e.target === (typer && typer.box)) return;
@@ -282,6 +419,11 @@
       if (cell) { goCell(+grid.dataset.i, +cell.dataset.r, +cell.dataset.c); if (touching) pad(true); return; }
       const i = W.items.findIndex((it) => { const b = bounds(it); return it.t === "text" && p[0] > b[0] - 6 && p[0] < b[2] + 10 && p[1] > b[1] && p[1] < b[3]; });
       startTyping(p[0] - 6, p[1] - LINE / 2, i < 0 ? null : i); return;
+    } else if (W.tool === "highlight") {
+      if (latched) { endStroke(); return; }
+      endTyping(); at = null;
+      stroke = { t: "hi", col: HILITES[hiInk][1], name: HILITES[hiInk][0], w: 22, pts: [p] };
+      downAt = { t: performance.now(), x: e.clientX, y: e.clientY, far: 0 }; paint();
     } else {
       if (latched) { endStroke(); return; }
       endTyping(); at = null; stroke = { t: "ink", col: INKS[ink][1], pts: [p] }; downAt = { t: performance.now(), x: e.clientX, y: e.clientY, far: 0 }; paint();
@@ -297,13 +439,17 @@
     if (!stroke) return;
     if (downAt) downAt.far = Math.max(downAt.far, Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y));
     const many = e.getCoalescedEvents ? e.getCoalescedEvents() : [], g = ui.ctx;
+    let moved = false;
     (many.length ? many : [e]).forEach((m) => {
       let p = spot(m); const last = stroke.pts[stroke.pts.length - 1];
       if (e.pointerType === "mouse") p = [last[0] + (p[0] - last[0]) * 0.6, last[1] + (p[1] - last[1]) * 0.6];      // steadies a trackpad
       if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 1.5) return;
-      stroke.pts.push(p);
-      g.strokeStyle = stroke.col; g.lineWidth = 4; g.lineCap = "round"; g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p[0], p[1]); g.stroke();
+      stroke.pts.push(p); moved = true;
+      if (stroke.t === "ink") {
+        g.strokeStyle = stroke.col; g.lineWidth = 4; g.lineCap = "round"; g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p[0], p[1]); g.stroke();
+      }
     });
+    if (moved && stroke.t === "hi") paint();
   }
   function onUp(e) {
     fingers.delete(e.pointerId);
@@ -344,21 +490,28 @@
     b.type = "button"; b.dataset.tool = id; b.onclick = (e) => { A.unlock(); A.sfx.tap(); ui.menu.hidden = true; run(e); };
     ui.rail.appendChild(b); ui.tools[id] = b; return b;
   }
-  const choose = (t) => () => { endTyping(); if (stroke) endStroke(); W.tool = t; at = null; if (padOn) pad(false); draw(); };
+  const choose = (t) => () => { endTyping(); if (stroke) endStroke(); W.tool = t; at = null; if (padOn) pad(false); if (t === "highlight") ensureWordTokens(); draw(); };
   function build() {
+    ensureHighlightStyles();
     root.innerHTML = `<header class="ws-head"><button type="button" class="ws-back">${svg(ICON.back)}<span>Back</span></button><b class="ws-count"></b>
       <div class="ws-q"><h2 id="wsTitle"></h2><div class="ws-eq"><div class="ws-eqin"></div></div></div><button type="button" class="ws-hear" aria-label="Read it to me">${svg(ICON.hear)}</button></header>
-      <div class="ws-main"><div class="ws-rail" role="toolbar" aria-label="Tools"></div><div class="ws-area"><ol class="ws-steps" tabindex="0" aria-label="Steps" aria-live="polite" hidden></ol><div class="ws-board"><div class="ws-sheet"><canvas aria-hidden="true"></canvas></div></div>
+      <div class="ws-main"><div class="ws-rail" role="toolbar" aria-label="Tools"></div><div class="ws-area"><ol class="ws-steps" tabindex="0" aria-label="Steps" aria-live="polite" hidden></ol><div class="ws-hi-bar" role="group" aria-label="Highlighter colors" hidden></div><div class="ws-board"><div class="ws-sheet"><canvas aria-hidden="true"></canvas></div></div>
       <p class="ws-hint" aria-hidden="true"></p><div class="ws-scroll" hidden></div><div class="ws-menu" hidden><b>Pick a grid. Then type your numbers.</b></div></div>
       <div class="ws-side"><div class="ws-pic" tabindex="0"><div class="ws-picin"></div><div class="ws-more" aria-hidden="true">▼ more</div></div><div class="ws-pad" role="group" aria-label="Number keys" hidden></div></div></div>
       <footer class="ws-foot"><div class="ws-say"><div class="ws-feed"></div><button type="button" class="btn green ws-next" hidden></button></div><div class="ws-answers" role="group" aria-label="Your answer"></div><button type="button" class="ws-tap" aria-label="Tap to hear the question" hidden>${svg(ICON.hear)}</button><p class="ws-note" hidden></p><button type="button" class="btn green ws-done" hidden></button><button type="button" class="btn green ws-check">Check ✓</button></footer>`;
     ui = { tools: {}, grid: null, cw: 0, ch: 0, dpr: 1 };
-    ["head", "back", "count", "q", "eq", "hear", "main", "rail", "area", "steps", "board", "sheet", "hint", "scroll", "menu", "pic", "picin", "more", "eqin", "tap", "pad", "foot", "say", "feed", "next", "answers", "check", "note", "done"].forEach((n) => { ui[n] = root.querySelector(".ws-" + n); });
+    ["head", "back", "count", "q", "eq", "hear", "main", "rail", "area", "steps", "hi-bar", "board", "sheet", "hint", "scroll", "menu", "pic", "picin", "more", "eqin", "tap", "pad", "foot", "say", "feed", "next", "answers", "check", "note", "done"].forEach((n) => { ui[n === "hi-bar" ? "hiBar" : n] = root.querySelector(".ws-" + n); });
     ui.title = $("wsTitle"); ui.canvas = root.querySelector("canvas"); ui.ctx = ui.canvas.getContext("2d");
     tool("type", "Type", 0, () => { endTyping(); W.tool = "type"; typeFree(); });
     tool("pen", "Pen", 0, choose("pen"));
-    tool("ink", "", '<i class="ws-dot"></i>', () => { ink = (ink + 1) % INKS.length; if (typer) typer.box.style.color = INKS[ink][1]; sync(); });
-    tool("click", "Click pen", 0, () => { clickDraw = !clickDraw; if (stroke) endStroke(); W.tool = "pen"; endTyping(); sync(); });
+    const hiBtn = tool("highlight", "Highlight", "highlight", choose("highlight"));
+    hiBtn.setAttribute("aria-label", "Reading highlighter");
+    tool("ink", "", '<i class="ws-dot"></i>', () => {
+      if (W.tool === "highlight") { hiInk = (hiInk + 1) % HILITES.length; }
+      else { ink = (ink + 1) % INKS.length; if (typer) typer.box.style.color = INKS[ink][1]; }
+      sync();
+    });
+    tool("click", "Click pen", 0, () => { clickDraw = !clickDraw; if (stroke) endStroke(); if (W.tool !== "highlight") W.tool = "pen"; endTyping(); sync(); });
     tool("erase", "Eraser", 0, choose("erase"));
     tool("grid", "Grid", 0, () => { ui.menu.hidden = false; ui.menu.querySelector("button").focus({ preventScroll: true }); });
     tool("steps", "Steps", 0, () => { W.steps = !W.steps; sync(); });
@@ -368,6 +521,19 @@
     tool("clear", "Clear", 0, () => { endTyping(true); at = null; if (W.items.length) set([]); });
     tool("pad", "Keys", 0, () => { if (padOn) pad(false); else { pad(true); if (!typer && !at) typeFree(); } });
     [["hundreds", "100s", "💯"], ["mult", "× table", "✖️"]].forEach(([id, label, icon]) => tool(id, label, icon, () => { SD.MathTools.toggle(id); sync(); }));
+    [["numline", "Line", "numline", "Interactive number line"], ["fracbars", "Fractions", "fracbars", "Fraction bars"], ["tenframe", "10-Frame", "tenframe", "Ten-frame winter counters"]].forEach(([id, label, icon, aria]) => {
+      const b = tool(id, label, icon, () => { if (SD.MathTools) SD.MathTools.toggle(id); sync(); });
+      b.setAttribute("aria-label", aria);
+    });
+    ui.hiSwatches = HILITES.map(([name, rgba, dot], idx) => {
+      const b = el("button", "ws-hi-swatch", `<i class="ws-hi-dot" style="background:${dot}" aria-hidden="true"></i><span>${name}</span>`);
+      b.type = "button";
+      b.dataset.hi = String(idx);
+      b.setAttribute("aria-label", `${name} highlighter`);
+      b.onclick = () => { A.unlock(); A.sfx.tap(); hiInk = idx; W.tool = "highlight"; sync(); };
+      ui.hiBar.appendChild(b);
+      return b;
+    });
     ["+", "−", "×", "÷"].forEach((op) => { const b = el("button", "ws-op", op); b.type = "button"; b.setAttribute("aria-label", { "+": "Add", "−": "Take away", "×": "Multiply", "÷": "Divide" }[op]); b.onclick = () => { A.sfx.tap(); ui.menu.hidden = true; newGrid(op); }; ui.menu.appendChild(b); });
     ui.own = el("button", "ws-own"); ui.own.type = "button"; ui.own.onclick = () => { A.sfx.tap(); ui.menu.hidden = true; newGrid(q.model.setup.op, q.model.setup.rows); }; ui.menu.appendChild(ui.own);
     [["▲", 0, -1, "up"], ["▼", 0, 1, "down"], ["◀", -1, 0, "left"], ["▶", 1, 0, "right"]].forEach(([t, x, y, n]) => { const b = el("button", x ? "x" : "y", t); b.type = "button"; b.setAttribute("aria-label", "Move the board " + n); b.onclick = () => ui.board.scrollBy(x * 160, y * 160); ui.scroll.appendChild(b); });
@@ -400,6 +566,8 @@
     ui.moreNow = more; ui.pic.addEventListener("scroll", more); ui.more.onclick = () => ui.pic.scrollBy(0, ui.pic.clientHeight * 0.7);
     ui.board.addEventListener("pointerdown", onDown); ui.board.addEventListener("pointermove", onMove);
     ["pointerup", "pointercancel"].forEach((t) => ui.board.addEventListener(t, onUp));
+    [ui.title, ui.pic].forEach((node) => { node.addEventListener("pointerdown", onWordDown); node.addEventListener("pointermove", onWordMove); });
+    ["pointerup", "pointercancel"].forEach((t) => root.addEventListener(t, onWordUp));
     ui.board.addEventListener("focusin", (e) => { if (e.target.classList.contains("ws-grid") && !(at && at.g === +e.target.dataset.i)) { ui.grid = null; } });
     ["pointerdown", "pointerup", "click"].forEach((t) => root.addEventListener(t, (e) => e.stopPropagation()));      // the game listens on the window
     // the card under this page changes when an answer is given, opens or is read aloud: show the same here
@@ -413,6 +581,7 @@
   const bare = (s) => String(s).toLowerCase().replace(/[\s?=_.,:]+/g, "");
   function fillQuestion() {
     const body = q.body || "", text = plain(body), pic = /<(svg|img|table)/i.test(body), same = !pic && (!text || bare(q.title).includes(bare(text)));
+    delete ui.title.dataset.hwReady; delete ui.picin.dataset.hwReady;
     ui.title.textContent = q.title; ui.count.textContent = o.mode === "card" ? $("qCount").textContent : ""; ui.count.hidden = !ui.count.textContent;
     const inHead = !same && !pic && text.length <= 40;
     ui.eqin.innerHTML = inHead ? body : ""; ui.eq.hidden = !inHead;
@@ -457,14 +626,30 @@
   function sync() {
     if (!o) return;
     const T = ui.tools, on = (id, yes) => T[id].setAttribute("aria-pressed", String(!!yes));
-    on("type", W.tool === "type"); on("pen", W.tool === "pen"); on("erase", W.tool === "erase"); on("click", clickDraw); on("pad", padOn); on("cross", crossing);
+    const isHi = W.tool === "highlight";
+    on("type", W.tool === "type"); on("pen", W.tool === "pen"); on("highlight", isHi); on("erase", W.tool === "erase"); on("click", clickDraw); on("pad", padOn); on("cross", crossing);
     T.cross.hidden = !!o.task; T.type.hidden = !words(); T.grid.hidden = T.pad.hidden = !math(); T.click.hidden = !mouseSeen && matchMedia("(pointer:coarse)").matches;
     T.undo.disabled = !W.old.length && !(typer && typer.box.value); T.redo.disabled = !W.undone.length; T.clear.disabled = !W.items.length && !typer;
-    T.ink.querySelector("i").style.background = INKS[ink][1]; T.ink.querySelector("span").textContent = INKS[ink][0]; T.ink.setAttribute("aria-label", `Color: ${INKS[ink][0]}. Press for the next color.`);
+    if (isHi) {
+      T.ink.querySelector("i").style.background = HILITES[hiInk][2];
+      T.ink.querySelector("span").textContent = HILITES[hiInk][0];
+      T.ink.setAttribute("aria-label", `Highlighter color: ${HILITES[hiInk][0]}. Press for the next color.`);
+    } else {
+      T.ink.querySelector("i").style.background = INKS[ink][1];
+      T.ink.querySelector("span").textContent = INKS[ink][0];
+      T.ink.setAttribute("aria-label", `Color: ${INKS[ink][0]}. Press for the next color.`);
+    }
+    root.classList.toggle("hi-mode", isHi);
+    if (ui.hiBar) {
+      ui.hiBar.hidden = !isHi;
+      if (ui.hiSwatches) ui.hiSwatches.forEach((b, idx) => b.setAttribute("aria-pressed", String(idx === hiInk)));
+    }
     const charts = o.mode !== "lesson" && SD.MathTools && SD.MathTools.toolsForQuestion ? SD.MathTools.toolsForQuestion(q) : [];
+    const set2 = o.mode !== "lesson" && SD.MathTools && SD.MathTools.manipulativesForQuestion ? SD.MathTools.manipulativesForQuestion(q) : [];
     ["hundreds", "mult"].forEach((id) => { T[id].hidden = !charts.includes(id); on(id, SD.MathTools && SD.MathTools.isOpen(id)); });
+    ["numline", "fracbars", "tenframe"].forEach((id) => { T[id].hidden = !set2.includes(id); on(id, SD.MathTools && SD.MathTools.isOpen(id)); });
     ui.board.dataset.tool = W.tool;
-    ui.hint.textContent = W.items.length || typer || stroke ? "" : W.tool === "type" ? (touching ? "Tap here, then type." : "Click anywhere and type.") : W.tool === "pen" ? "Draw here." : "";
+    ui.hint.textContent = W.items.length || typer || stroke ? "" : W.tool === "type" ? (touching ? "Tap here, then type." : "Click anywhere and type.") : W.tool === "pen" ? "Draw here." : isHi ? "Highlight clue words or draw here." : "";
     const k = ui.pad.querySelector('[data-k="carry"]'); k.textContent = at ? "¹▢" : "abc"; k.setAttribute("aria-label", at ? "Small number on top" : "Letters");
 
     const card = o.mode === "card", go = open(), over = card && (!$("qNext").hidden || o.list.some((a) => a.el && a.el.classList.contains("right")));
@@ -511,7 +696,7 @@
     if (!ui.next.hidden) return [ui.next];
     if (!ui.menu.hidden) return live(Array.from(ui.menu.querySelectorAll("button")));
     if (part === "pad" && padOn) return live(Array.from(ui.pad.querySelectorAll("button")));
-    if (part === "tools") return live(["steps", "grid", "type", "pad", "undo", "redo", "clear", "hundreds", "mult", "cross"].filter((id) => id !== "type" || math()).map((id) => ui.tools[id])).concat(live([o.task ? ui.done : ui.answers]));
+    if (part === "tools") return live(["steps", "grid", "type", "pad", "undo", "redo", "clear", "hundreds", "mult", "cross", "numline", "fracbars", "tenframe"].filter((id) => id !== "type" || math()).map((id) => ui.tools[id])).concat(live([o.task ? ui.done : ui.answers]));
     const list = live(crossing ? ui.buttons : ui.buttons.concat(ui.tap, ui.done, ui.check, ui.hear, ui.back, ui.rail, ui.pad));
     if (W.sel >= 0 && !ui.check.disabled) { const i = list.indexOf(ui.check); return list.slice(i).concat(list.slice(0, i)); }
     return list;
@@ -606,7 +791,7 @@
     root.classList.toggle("over", !!($("remediationModal") && !$("remediationModal").hidden));
     const low = root.classList.contains("low"), up = root.classList.contains("tall");
     document.body.classList.toggle("ws-low", low);
-    ui.pad.hidden = !padOn; root.classList.toggle("padding-on", padOn); root.classList.remove("nofoot");
+    ui.pad.hidden = !padOn; root.classList.toggle("padding-on", padOn); root.classList.toggle("ws-docked", !!dockNow); root.classList.remove("nofoot");
     fitTitle(); fitChoices();
     // upright, the steps take the room they need, up to half the window, and a word problem above gets smaller instead
     ui.area.style.setProperty("--need", up && !ui.steps.hidden ? Math.min(ui.steps.scrollHeight + 6, h * 0.45) + 90 + "px" : "0px");
@@ -615,10 +800,15 @@
     // upright, the answers stay up beside the number keys as long as there is room to work; else a button leads back to them
     if (padOn && up && (ui.area.clientHeight < 200 || ui.main.scrollHeight > ui.main.clientHeight + 1)) { root.classList.add("nofoot"); fitPic(low, up); }
     if (dockNow) {
-      const m = ui.area.getBoundingClientRect(), beside = m.width >= 640, dw = beside ? Math.min(dockNow.kind === "mult" ? 470 : 400, m.width * (low ? 0.55 : 0.46)) : m.width;
+      const m = ui.area.getBoundingClientRect(), beside = m.width >= 640;
+      const wideDock = dockNow.kind === "mult" || dockNow.kind === "numline" || dockNow.kind === "fracbars";
+      const dw = beside ? Math.min(wideDock ? 470 : 400, m.width * (low ? 0.55 : 0.46)) : m.width;
       if (beside) ui.area.style.marginRight = dw + 8 + "px";
       dockNow.place({ x: m.right - dw, y: m.top, w: dw, h: m.height });
     }
+    if (ui.tools) ["hundreds", "mult", "numline", "fracbars", "tenframe"].forEach((id) => {
+      if (ui.tools[id]) ui.tools[id].setAttribute("aria-pressed", String(!!(dockNow && dockNow.kind === id)));
+    });
     ui.area.style.setProperty("--st", ui.steps.hidden ? "0px" : ui.steps.offsetHeight + 6 + "px");
     view = { w: ui.board.clientWidth, h: ui.board.clientHeight };
     // the sheet is as big as the window on it, or as the work when that reaches further (a turned tablet, a long division)
@@ -650,13 +840,15 @@
     q = question; o = opts; root = board;
     if (!ui) build();
     if (fresh) kept.set(q, { items: [], old: [], undone: [], sel: -1, crossed: [], tool: q.pics || touching ? "pen" : "type", from: Q.shownMs() + (o.mode === "world" ? Q.rushWait() * 1000 : 0) });
-    W = kept.get(q); at = null; typer = null; stroke = null; padOn = false; crossing = false; latched = false; part = scanOn = ""; mine = false; ui.sig = ""; zoomFor = ""; ui.menu.hidden = true; ui.next.hidden = true; fingers.clear(); dockNow = null;
+    W = kept.get(q); at = null; typer = null; stroke = null; wordSwipe = null; wordCursor = -1; padOn = false; crossing = false; latched = false; part = scanOn = ""; mine = false; ui.sig = ""; zoomFor = ""; ui.menu.hidden = true; ui.next.hidden = true; fingers.clear(); dockNow = null;
     fillQuestion(); draw(); ui.board.scrollTo(0, 0);
     const wait = W.from - Q.shownMs(); if (wait > 0) setTimeout(sync, wait + 20);
     root.focus({ preventScroll: true });
   };
-  Workspace.hide = function () { if (stroke) endStroke(); endTyping(); endScan(); o = null; document.body.classList.remove("ws-low"); ui.picin.innerHTML = ui.eqin.innerHTML = ui.answers.innerHTML = ""; };
+  Workspace.hide = function () { if (stroke) endStroke(); wordSwipe = null; wordCursor = -1; endTyping(); endScan(); o = null; document.body.classList.remove("ws-low"); ui.picin.innerHTML = ui.eqin.innerHTML = ui.answers.innerHTML = ""; };
   Workspace.layout = (dock) => layout(dock || null);
+  Workspace.getHighlightColors = () => HILITES.map(([name, rgba, dot]) => ({ name, rgba, dot }));
+  Workspace.getItems = () => (W ? W.items.slice() : []);
   /** Every key while the page is open. What is not used here keeps its normal meaning (Enter on a button, typing in the box). */
   Workspace.key = function (e) {
     if (e.isComposing) return;
@@ -677,6 +869,26 @@
     if (typer && f === typer.box) { if (typerKey(k)) used(); return; }
     if (at && (!btn || /^[0-9.]$/.test(k))) { const m = { c: "carry", C: "carry", "-": "−" }[k] || k; if (k.length === 1 || /^(Arrow|Enter|Backspace)/.test(k)) { used(); gridKey(m); } return; }
     if (f && f.classList.contains("ws-grid") && k === "Enter") { used(); const g = W.items[+f.dataset.i]; goCell(+f.dataset.i, 1, g.op === "÷" ? 1 : 6); return; }
+    if (W && W.tool === "highlight" && f === ui.pic && (k === "ArrowRight" || k === "ArrowLeft" || k === "Enter" || k === " ")) {
+      ensureWordTokens();
+      const tokens = Array.from(root.querySelectorAll(".ws-hw"));
+      if (tokens.length) {
+        used();
+        if (k === "ArrowRight") { wordCursor = (wordCursor + 1) % tokens.length; syncWordHighlights(); }
+        else if (k === "ArrowLeft") { wordCursor = (wordCursor <= 0 ? tokens.length : wordCursor) - 1; syncWordHighlights(); }
+        else {
+          if (wordCursor < 0) wordCursor = 0;
+          const sp = tokens[wordCursor], id = sp && sp.dataset.hw;
+          if (id) {
+            const hi = HILITES[hiInk], cur = W.items.find((it) => it.t === "wordhi" && it.id === id);
+            const next = W.items.filter((it) => !(it.t === "wordhi" && it.id === id));
+            if (!(cur && cur.col === hi[1])) next.push({ t: "wordhi", id, col: hi[1], name: hi[0] });
+            set(next);
+          }
+        }
+        return;
+      }
+    }
     if (btn && btn.classList.contains("ws-ans") && (k === "Delete" || k === "Backspace")) { used(); btn._cross(); return; }
     if (btn && (k === "Enter" || k === " ")) { if (e.repeat) used(); return; }
     // just start typing: a box opens by itself

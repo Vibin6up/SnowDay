@@ -1,4 +1,5 @@
-/* Snow Day core: Interactive Math Accommodations (1–100 Hundreds Chart, 1–12×12 Multiplication Table)
+/* Snow Day core: Interactive Math Accommodations (1–100 Hundreds Chart, 1–12×12 Multiplication Table),
+   Workspace Kit Set 2 Manipulatives (Interactive Number Line, Fraction Bars, Ten-Frame Winter Counters),
    and Automatic Struggling-Learner Scaffolding (SD.MathTools). */
 (function (SD) {
   "use strict";
@@ -17,7 +18,7 @@
   };
 
   let memoryScaffold = Object.assign({}, DEFAULT_SCAFFOLD);
-  let activeTool = null; // "hundreds" | "mult" | null
+  let activeTool = null; // "hundreds" | "mult" | "numline" | "fracbars" | "tenframe" | null
   let collapsed = false;
   let curQ = null;
   let lastShownQ = null;
@@ -30,6 +31,35 @@
   let selectedHdrRow = null;
   let selectedHdrCol = null;
   let accessUnsub = null;
+
+  const SET2_TOOLS = ["numline", "fracbars", "tenframe"];
+  const TOOL_ALIASES = {
+    hundredsChart: "hundreds",
+    multTable: "mult",
+    numberLine: "numline",
+    numberline: "numline",
+    fractionBars: "fracbars",
+    fractionbars: "fracbars",
+    fractions: "fracbars",
+    tenFrame: "tenframe",
+    tenframe: "tenframe"
+  };
+  const normKind = (k) => TOOL_ALIASES[k] || k;
+  const isSet2 = (k) => SET2_TOOLS.indexOf(k) >= 0;
+
+  /* ---------- Set 2 Manipulative States ---------- */
+  const nlState = { min: 0, max: 20, step: 2, start: null, hops: [] };
+  const FRAC_DENOMS = [1, 2, 3, 4, 6, 8];
+  const FRAC_META = {
+    1: { label: "1", word: "one whole", bg: "#dbeafe", accent: "#2563eb", ink: "#123468" },
+    2: { label: "1/2", word: "one-half", bg: "#fef3c7", accent: "#d97706", ink: "#5e3500" },
+    3: { label: "1/3", word: "one-third", bg: "#d1fae5", accent: "#059669", ink: "#0b4631" },
+    4: { label: "1/4", word: "one-fourth", bg: "#fee2e2", accent: "#dc2626", ink: "#691414" },
+    6: { label: "1/6", word: "one-sixth", bg: "#ede9fe", accent: "#7c3aed", ink: "#3c1a78" },
+    8: { label: "1/8", word: "one-eighth", bg: "#cffafe", accent: "#0891b2", ink: "#104556" }
+  };
+  const fbState = { rows: [[], []], activeRow: 0, history: [] };
+  const tfState = { frames: 1, color: "blue", cells: new Array(20).fill(null) };
 
   /* ---------- Persistence & Classification Helpers ---------- */
   function getPlayer() {
@@ -119,9 +149,70 @@
     }
   }
 
+  /* ---------- Injected Set 2 Styles (idempotent, reduceMotion & high-contrast safe) ---------- */
+  function ensureSet2Styles() {
+    if (typeof document === "undefined" || !document.head) return;
+    if (document.getElementById("mtSet2Styles")) return;
+    const style = document.createElement("style");
+    style.id = "mtSet2Styles";
+    style.textContent = [
+      ".mt-s2{display:flex;flex-direction:column;gap:8px;padding:4px 2px;height:100%;box-sizing:border-box;font-family:var(--read,Andika,sans-serif);color:var(--ink,#1d2b4f);}",
+      ".mt-s2[hidden]{display:none !important;}",
+      ".mt-s2-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;}",
+      ".mt-s2-group{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;}",
+      ".mt-s2-lbl{font-family:var(--display,Fredoka,sans-serif);font-size:13px;font-weight:700;color:#41547d;margin-right:2px;}",
+      ".mt-s2-btn{min-width:44px;min-height:44px;padding:4px 10px;border:2px solid var(--ink,#1d2b4f);border-radius:12px;background:#fff;color:var(--ink,#1d2b4f);font-family:var(--display,Fredoka,sans-serif);font-weight:700;font-size:14px;line-height:1.1;cursor:pointer;box-shadow:0 2px 0 var(--ink,#1d2b4f);}",
+      ".mt-s2-btn:active{transform:translateY(1px);box-shadow:0 1px 0 var(--ink,#1d2b4f);}",
+      ".mt-s2-btn[aria-pressed='true']{background:var(--sun,#ffd452);box-shadow:inset 0 0 0 2px #fff,0 2px 0 var(--ink,#1d2b4f);}",
+      ".mt-s2-btn:disabled{opacity:.45;cursor:default;}",
+      ".mt-s2-btn.is-blue[aria-pressed='true']{background:#cfe8ff;}",
+      ".mt-s2-btn.is-gold[aria-pressed='true']{background:#ffe599;}",
+      ".mt-s2-note{margin:0;padding:6px 10px;border-radius:12px;background:#eef6ff;border:2px solid rgba(29,43,79,.22);font-size:14px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;}",
+      /* Number Line */
+      ".nl-stage{position:relative;flex:1 1 auto;min-height:140px;display:flex;flex-direction:column;justify-content:center;padding:8px 6px 4px;border:2px solid rgba(29,43,79,.22);border-radius:14px;background:linear-gradient(180deg,#f7fbff 0%,#ffffff 100%);overflow:hidden;}",
+      ".nl-svg{display:block;width:100%;height:auto;overflow:visible;}",
+      ".nl-ticks{display:flex;justify-content:space-between;align-items:stretch;gap:2px;margin-top:4px;width:100%;}",
+      ".nl-tick{flex:1 1 0;min-width:0;min-height:44px;padding:2px 0;border:2px solid rgba(29,43,79,.26);border-radius:8px;background:#fff;color:var(--ink,#1d2b4f);font-family:var(--read,Andika,sans-serif);font-weight:700;font-size:11.5px;font-variant-numeric:tabular-nums;cursor:pointer;display:flex;align-items:center;justify-content:center;}",
+      ".nl-tick:hover{border-color:var(--ink,#1d2b4f);}",
+      ".nl-tick.is-start{background:#7dc4ff;border-color:var(--ink,#1d2b4f);color:#0f1d3d;}",
+      ".nl-tick.is-end{background:#6be59d;border-color:#0f4f2b;color:#0b2f1c;box-shadow:0 0 0 2px #0f4f2b;}",
+      ".nl-tick.is-via{background:#fff1b3;border-color:#b87d00;}",
+      /* Fraction Bars */
+      ".fb-tray{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;min-height:0;overflow:auto;padding:8px;border:2px solid rgba(29,43,79,.22);border-radius:14px;background:#f8fbff;}",
+      ".fb-ref{position:relative;height:36px;border:2.5px solid var(--ink,#1d2b4f);border-radius:10px;background:#dbeafe;color:#123468;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;}",
+      ".fb-guides{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent calc(25% - 1px),rgba(29,43,79,.16) 25%,transparent calc(25% + 1px),transparent calc(50% - 1px),rgba(29,43,79,.28) 50%,transparent calc(50% + 1px),transparent calc(75% - 1px),rgba(29,43,79,.16) 75%,transparent calc(75% + 1px));}",
+      ".fb-row-wrap{display:flex;flex-direction:column;gap:4px;}",
+      ".fb-row-head{display:flex;align-items:center;justify-content:space-between;gap:6px;}",
+      ".fb-row-sel{min-height:36px;padding:2px 10px;border:2px solid rgba(29,43,79,.35);border-radius:999px;background:#fff;color:var(--ink,#1d2b4f);font-family:var(--display,Fredoka,sans-serif);font-size:13px;font-weight:700;cursor:pointer;}",
+      ".fb-row-sel[aria-pressed='true']{background:var(--sun,#ffd452);border-color:var(--ink,#1d2b4f);}",
+      ".fb-row-sum{font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;color:#1c5faf;}",
+      ".fb-track{position:relative;min-height:46px;display:flex;align-items:stretch;border:2.5px dashed rgba(29,43,79,.35);border-radius:10px;background:#fff;overflow:hidden;box-sizing:border-box;}",
+      ".fb-track.is-active{border-style:solid;border-color:#1c5faf;box-shadow:0 0 0 2px rgba(28,95,175,.18);}",
+      ".fb-tile{flex:0 0 auto;min-height:42px;border:0;border-right:2px solid var(--ink,#1d2b4f);padding:0 2px;font-family:var(--read,Andika,sans-serif);font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;cursor:pointer;display:flex;align-items:center;justify-content:center;box-sizing:border-box;}",
+      ".fb-tile:focus-visible{outline:3px solid #1c5faf;outline-offset:-3px;}",
+      ".fb-empty{margin:auto;font-size:13px;color:#5b6b92;font-weight:600;padding:0 8px;}",
+      ".fb-palette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;}",
+      ".fb-add{min-height:46px;padding:4px 2px;border:2.5px solid var(--ink,#1d2b4f);border-radius:12px;font-family:var(--read,Andika,sans-serif);font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;cursor:pointer;box-shadow:0 2px 0 var(--ink,#1d2b4f);}",
+      ".fb-add:active{transform:translateY(1px);box-shadow:0 1px 0 var(--ink,#1d2b4f);}",
+      /* Ten-Frame Winter Counters */
+      ".tf-frames{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;justify-content:center;}",
+      ".tf-frame{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));justify-items:center;gap:6px;padding:8px;border:3px solid var(--ink,#1d2b4f);border-radius:16px;background:linear-gradient(180deg,#eef7ff 0%,#dff0ff 100%);}",
+      ".tf-cell{width:100%;max-width:68px;min-height:48px;aspect-ratio:1 / 1;max-height:68px;border:2.5px solid rgba(29,43,79,.45);border-radius:12px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:4px;box-sizing:border-box;}",
+      ".tf-cell:hover{border-color:var(--ink,#1d2b4f);}",
+      ".tf-cell.is-blue{background:#d9eeff;border-color:#1c5faf;}",
+      ".tf-cell.is-gold{background:#fff2c2;border-color:#b87600;}",
+      ".tf-cell svg{width:30px;height:30px;display:block;}",
+      "@media (prefers-reduced-motion:no-preference){body:not(.a11y-calm) .tf-cell.is-blue svg,body:not(.a11y-calm) .tf-cell.is-gold svg{transition:transform .14s ease-out;}}",
+      "body.a11y-contrast .mt-s2-btn,body.a11y-contrast .nl-tick,body.a11y-contrast .fb-add,body.a11y-contrast .tf-cell{border-color:#0b1224;color:#0b1224;}",
+      "body.ws-low .mt-s2{gap:4px;padding:2px;} body.ws-low .mt-s2-btn{min-height:38px;padding:2px 7px;font-size:12px;} body.ws-low .tf-cell{min-height:38px;} body.ws-low .nl-stage{min-height:110px;padding:4px;}"
+    ].join("\n");
+    document.head.appendChild(style);
+  }
+
   /* ---------- DOM Creation & Positioning ---------- */
   function ensureDock() {
     if (typeof document === "undefined" || !document.body) return null;
+    ensureSet2Styles();
     if (dockEl && dockEl.isConnected) return dockEl;
 
     let existing = $("mathToolsDock");
@@ -150,19 +241,28 @@
         '  <div class="mt-body" id="mtBody">',
         '    <div class="hc-grid" id="mtHundredsGrid" hidden></div>',
         '    <div class="mt-grid" id="mtMultGrid" hidden></div>',
+        '    <div class="mt-s2" id="mtNumLine" role="region" aria-label="Interactive number line" hidden></div>',
+        '    <div class="mt-s2" id="mtFracBars" role="region" aria-label="Fraction bars" hidden></div>',
+        '    <div class="mt-s2" id="mtTenFrame" role="region" aria-label="Ten-frame winter counters" hidden></div>',
         '  </div>',
         '</div>'
       ].join("\n");
 
       buildHundredsGrid();
       buildMultGrid();
+      renderNumLine();
+      renderFracBars();
+      renderTenFrame();
 
       const clearBtn = $("mtClearMarksBtn");
       if (clearBtn) {
         clearBtn.onclick = (e) => {
           e.stopPropagation();
           if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
-          clearHundredsMarks(true);
+          if (activeTool === "hundreds") clearHundredsMarks(true);
+          else if (activeTool === "numline") MathTools.resetNumberLine();
+          else if (activeTool === "fracbars") MathTools.clearFractionBars();
+          else if (activeTool === "tenframe") MathTools.clearTenFrame();
         };
       }
       const colBtn = $("mtCollapseBtn");
@@ -277,6 +377,552 @@
         grid.appendChild(btn);
       }
     }
+  }
+
+  function announcePolite(msg) {
+    if (!msg) return;
+    if (SD.Access && typeof SD.Access.announce === "function") {
+      try { SD.Access.announce(msg); } catch (_) {}
+    }
+  }
+
+  function tapSfx() {
+    if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
+  }
+
+  function bumpSfx() {
+    if (SD.A && SD.A.sfx && SD.A.sfx.bump) SD.A.sfx.bump();
+  }
+
+  function gcd(a, b) {
+    a = Math.abs(Math.round(a));
+    b = Math.abs(Math.round(b));
+    while (b) { const t = a % b; a = b; b = t; }
+    return a || 1;
+  }
+
+  /* ---------- Set 2A: Interactive Number Line ---------- */
+  function nlCurrent() {
+    return nlState.hops.length ? nlState.hops[nlState.hops.length - 1].to : nlState.start;
+  }
+
+  function nlEquationText() {
+    if (nlState.start == null) return `Tap a number (${nlState.min}–${nlState.max})`;
+    if (!nlState.hops.length) return `Start at ${nlState.start}`;
+    let eq = String(nlState.start);
+    for (let i = 0; i < nlState.hops.length; i++) {
+      const d = nlState.hops[i].delta;
+      eq += (d >= 0 ? " + " : " − ") + Math.abs(d);
+    }
+    return eq + " = " + nlCurrent();
+  }
+
+  function nlTickValues() {
+    const span = nlState.max - nlState.min;
+    const stride = span <= 20 ? 1 : span <= 50 ? 5 : 10;
+    const out = [];
+    for (let v = nlState.min; v <= nlState.max; v += stride) out.push(v);
+    return out;
+  }
+
+  function nlBuildSvg() {
+    const W = 420, H = 118, x0 = 18, x1 = 402, span = Math.max(1, nlState.max - nlState.min), baseY = 92;
+    const px = (v) => x0 + ((v - nlState.min) / span) * (x1 - x0);
+    const ticks = nlTickValues();
+    let parts = [
+      `<svg class="nl-svg" viewBox="0 0 ${W} ${H}" aria-hidden="true">`,
+      `<line x1="${x0 - 8}" y1="${baseY}" x2="${x1 + 8}" y2="${baseY}" stroke="#1d2b4f" stroke-width="3.5" stroke-linecap="round"/>`,
+      `<polygon points="${x0 - 11},${baseY} ${x0 - 3},${baseY - 5} ${x0 - 3},${baseY + 5}" fill="#1d2b4f"/>`,
+      `<polygon points="${x1 + 11},${baseY} ${x1 + 3},${baseY - 5} ${x1 + 3},${baseY + 5}" fill="#1d2b4f"/>`
+    ];
+    for (let i = 0; i < ticks.length; i++) {
+      const v = ticks[i], x = px(v), major = (v % 5 === 0) || span <= 10;
+      parts.push(`<line x1="${x.toFixed(1)}" y1="${baseY - (major ? 9 : 6)}" x2="${x.toFixed(1)}" y2="${baseY + (major ? 9 : 6)}" stroke="#1d2b4f" stroke-width="${major ? 2.6 : 1.8}"/>`);
+      if (span <= 10 || v % 2 === 0 || span > 20) {
+        parts.push(`<text x="${x.toFixed(1)}" y="${baseY + 22}" text-anchor="middle" font-size="11" font-weight="700" fill="#1d2b4f">${v}</text>`);
+      }
+    }
+    for (let i = 0; i < nlState.hops.length; i++) {
+      const h = nlState.hops[i];
+      const xa = px(h.from), xb = px(h.to), mid = (xa + xb) / 2;
+      const dx = Math.abs(xb - xa);
+      const lift = Math.min(62, Math.max(26, dx * 0.44 + (i % 2) * 9));
+      const ctrlY = baseY - lift * 1.65;
+      const apexY = Math.max(14, baseY - lift * 0.88);
+      const col = h.delta >= 0 ? "#1c5faf" : "#c22a3a";
+      const fill = h.delta >= 0 ? "#e3f1ff" : "#ffe4e7";
+      const lbl = (h.delta >= 0 ? "+" : "−") + Math.abs(h.delta);
+      const dir = xb >= xa ? 1 : -1;
+      parts.push(`<path d="M ${xa.toFixed(1)} ${baseY - 3} Q ${mid.toFixed(1)} ${ctrlY.toFixed(1)} ${xb.toFixed(1)} ${baseY - 5}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/>`);
+      parts.push(`<polygon points="${xb.toFixed(1)},${baseY - 3} ${(xb - dir * 7).toFixed(1)},${baseY - 12} ${(xb + dir * 2).toFixed(1)},${baseY - 13}" fill="${col}"/>`);
+      const pw = Math.max(26, lbl.length * 8 + 10);
+      parts.push(`<rect x="${(mid - pw / 2).toFixed(1)}" y="${(apexY - 11).toFixed(1)}" width="${pw}" height="20" rx="10" fill="${fill}" stroke="${col}" stroke-width="2"/>`);
+      parts.push(`<text x="${mid.toFixed(1)}" y="${(apexY + 3).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="800" fill="${col}">${lbl}</text>`);
+    }
+    if (nlState.start != null) {
+      const sx = px(nlState.start);
+      parts.push(`<circle cx="${sx.toFixed(1)}" cy="${baseY}" r="6.5" fill="#7dc4ff" stroke="#1d2b4f" stroke-width="2.5"/>`);
+    }
+    if (nlState.hops.length) {
+      const ex = px(nlCurrent());
+      parts.push(`<circle cx="${ex.toFixed(1)}" cy="${baseY}" r="7.5" fill="#28995a" stroke="#0f4f2b" stroke-width="2.5"/>`);
+    }
+    parts.push("</svg>");
+    return parts.join("");
+  }
+
+  function renderNumLine() {
+    const host = $("mtNumLine");
+    if (!host) return;
+    const eq = nlEquationText();
+    if (activeTool === "numline") setChipText(eq);
+    host.innerHTML = "";
+
+    const topBar = document.createElement("div");
+    topBar.className = "mt-s2-bar";
+    const rangeGrp = document.createElement("div");
+    rangeGrp.className = "mt-s2-group";
+    rangeGrp.setAttribute("role", "group");
+    rangeGrp.setAttribute("aria-label", "Number line range");
+    const rLbl = document.createElement("span");
+    rLbl.className = "mt-s2-lbl";
+    rLbl.textContent = "Range:";
+    rangeGrp.appendChild(rLbl);
+    [10, 20, 50, 100].forEach((mx) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "mt-s2-btn";
+      b.textContent = `0–${mx}`;
+      b.dataset.nlMax = String(mx);
+      b.setAttribute("aria-pressed", String(nlState.max === mx));
+      b.setAttribute("aria-label", `Number line from 0 to ${mx}`);
+      b.onclick = (e) => {
+        e.stopPropagation();
+        tapSfx();
+        MathTools.setNumberLine({ min: 0, max: mx, start: null, hops: [] });
+        announcePolite(`Number line set to 0 through ${mx}`);
+      };
+      rangeGrp.appendChild(b);
+    });
+    topBar.appendChild(rangeGrp);
+    host.appendChild(topBar);
+
+    const stepBar = document.createElement("div");
+    stepBar.className = "mt-s2-bar";
+    const stepGrp = document.createElement("div");
+    stepGrp.className = "mt-s2-group";
+    stepGrp.setAttribute("role", "group");
+    stepGrp.setAttribute("aria-label", "Hop step size");
+    const sLbl = document.createElement("span");
+    sLbl.className = "mt-s2-lbl";
+    sLbl.textContent = "Hop:";
+    stepGrp.appendChild(sLbl);
+    [1, 2, 5, 10].forEach((st) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "mt-s2-btn";
+      b.textContent = `±${st}`;
+      b.dataset.nlStep = String(st);
+      b.setAttribute("aria-pressed", String(nlState.step === st));
+      b.setAttribute("aria-label", `Hop by ${st}`);
+      b.onclick = (e) => {
+        e.stopPropagation();
+        tapSfx();
+        nlState.step = st;
+        renderNumLine();
+      };
+      stepGrp.appendChild(b);
+    });
+    stepBar.appendChild(stepGrp);
+
+    const actGrp = document.createElement("div");
+    actGrp.className = "mt-s2-group";
+    const backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.className = "mt-s2-btn";
+    backBtn.dataset.nlAct = "back";
+    backBtn.textContent = `−${nlState.step}`;
+    backBtn.setAttribute("aria-label", `Hop back ${nlState.step}`);
+    backBtn.onclick = (e) => { e.stopPropagation(); MathTools.hopNumberLine(-nlState.step); };
+
+    const fwdBtn = document.createElement("button");
+    fwdBtn.type = "button";
+    fwdBtn.className = "mt-s2-btn";
+    fwdBtn.dataset.nlAct = "fwd";
+    fwdBtn.textContent = `+${nlState.step}`;
+    fwdBtn.setAttribute("aria-label", `Hop forward ${nlState.step}`);
+    fwdBtn.onclick = (e) => { e.stopPropagation(); MathTools.hopNumberLine(nlState.step); };
+
+    const undoBtn = document.createElement("button");
+    undoBtn.type = "button";
+    undoBtn.className = "mt-s2-btn";
+    undoBtn.dataset.nlAct = "undo";
+    undoBtn.textContent = "Undo";
+    undoBtn.disabled = !nlState.hops.length && nlState.start == null;
+    undoBtn.setAttribute("aria-label", "Undo last hop");
+    undoBtn.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.undoNumberLineHop(); };
+
+    actGrp.appendChild(backBtn);
+    actGrp.appendChild(fwdBtn);
+    actGrp.appendChild(undoBtn);
+    stepBar.appendChild(actGrp);
+    host.appendChild(stepBar);
+
+    const stage = document.createElement("div");
+    stage.className = "nl-stage";
+    stage.innerHTML = nlBuildSvg();
+
+    const tickRow = document.createElement("div");
+    tickRow.className = "nl-ticks";
+    tickRow.setAttribute("role", "group");
+    tickRow.setAttribute("aria-label", "Number line ticks");
+    const cur = nlCurrent();
+    const viaSet = {};
+    nlState.hops.forEach((h) => { viaSet[h.to] = true; });
+    const ticks = nlTickValues();
+    ticks.forEach((v) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "nl-tick";
+      if (nlState.start === v) b.classList.add("is-start");
+      if (nlState.hops.length && cur === v) b.classList.add("is-end");
+      else if (viaSet[v]) b.classList.add("is-via");
+      b.dataset.nlVal = String(v);
+      b.textContent = String(v);
+      b.setAttribute("aria-pressed", String(cur === v));
+      b.setAttribute("aria-label", nlState.start == null ? `Start at ${v}` : `Hop to ${v}`);
+      b.onclick = (e) => {
+        e.stopPropagation();
+        if (nlState.start == null) {
+          tapSfx();
+          nlState.start = v;
+          renderNumLine();
+          announcePolite(`Started at ${v}`);
+        } else {
+          const from = nlCurrent();
+          if (v === from) { tapSfx(); return; }
+          MathTools.hopNumberLine(v - from);
+        }
+      };
+      tickRow.appendChild(b);
+    });
+    stage.appendChild(tickRow);
+    host.appendChild(stage);
+
+    const note = document.createElement("p");
+    note.className = "mt-s2-note";
+    note.setAttribute("aria-live", "polite");
+    note.textContent = eq;
+    host.appendChild(note);
+  }
+
+  /* ---------- Set 2B: Fraction Bars ---------- */
+  function rowSum24(row) {
+    let s = 0;
+    for (let i = 0; i < row.length; i++) s += Math.round(24 / row[i]);
+    return s;
+  }
+
+  function formatFracSum(row) {
+    const s24 = rowSum24(row);
+    if (!s24) return "0";
+    const g = gcd(s24, 24), num = s24 / g, den = 24 / g;
+    const simp = den === 1 ? String(num) : `${num}/${den}`;
+    if (row.length > 1) {
+      const same = row.every((d) => d === row[0]);
+      if (same && row[0] !== den) return `${row.length}/${row[0]} = ${simp}`;
+    }
+    return simp;
+  }
+
+  function compareFracRows() {
+    const s0 = rowSum24(fbState.rows[0] || []);
+    const s1 = rowSum24(fbState.rows[1] || []);
+    if (!s0 && !s1) return "Tap fractions to compare";
+    const t0 = formatFracSum(fbState.rows[0]);
+    const t1 = formatFracSum(fbState.rows[1]);
+    if (s0 && !s1) return `Row 1: ${t0}`;
+    if (!s0 && s1) return `Row 2: ${t1}`;
+    if (s0 === s1) return `Row 1 (${t0}) = Row 2 (${t1})`;
+    return s0 > s1 ? `Row 1 (${t0}) > Row 2 (${t1})` : `Row 1 (${t0}) < Row 2 (${t1})`;
+  }
+
+  function renderFracBars() {
+    const host = $("mtFracBars");
+    if (!host) return;
+    const summary = compareFracRows();
+    if (activeTool === "fracbars") setChipText(summary);
+    host.innerHTML = "";
+
+    const tray = document.createElement("div");
+    tray.className = "fb-tray";
+
+    const ref = document.createElement("div");
+    ref.className = "fb-ref";
+    ref.setAttribute("aria-label", "Reference bar: 1 whole");
+    ref.innerHTML = '<span>1 Whole</span><i class="fb-guides" aria-hidden="true"></i>';
+    tray.appendChild(ref);
+
+    fbState.rows.forEach((row, rIdx) => {
+      const wrap = document.createElement("div");
+      wrap.className = "fb-row-wrap";
+
+      const head = document.createElement("div");
+      head.className = "fb-row-head";
+      const selBtn = document.createElement("button");
+      selBtn.type = "button";
+      selBtn.className = "fb-row-sel";
+      selBtn.dataset.fbRow = String(rIdx);
+      selBtn.textContent = `Row ${rIdx + 1}`;
+      selBtn.setAttribute("aria-pressed", String(fbState.activeRow === rIdx));
+      selBtn.setAttribute("aria-label", `Select Row ${rIdx + 1} for adding fraction strips`);
+      selBtn.onclick = (e) => {
+        e.stopPropagation();
+        tapSfx();
+        MathTools.setFractionActiveRow(rIdx);
+      };
+
+      const sumEl = document.createElement("span");
+      sumEl.className = "fb-row-sum";
+      sumEl.textContent = formatFracSum(row);
+
+      head.appendChild(selBtn);
+      head.appendChild(sumEl);
+      wrap.appendChild(head);
+
+      const track = document.createElement("div");
+      track.className = "fb-track" + (fbState.activeRow === rIdx ? " is-active" : "");
+      track.dataset.fbTrack = String(rIdx);
+      track.setAttribute("role", "group");
+      track.setAttribute("aria-label", `Fraction Row ${rIdx + 1}: total ${formatFracSum(row)}`);
+
+      const guides = document.createElement("i");
+      guides.className = "fb-guides";
+      guides.setAttribute("aria-hidden", "true");
+      track.appendChild(guides);
+
+      if (!row.length) {
+        const empty = document.createElement("span");
+        empty.className = "fb-empty";
+        empty.textContent = fbState.activeRow === rIdx ? "Tap a fraction below to snap it here" : "Tap Row " + (rIdx + 1) + " to compare";
+        track.appendChild(empty);
+      } else {
+        row.forEach((den, tIdx) => {
+          const meta = FRAC_META[den] || FRAC_META[1];
+          const tile = document.createElement("button");
+          tile.type = "button";
+          tile.className = "fb-tile";
+          tile.dataset.fbDen = String(den);
+          tile.style.width = (100 / den).toFixed(4) + "%";
+          tile.style.background = meta.bg;
+          tile.style.color = meta.ink;
+          tile.style.boxShadow = `inset 0 -4px 0 ${meta.accent}`;
+          tile.textContent = meta.label;
+          tile.setAttribute("aria-label", `Remove ${meta.word} from Row ${rIdx + 1}`);
+          tile.onclick = (e) => {
+            e.stopPropagation();
+            tapSfx();
+            MathTools.removeFractionTile(rIdx, tIdx);
+          };
+          track.appendChild(tile);
+        });
+      }
+      wrap.appendChild(track);
+      tray.appendChild(wrap);
+    });
+    host.appendChild(tray);
+
+    const pal = document.createElement("div");
+    pal.className = "fb-palette";
+    pal.setAttribute("role", "group");
+    pal.setAttribute("aria-label", "Add fraction strips");
+    FRAC_DENOMS.forEach((den) => {
+      const meta = FRAC_META[den];
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "fb-add";
+      b.dataset.fbAdd = String(den);
+      b.style.background = meta.bg;
+      b.style.color = meta.ink;
+      b.textContent = meta.label;
+      b.setAttribute("aria-label", `Snap ${meta.word} bar to Row ${fbState.activeRow + 1}`);
+      b.onclick = (e) => {
+        e.stopPropagation();
+        MathTools.addFractionTile(den, fbState.activeRow);
+      };
+      pal.appendChild(b);
+    });
+    host.appendChild(pal);
+
+    const foot = document.createElement("div");
+    foot.className = "mt-s2-bar";
+    const addRowBtn = document.createElement("button");
+    addRowBtn.type = "button";
+    addRowBtn.className = "mt-s2-btn";
+    addRowBtn.dataset.fbAct = "addrow";
+    addRowBtn.textContent = fbState.rows.length < 3 ? "+ Row" : "2 Rows";
+    addRowBtn.setAttribute("aria-label", fbState.rows.length < 3 ? "Add a third comparison row" : "Show two comparison rows");
+    addRowBtn.onclick = (e) => {
+      e.stopPropagation();
+      tapSfx();
+      if (fbState.rows.length < 3) {
+        fbState.rows.push([]);
+        fbState.activeRow = fbState.rows.length - 1;
+      } else {
+        fbState.rows.pop();
+        if (fbState.activeRow >= fbState.rows.length) fbState.activeRow = fbState.rows.length - 1;
+      }
+      renderFracBars();
+    };
+    const undoBtn = document.createElement("button");
+    undoBtn.type = "button";
+    undoBtn.className = "mt-s2-btn";
+    undoBtn.dataset.fbAct = "undo";
+    undoBtn.textContent = "Undo";
+    undoBtn.disabled = !fbState.history.length;
+    undoBtn.setAttribute("aria-label", "Undo last fraction strip");
+    undoBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (!fbState.history.length) return;
+      tapSfx();
+      const prev = fbState.history.pop();
+      fbState.rows = prev.rows;
+      fbState.activeRow = Math.min(prev.activeRow, fbState.rows.length - 1);
+      renderFracBars();
+    };
+    const note = document.createElement("p");
+    note.className = "mt-s2-note";
+    note.style.flex = "1 1 auto";
+    note.setAttribute("aria-live", "polite");
+    note.textContent = summary;
+
+    foot.appendChild(addRowBtn);
+    foot.appendChild(undoBtn);
+    foot.appendChild(note);
+    host.appendChild(foot);
+  }
+
+  /* ---------- Set 2C: Ten-Frame Winter Counters ---------- */
+  function snowflakeSvg(color) {
+    const stroke = color === "gold" ? "#b87600" : "#1c5faf";
+    const fill = color === "gold" ? "#ffd452" : "#7dc4ff";
+    return `<svg viewBox="0 0 32 32" aria-hidden="true"><g stroke="${stroke}" stroke-width="2.4" stroke-linecap="round"><line x1="16" y1="3" x2="16" y2="29"/><line x1="4.7" y1="9.5" x2="27.3" y2="22.5"/><line x1="27.3" y1="9.5" x2="4.7" y2="22.5"/><path d="M13 6l3 3 3-3M13 26l3-3 3 3M6 13l4-1-1-4M26 19l-4 1 1 4M26 13l-4-1 1-4M6 19l4 1-1 4" fill="none" stroke-width="2"/></g><circle cx="16" cy="16" r="4" fill="${fill}" stroke="${stroke}" stroke-width="2"/></svg>`;
+  }
+
+  function tfCounts() {
+    const limit = tfState.frames * 10;
+    let blue = 0, gold = 0;
+    for (let i = 0; i < limit; i++) {
+      if (tfState.cells[i] === "blue") blue++;
+      else if (tfState.cells[i] === "gold") gold++;
+    }
+    const total = blue + gold;
+    return { blue, gold, total, limit, toTen: total <= 10 ? 10 - total : 20 - total };
+  }
+
+  function tfSummaryText() {
+    const c = tfCounts();
+    if (!c.total) return `0 snowflakes (${c.limit} open)`;
+    if (c.blue && c.gold) return `${c.blue} blue + ${c.gold} gold = ${c.total}`;
+    const word = c.total === 1 ? "snowflake" : "snowflakes";
+    if (c.total <= 10) return `${c.total} ${word} (${10 - c.total} to 10)`;
+    return `${c.total} ${word} (10 + ${c.total - 10})`;
+  }
+
+  function renderTenFrame() {
+    const host = $("mtTenFrame");
+    if (!host) return;
+    const summary = tfSummaryText();
+    if (activeTool === "tenframe") setChipText(summary);
+    host.innerHTML = "";
+
+    const bar = document.createElement("div");
+    bar.className = "mt-s2-bar";
+
+    const blueBtn = document.createElement("button");
+    blueBtn.type = "button";
+    blueBtn.className = "mt-s2-btn is-blue";
+    blueBtn.dataset.tfColor = "blue";
+    blueBtn.textContent = "❄️ Blue";
+    blueBtn.setAttribute("aria-pressed", String(tfState.color === "blue"));
+    blueBtn.setAttribute("aria-label", "Use blue snowflake counters");
+    blueBtn.onclick = (e) => { e.stopPropagation(); tapSfx(); tfState.color = "blue"; renderTenFrame(); };
+
+    const goldBtn = document.createElement("button");
+    goldBtn.type = "button";
+    goldBtn.className = "mt-s2-btn is-gold";
+    goldBtn.dataset.tfColor = "gold";
+    goldBtn.textContent = "✨ Gold";
+    goldBtn.setAttribute("aria-pressed", String(tfState.color === "gold"));
+    goldBtn.setAttribute("aria-label", "Use gold snowflake counters");
+    goldBtn.onclick = (e) => { e.stopPropagation(); tapSfx(); tfState.color = "gold"; renderTenFrame(); };
+
+    const plusBtn = document.createElement("button");
+    plusBtn.type = "button";
+    plusBtn.className = "mt-s2-btn";
+    plusBtn.dataset.tfAct = "add1";
+    plusBtn.textContent = "+1";
+    plusBtn.setAttribute("aria-label", "Add one snowflake counter");
+    plusBtn.onclick = (e) => { e.stopPropagation(); MathTools.addTenFrameCounter(); };
+
+    const fill5Btn = document.createElement("button");
+    fill5Btn.type = "button";
+    fill5Btn.className = "mt-s2-btn";
+    fill5Btn.dataset.tfAct = "fill5";
+    fill5Btn.textContent = "Fill 5";
+    fill5Btn.setAttribute("aria-label", "Fill five snowflake counters");
+    fill5Btn.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.setTenFrameCount(tfState.color === "blue" ? 5 : 0, tfState.color === "gold" ? 5 : 0); };
+
+    const modeBtn = document.createElement("button");
+    modeBtn.type = "button";
+    modeBtn.className = "mt-s2-btn";
+    modeBtn.dataset.tfAct = "frames";
+    modeBtn.textContent = tfState.frames === 1 ? "20 Mode" : "10 Mode";
+    modeBtn.setAttribute("aria-pressed", String(tfState.frames === 2));
+    modeBtn.setAttribute("aria-label", tfState.frames === 1 ? "Switch to double ten-frame for 20" : "Switch to single ten-frame for 10");
+    modeBtn.onclick = (e) => { e.stopPropagation(); tapSfx(); MathTools.setTenFrameMode(tfState.frames === 1 ? 2 : 1); };
+
+    bar.appendChild(blueBtn);
+    bar.appendChild(goldBtn);
+    bar.appendChild(plusBtn);
+    bar.appendChild(fill5Btn);
+    bar.appendChild(modeBtn);
+    host.appendChild(bar);
+
+    const framesWrap = document.createElement("div");
+    framesWrap.className = "tf-frames";
+    for (let f = 0; f < tfState.frames; f++) {
+      const grid = document.createElement("div");
+      grid.className = "tf-frame";
+      grid.setAttribute("role", "group");
+      grid.setAttribute("aria-label", tfState.frames === 1 ? "Ten-frame grid, 2 rows of 5" : `Ten-frame ${f + 1}, 2 rows of 5`);
+      for (let i = 0; i < 10; i++) {
+        const idx = f * 10 + i;
+        const val = tfState.cells[idx];
+        const row = i < 5 ? 1 : 2;
+        const col = (i % 5) + 1;
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "tf-cell" + (val ? " is-" + val : "");
+        cell.dataset.tfIdx = String(idx);
+        cell.setAttribute("aria-pressed", String(!!val));
+        cell.setAttribute("aria-label", `Slot ${idx + 1}, row ${row} column ${col}: ${val ? val + " snowflake" : "empty"}`);
+        if (val) cell.innerHTML = snowflakeSvg(val);
+        cell.onclick = (e) => {
+          e.stopPropagation();
+          MathTools.toggleTenFrameCell(idx);
+        };
+        grid.appendChild(cell);
+      }
+      framesWrap.appendChild(grid);
+    }
+    host.appendChild(framesWrap);
+
+    const note = document.createElement("p");
+    note.className = "mt-s2-note";
+    note.setAttribute("aria-live", "polite");
+    note.textContent = summary;
+    host.appendChild(note);
   }
 
   function setChipText(text) {
@@ -436,6 +1082,12 @@
     return out;
   };
 
+  /** Workspace Kit Set 2 manipulatives available for math questions in the full-screen workspace. */
+  MathTools.manipulativesForQuestion = function (q) {
+    if (!q || q.subject !== "math") return [];
+    return SET2_TOOLS.slice();
+  };
+
   /** The open chart, for the one placement routine (Whiteboard.positionBoard). Null when none is open. */
   MathTools.dock = function () {
     if (!activeTool || !dockEl) return null;
@@ -465,7 +1117,9 @@
   };
 
   MathTools.open = function (kind) {
-    if (kind !== "hundreds" && kind !== "mult" || allowed(kind) === false) return false;
+    kind = normKind(kind);
+    const valid = kind === "hundreds" || kind === "mult" || isSet2(kind);
+    if (!valid || (!isSet2(kind) && allowed(kind) === false)) return false;
     const dock = ensureDock();
     if (!dock) return false;
     activeTool = kind;
@@ -475,20 +1129,37 @@
     const title = $("mtTitle");
     const hcGrid = $("mtHundredsGrid");
     const mtGrid = $("mtMultGrid");
+    const nlEl = $("mtNumLine");
+    const fbEl = $("mtFracBars");
+    const tfEl = $("mtTenFrame");
     const clearBtn = $("mtClearMarksBtn");
+
+    if (hcGrid) hcGrid.hidden = kind !== "hundreds";
+    if (mtGrid) mtGrid.hidden = kind !== "mult";
+    if (nlEl) nlEl.hidden = kind !== "numline";
+    if (fbEl) fbEl.hidden = kind !== "fracbars";
+    if (tfEl) tfEl.hidden = kind !== "tenframe";
 
     if (kind === "hundreds") {
       if (title) title.textContent = "💯 Hundreds Chart";
-      if (hcGrid) hcGrid.hidden = false;
-      if (mtGrid) mtGrid.hidden = true;
-      if (clearBtn) clearBtn.hidden = false;
+      if (clearBtn) { clearBtn.hidden = false; clearBtn.textContent = "Clear Marks"; }
       setChipText("1–100");
-    } else {
+    } else if (kind === "mult") {
       if (title) title.textContent = "✖️ Times Table";
-      if (hcGrid) hcGrid.hidden = true;
-      if (mtGrid) mtGrid.hidden = false;
       if (clearBtn) clearBtn.hidden = true;
       setChipText("Tap any row, column, or box");
+    } else if (kind === "numline") {
+      if (title) title.textContent = "📏 Number Line";
+      if (clearBtn) { clearBtn.hidden = false; clearBtn.textContent = "Reset"; }
+      renderNumLine();
+    } else if (kind === "fracbars") {
+      if (title) title.textContent = "🧩 Fraction Bars";
+      if (clearBtn) { clearBtn.hidden = false; clearBtn.textContent = "Clear"; }
+      renderFracBars();
+    } else if (kind === "tenframe") {
+      if (title) title.textContent = "❄️ Ten-Frame";
+      if (clearBtn) { clearBtn.hidden = false; clearBtn.textContent = "Clear"; }
+      renderTenFrame();
     }
 
     syncCollapseUI();
@@ -501,6 +1172,7 @@
   };
 
   MathTools.close = function (kind) {
+    if (kind) kind = normKind(kind);
     if (kind && activeTool && activeTool !== kind) return;
     stopHundredsAnimationOnly();
     activeTool = null;
@@ -513,14 +1185,219 @@
   };
 
   MathTools.toggle = function (kind) {
+    kind = normKind(kind);
     if (activeTool === kind) MathTools.close(kind);
-    else { MathTools.open(kind); pauseForChart(); collapsed = false; syncCollapseUI(); MathTools.positionDock(); }
+    else if (MathTools.open(kind)) { pauseForChart(); collapsed = false; syncCollapseUI(); MathTools.positionDock(); }
   };
   /** Older name, with the older ids, still used by the buttons in the cocoa order bubble. */
-  MathTools.toggleTool = (id) => MathTools.toggle({ hundredsChart: "hundreds", multTable: "mult" }[id] || id);
+  MathTools.toggleTool = (id) => MathTools.toggle(normKind(id));
 
   MathTools.isOpen = function (kind) {
-    return kind ? activeTool === kind : !!activeTool;
+    return kind ? activeTool === normKind(kind) : !!activeTool;
+  };
+
+  /* ---------- Set 2 Manipulative Public APIs ---------- */
+  MathTools.setNumberLine = function (opts) {
+    opts = opts || {};
+    if (opts.min != null) nlState.min = Math.round(+opts.min) || 0;
+    if (opts.max != null) nlState.max = Math.max(nlState.min + 1, Math.round(+opts.max) || 20);
+    if (opts.step != null) nlState.step = Math.max(1, Math.round(+opts.step) || 1);
+    if ("start" in opts) {
+      nlState.start = opts.start == null ? null : Math.max(nlState.min, Math.min(nlState.max, Math.round(+opts.start)));
+    }
+    if (Array.isArray(opts.hops)) {
+      nlState.hops = opts.hops.map((h) => ({
+        from: Math.max(nlState.min, Math.min(nlState.max, Math.round(+h.from))),
+        to: Math.max(nlState.min, Math.min(nlState.max, Math.round(+h.to))),
+        delta: Math.round(+h.delta)
+      }));
+    }
+    renderNumLine();
+    return MathTools.getNumberLineState();
+  };
+
+  MathTools.hopNumberLine = function (delta) {
+    const d = Math.round(+delta || 0);
+    if (!d) return false;
+    if (nlState.start == null) nlState.start = d > 0 ? nlState.min : nlState.max;
+    const from = nlCurrent();
+    const to = from + d;
+    if (to < nlState.min || to > nlState.max) {
+      bumpSfx();
+      announcePolite(`Cannot hop past ${to < nlState.min ? nlState.min : nlState.max}`);
+      return false;
+    }
+    tapSfx();
+    nlState.hops.push({ from, to, delta: d });
+    renderNumLine();
+    announcePolite(`Hopped ${d > 0 ? "forward" : "back"} ${Math.abs(d)} to ${to}`);
+    return true;
+  };
+
+  MathTools.undoNumberLineHop = function () {
+    if (nlState.hops.length) nlState.hops.pop();
+    else nlState.start = null;
+    renderNumLine();
+    return MathTools.getNumberLineState();
+  };
+
+  MathTools.resetNumberLine = function () {
+    nlState.start = null;
+    nlState.hops = [];
+    renderNumLine();
+    announcePolite("Number line cleared");
+    return MathTools.getNumberLineState();
+  };
+
+  MathTools.getNumberLineState = function () {
+    return {
+      min: nlState.min,
+      max: nlState.max,
+      step: nlState.step,
+      start: nlState.start,
+      current: nlCurrent(),
+      hops: nlState.hops.map((h) => Object.assign({}, h)),
+      equation: nlEquationText()
+    };
+  };
+
+  MathTools.setFractionActiveRow = function (rowIdx) {
+    const idx = Math.max(0, Math.min(fbState.rows.length - 1, Math.round(+rowIdx || 0)));
+    fbState.activeRow = idx;
+    renderFracBars();
+    return idx;
+  };
+
+  MathTools.addFractionTile = function (denom, rowIdx) {
+    const d = Math.round(+denom || 0);
+    if (FRAC_DENOMS.indexOf(d) < 0) return false;
+    const r = rowIdx == null ? fbState.activeRow : Math.max(0, Math.min(fbState.rows.length - 1, Math.round(+rowIdx || 0)));
+    const row = fbState.rows[r];
+    if (rowSum24(row) + Math.round(24 / d) > 24) {
+      bumpSfx();
+      announcePolite(`One-${d === 1 ? "whole" : FRAC_META[d].word.replace("one-", "")} does not fit in Row ${r + 1}`);
+      return false;
+    }
+    fbState.history.push({ rows: fbState.rows.map((x) => x.slice()), activeRow: fbState.activeRow });
+    if (fbState.history.length > 50) fbState.history.shift();
+    fbState.activeRow = r;
+    row.push(d);
+    tapSfx();
+    renderFracBars();
+    announcePolite(`Added ${FRAC_META[d].word} to Row ${r + 1}, now ${formatFracSum(row)}`);
+    return true;
+  };
+
+  MathTools.removeFractionTile = function (rowIdx, tileIdx) {
+    const r = Math.round(+rowIdx || 0);
+    const t = Math.round(+tileIdx || 0);
+    if (!fbState.rows[r] || t < 0 || t >= fbState.rows[r].length) return false;
+    fbState.history.push({ rows: fbState.rows.map((x) => x.slice()), activeRow: fbState.activeRow });
+    if (fbState.history.length > 50) fbState.history.shift();
+    const removed = fbState.rows[r].splice(t, 1)[0];
+    renderFracBars();
+    announcePolite(`Removed ${FRAC_META[removed].word} from Row ${r + 1}`);
+    return true;
+  };
+
+  MathTools.clearFractionBars = function () {
+    if (fbState.rows.some((r) => r.length)) {
+      fbState.history.push({ rows: fbState.rows.map((x) => x.slice()), activeRow: fbState.activeRow });
+    }
+    fbState.rows = fbState.rows.map(() => []);
+    renderFracBars();
+    announcePolite("Fraction bars cleared");
+    return MathTools.getFractionBarsState();
+  };
+
+  MathTools.getFractionBarsState = function () {
+    const sums = fbState.rows.map((row) => {
+      const s24 = rowSum24(row);
+      const g = gcd(s24, 24);
+      return { num: s24 ? s24 / g : 0, den: s24 ? 24 / g : 1, twentyFourths: s24, label: formatFracSum(row) };
+    });
+    const s0 = sums[0] ? sums[0].twentyFourths : 0;
+    const s1 = sums[1] ? sums[1].twentyFourths : 0;
+    const relation = !s0 || !s1 ? null : s0 === s1 ? "=" : s0 > s1 ? ">" : "<";
+    return {
+      denoms: FRAC_DENOMS.slice(),
+      activeRow: fbState.activeRow,
+      rows: fbState.rows.map((r) => r.slice()),
+      sums,
+      relation,
+      summary: compareFracRows()
+    };
+  };
+
+  MathTools.toggleTenFrameCell = function (idx, color) {
+    const i = Math.round(+idx);
+    const limit = tfState.frames * 10;
+    if (i < 0 || i >= limit) return false;
+    const c = color === "gold" || color === "blue" ? color : tfState.color;
+    tfState.cells[i] = tfState.cells[i] ? null : c;
+    tapSfx();
+    renderTenFrame();
+    announcePolite(tfSummaryText());
+    return !!tfState.cells[i];
+  };
+
+  MathTools.addTenFrameCounter = function (color) {
+    const limit = tfState.frames * 10;
+    const c = color === "gold" || color === "blue" ? color : tfState.color;
+    for (let i = 0; i < limit; i++) {
+      if (!tfState.cells[i]) {
+        tfState.cells[i] = c;
+        tapSfx();
+        renderTenFrame();
+        announcePolite(tfSummaryText());
+        return i;
+      }
+    }
+    bumpSfx();
+    announcePolite(`All ${limit} slots are full`);
+    return -1;
+  };
+
+  MathTools.setTenFrameMode = function (frames) {
+    tfState.frames = frames === 2 ? 2 : 1;
+    if (tfState.frames === 1) {
+      for (let i = 10; i < 20; i++) tfState.cells[i] = null;
+    }
+    renderTenFrame();
+    announcePolite(tfState.frames === 2 ? "Double ten-frame for 20" : "Single ten-frame for 10");
+    return MathTools.getTenFrameState();
+  };
+
+  MathTools.setTenFrameCount = function (blueCount, goldCount) {
+    const limit = tfState.frames * 10;
+    const b = Math.max(0, Math.min(limit, Math.round(+blueCount || 0)));
+    const g = Math.max(0, Math.min(limit - b, Math.round(+goldCount || 0)));
+    for (let i = 0; i < 20; i++) {
+      tfState.cells[i] = i < b ? "blue" : i < b + g ? "gold" : null;
+    }
+    renderTenFrame();
+    return MathTools.getTenFrameState();
+  };
+
+  MathTools.clearTenFrame = function () {
+    for (let i = 0; i < 20; i++) tfState.cells[i] = null;
+    renderTenFrame();
+    announcePolite("Ten-frame cleared");
+    return MathTools.getTenFrameState();
+  };
+
+  MathTools.getTenFrameState = function () {
+    const c = tfCounts();
+    return {
+      frames: tfState.frames,
+      color: tfState.color,
+      cells: tfState.cells.slice(0, c.limit),
+      blue: c.blue,
+      gold: c.gold,
+      total: c.total,
+      toTen: c.toTen,
+      summary: tfSummaryText()
+    };
   };
 
   function stopHundredsAnimationOnly() {
@@ -780,6 +1657,8 @@
       MathTools.close("hundreds");
     } else if (activeTool === "mult" && !sc.forcedMult && !wants("mult", "multTable")) {
       MathTools.close("mult");
+    } else if (isSet2(activeTool)) {
+      MathTools.close();
     } else if (activeTool) {
       MathTools.positionDock();
     }
