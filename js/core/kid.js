@@ -4045,6 +4045,7 @@
         if (pose.crA) { pose.crA[0] += this.landSquash * 0.18; pose.crA[1] += this.landSquash * 0.18; }
         if (!riding) pose.y = Math.max(0, pose.y - this.landSquash * 0.045);
       }
+      if (this.antic > 0.01) { const an = E.reduceMotion ? 0 : this.antic; pose.sq -= an * 0.1; pose.cr += an * 0.14; this.antic = Math.max(0, this.antic - dt * 7); }   // anticipation dip (SD.AAA.antic)
       if (this.shivering && !A && !riding && !this.held) {
         const sh = sstep(0.35, 0.05, w);
         if (sh > 0.01) {
@@ -4075,7 +4076,7 @@
         g.position.y = RV.lock && this.ride !== "snowmobile" && this.ride !== "reindeer" ? jump : RV.bob || 0; g.rotation.set(RV.pitch || 0, pose.spin, pose.roll);
       }
       this.torso.rotation.set(pose.lean, pose.ty, pose.tz); this.torso.position.set(Math.sin(pose.tz) * this._hip, 0, -Math.sin(pose.lean) * this._hip);
-      this.head.rotation.set(pose.hx, pose.hy, pose.hz);
+      this.head.rotation.set(pose.hx + (this.gazeX || 0), pose.hy + (this.gazeY || 0), pose.hz);   // gaze bias: look into turns (aaa_boot.js)
       // secondary spring/lag bounce for ponytail, pom-pom, scarf tail & backpack
       const S = this.sec;
       if (!this.far) {
