@@ -311,7 +311,7 @@
   }
 
   Bridge.attachKid = function (kid) {
-    if (!isOn() || !kid || !kid.body) return;
+    if (!isOn() || !kid || !kid.body || kid._noKit) return;
     kid._kitDisposed = false;
     var lod = kid.lod >= 2 ? 2 : (kid.lod === 1 ? 1 : 0);
     var wantKey = lookKey(kid.look, lod);
@@ -329,7 +329,7 @@
   };
 
   Bridge.syncKidLook = function (kid) {
-    if (!isOn() || !kid || kid._kitDisposed) return;
+    if (!isOn() || !kid || kid._noKit || kid._kitDisposed) return;
     var lod = kid.lod >= 2 ? 2 : (kid.lod === 1 ? 1 : 0);
     var wantKey = lookKey(kid.look, lod);
     if (kid._kit && kid._kit.key === wantKey) {

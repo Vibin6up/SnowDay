@@ -3045,9 +3045,10 @@
       this._pose = { leg: [0, 0], lz: 0, ax: [0, 0], az: [0, 0], y: 0, sq: 1, lean: 0, tz: 0, ty: 0, spin: 0, rx: 0, hx: 0, hy: 0, hz: 0, expr: null, joy: false, lzA: null, roll: 0, yaw: 0, bx: 0, bz: 0, cr: 0, crA: null, armD: null, legD: null, aroll: null };
       LOD = lod0;
       this.setGrade(this.look.grade);
+      this._noKit = !!opts.noKit;
       this.colorize(); this.redrawFace(); this.solve();
       (opts.parent || E.scene).add(this.root);
-      if (SD.Kit && SD.Kit.enabled && SD.KitBridge && SD.KitBridge.attachKid) SD.KitBridge.attachKid(this);
+      if (!this._noKit && SD.Kit && SD.Kit.enabled && SD.KitBridge && SD.KitBridge.attachKid) SD.KitBridge.attachKid(this);
     }
     /** Rebuild the merged, vertex-colored meshes that the current look changes (each mesh remembers what it shows). */
     colorize() { const p = LOD; LOD = this.lod; try { if (this.lod > 1) this.colorize2(); else this.colorize0(); } finally { LOD = p; } }
@@ -4363,7 +4364,7 @@
     if (studio) return studio;
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, 0.1, 40), S = 256;
     E.scene.traverse((o) => { if (o.isLight) { const l = o.clone(); l.position.copy(o.position); scene.add(l); if (l.target) scene.add(l.target); } });
-    const kid = new Kid({}, { parent: scene, shadow: false }), rt = new THREE.WebGLRenderTarget(S, S);
+    const kid = new Kid({}, { parent: scene, shadow: false, noKit: true }), rt = new THREE.WebGLRenderTarget(S, S);
     const raw = document.createElement("canvas"); raw.width = raw.height = S;
     return (studio = { scene, cam, kid, rt, raw, S, buf: new Uint8Array(S * S * 4), col: new THREE.Color() });
   }
