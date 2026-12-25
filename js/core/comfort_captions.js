@@ -208,7 +208,7 @@
     st.id = "sdComfortStyle";
     st.textContent =
       ".sd-caption-pill{" +
-      "position:fixed;z-index:88;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);" +
+      "position:fixed;z-index:88;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);" +
       "transform:translateX(-50%);max-width:min(520px,calc(100vw - 28px));" +
       "display:inline-flex;align-items:center;justify-content:center;gap:8px;" +
       "padding:10px 20px;border-radius:999px;border:2.5px solid rgba(255,255,255,.38);" +
@@ -218,13 +218,14 @@
       "box-shadow:0 8px 24px rgba(10,18,40,.38);pointer-events:none;" +
       "}" +
       ".sd-caption-pill[hidden]{display:none !important;}" +
+      "body.sd-comfort-open .sd-caption-pill{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 16px);}" +
       "body.a11y-contrast .sd-caption-pill{background:#0b1224;color:#ffffff;border:3px solid #ffe14d;box-shadow:0 4px 0 #000000;}" +
       "body.a11y-dyslexia .sd-caption-pill{letter-spacing:.04em;word-spacing:.12em;line-height:1.4;}" +
-      ".sd-comfort-modal{z-index:86;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 78px);}" +
+      ".screen.dim.sd-comfort-modal{z-index:86;padding-top:calc(env(safe-area-inset-top,0px) + 72px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 72px);}" +
       ".sd-comfort-card{" +
-      "width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 112px);overflow:auto;" +
-      "display:flex;flex-direction:column;gap:8px;" +
-      "padding:16px clamp(16px,2.5vw,24px) 18px;" +
+      "width:min(620px,calc(100vw - 24px));max-height:calc(100vh - 144px);overflow:auto;" +
+      "display:flex;flex-direction:column;gap:6px;" +
+      "padding:12px clamp(16px,2.5vw,24px) 14px;" +
       "background:var(--paper,linear-gradient(180deg,#ffffff 0%,#f2f7ff 100%));" +
       "color:var(--ink,#1d2b4f);border:4px solid var(--ink,#1d2b4f);border-radius:28px;" +
       "box-shadow:0 8px 0 var(--ink,#1d2b4f),0 22px 44px rgba(15,24,48,.42);" +
@@ -233,10 +234,10 @@
       ".sd-comfort-head h2{margin:0;font-family:var(--display,system-ui,sans-serif);font-weight:700;font-size:clamp(22px,2.2vw,30px);line-height:1.15;color:var(--ink,#1d2b4f);}" +
       ".sd-comfort-sub{margin:0;font-family:var(--read,system-ui,sans-serif);font-size:14.5px;line-height:1.3;color:var(--ink-2,#334873);}" +
       ".sd-comfort-close{min-width:48px;min-height:48px;}" +
-      ".sd-comfort-list{display:flex;flex-direction:column;gap:7px;}" +
+      ".sd-comfort-list{display:flex;flex-direction:column;gap:6px;}" +
       ".sd-comfort-row{" +
       "display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;" +
-      "min-height:50px;padding:7px 13px;text-align:left;cursor:pointer;" +
+      "min-height:46px;padding:6px 13px;text-align:left;cursor:pointer;" +
       "border:2.5px solid rgba(29,43,79,.22);border-radius:16px;background:#ffffff;color:var(--ink,#1d2b4f);" +
       "box-shadow:0 3px 0 rgba(29,43,79,.12);font-family:var(--read,system-ui,sans-serif);" +
       "}" +
@@ -251,7 +252,7 @@
       "padding:0 12px;border-radius:999px;border:2.5px solid var(--ink,#1d2b4f);background:#eef4fc;color:var(--ink,#1d2b4f);" +
       "font-family:var(--display,system-ui,sans-serif);font-weight:700;font-size:13.5px;line-height:1;" +
       "}" +
-      ".sd-comfort-row[aria-pressed='true'] .sd-comfort-pill{background:#2f9a5f;color:#ffffff;}" +
+      ".sd-comfort-row[aria-pressed='true'] .sd-comfort-pill{background:#1f7a47;color:#ffffff;}" +
       ".sd-comfort-rate{display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:2.5px dashed rgba(29,43,79,.16);}" +
       ".sd-comfort-rate-lbl{margin:0;font-family:var(--display,system-ui,sans-serif);font-weight:700;font-size:15.5px;color:var(--ink,#1d2b4f);}" +
       ".sd-comfort-rate-row{display:flex;flex-wrap:wrap;gap:8px;}" +
@@ -586,6 +587,7 @@
       prevFocus = triggerEl || (doc && doc.activeElement) || null;
     }
     panelOpen = true;
+    toggleBodyClass("sd-comfort-open", true);
     renderPanel();
     el.hidden = false;
     attachKeyHandler();
@@ -608,8 +610,12 @@
   }
 
   function closePanel(opts) {
-    if (!panelOpen && (!panelEl || panelEl.hidden)) return false;
+    if (!panelOpen && (!panelEl || panelEl.hidden)) {
+      toggleBodyClass("sd-comfort-open", false);
+      return false;
+    }
     panelOpen = false;
+    toggleBodyClass("sd-comfort-open", false);
     if (panelEl) panelEl.hidden = true;
 
     if (SD.Access && typeof SD.Access.stopScan === "function") {

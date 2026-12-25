@@ -376,6 +376,14 @@ test("SD.ComfortPanel opens as dialog, toggles & persists all 6 settings, Escape
   assert.equal(h.SD.ComfortPanel.isOpen(), false);
   assert.equal(h.SD.ComfortPanel.open(trigger), true);
   assert.equal(h.SD.ComfortPanel.isOpen(), true);
+  assert.equal(h.doc.body.classList.contains("sd-comfort-open"), true);
+
+  const styleEl = h.doc.getElementById("sdComfortStyle");
+  assert.ok(styleEl);
+  assert.ok(styleEl.textContent.includes("bottom:calc(env(safe-area-inset-bottom,0px) + 84px)"));
+  assert.ok(styleEl.textContent.includes("body.sd-comfort-open .sd-caption-pill{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 16px);}"));
+  assert.ok(styleEl.textContent.includes(".screen.dim.sd-comfort-modal{z-index:86;padding-top:calc(env(safe-area-inset-top,0px) + 72px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 72px);}"));
+  assert.ok(styleEl.textContent.includes(".sd-comfort-row[aria-pressed='true'] .sd-comfort-pill{background:#1f7a47;color:#ffffff;}"));
 
   const modal = h.doc.getElementById("comfortModal");
   assert.ok(modal);
@@ -427,6 +435,7 @@ test("SD.ComfortPanel opens as dialog, toggles & persists all 6 settings, Escape
   const esc = h.pressKey("Escape");
   assert.equal(esc.prevented, true);
   assert.equal(h.SD.ComfortPanel.isOpen(), false);
+  assert.equal(h.doc.body.classList.contains("sd-comfort-open"), false);
   assert.equal(modal.hidden, true);
   assert.equal(h.doc.activeElement, trigger);
   assert.ok(h.layerEvents.some((e) => e[0] === "open" && e[1] === "comfortModal" && e[2] === false));
