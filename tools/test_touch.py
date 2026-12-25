@@ -118,7 +118,7 @@ class Page(shot.Browser):
         """One moment at every size, with game time held still."""
         self.ev("window.__was=SD.E.paused;SD.E.paused=true;0")
         for s in SIZES:
-            self.device(*s); self.measure(moment, only, passing)
+            self.device(*s); time.sleep(0.26); self.measure(moment, only, passing)
             if message:
                 self.ev("(()=>{const c=document.getElementById('turnCard');if(c&&!c.hidden)c.querySelector('button').click()})();0")   # "Play like this": the message may cover nothing there either
                 self.message(moment, message)
