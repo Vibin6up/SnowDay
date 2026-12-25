@@ -228,6 +228,186 @@
     disposeGeoList(geos);
   }, Kit.kidGeo);
 
+  /* ---------- Baked Facial Trait Shaping (runs once per cached look in mergeParts) ---------- */
+  var DEFAULT_FACE_TRAITS = { chin: "round", eyeStyle: "round", brows: "soft", mouth: "smile", nose: "button" };
+  var EYE_CX = 0.096, EYE_CY = 0.088, MOUTH_Y = -0.034, MOUTH_HW = 0.052;
+
+  function sstep(e0, e1, v) {
+    var t = (v - e0) / (e1 - e0);
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    return t * t * (3 - 2 * t);
+  }
+
+  function normFaceTraits(ft) {
+    var t = ft || {};
+    return {
+      chin: typeof t.chin === "string" && t.chin ? t.chin : "round",
+      eyeStyle: typeof t.eyeStyle === "string" && t.eyeStyle ? t.eyeStyle : "round",
+      brows: typeof t.brows === "string" && t.brows ? t.brows : "soft",
+      mouth: typeof t.mouth === "string" && t.mouth ? t.mouth : "smile",
+      nose: typeof t.nose === "string" && t.nose ? t.nose : "button"
+    };
+  }
+
+  function isDefaultFaceTraits(ft) {
+    return ft.chin === "round" && ft.eyeStyle === "round" && ft.brows === "soft" && ft.mouth === "smile" && ft.nose === "button";
+  }
+
+  function faceTraitsKey(ft) {
+    if (!ft || isDefaultFaceTraits(ft)) return "";
+    return ft.chin + "," + ft.eyeStyle + "," + ft.brows + "," + ft.mouth + "," + ft.nose;
+  }
+
+  function hairSlotIndex() {
+    var P = Kit.palette;
+    if (P && Array.isArray(P.slots)) {
+      for (var i = 0; i < P.slots.length; i++) {
+        if (P.slots[i] === "hair" || (P.slots[i] && P.slots[i].name === "hair")) return i;
+      }
+    }
+    return 3;
+  }
+
+  /** Smoothly deform a kid_head vertex (head space) for chin, nose, brows, eyeStyle, and mouth traits.
+   *  Writes [ox, oy, oz] into `out` (length >= 3) with zero allocations. */
+  function applyFaceTraits(out, x, y, z, sdsSlot, traits, hairSlot) {
+    var ox = x, oy = y, oz = z;
+    var ft = traits || DEFAULT_FACE_TRAITS;
+    var hSlot = hairSlot != null ? hairSlot : 3;
+    var ax = x < 0 ? -x : x;
+    var sgn = x < 0 ? -1 : 1;
+
+    // 1) Brows (kid_head's only vertices in the `hair` palette slot)
+    if (sdsSlot === hSlot && ft.brows !== "soft" && y > 0.13) {
+      var bt = Math.max(0, Math.min(1, (ax - 0.045) / 0.107));
+      var by0 = 0.168 - 0.060 * (bt - 0.5) * (bt - 0.5) + 0.003 * bt;
+      var dyB = oy - by0;
+      if (ft.brows === "bold") {
+        oy = by0 + dyB * 1.70;
+        oz += 0.0025;
+      } else if (ft.brows === "thin") {
+        oy = by0 + dyB * 0.50;
+      } else if (ft.brows === "bushy") {
+        oy = by0 + dyB * 2.05;
+        ox += sgn * (bt - 0.5) * 0.012;
+        oz += 0.0035;
+      } else if (ft.brows === "arched") {
+        oy += 0.019 * Math.pow(Math.sin(Math.PI * bt), 1.3) - 0.006 * bt;
+      } else if (ft.brows === "curved") {
+        oy += 0.012 * Math.sin(Math.PI * bt);
+      } else if (ft.brows === "raised") {
+        oy += 0.017;
+      } else if (ft.brows === "ready") {
+        oy += -0.014 * (1 - bt) + 0.008 * bt;
+      } else if (ft.brows === "gentle") {
+        oy += 0.012 * (1 - bt) - 0.005 * bt;
+      }
+    } else if (sdsSlot !== hSlot) {
+      // 2) Nose (tip + bridge, front-facing only)
+      if (ft.nose !== "button" && ft.nose !== "freckles" && z > 0.17 && ax < 0.075 && y > -0.01 && y < 0.12) {
+        var dnTip = (ax / 0.036) * (ax / 0.036) + ((y - 0.030) / 0.030) * ((y - 0.030) / 0.030) + ((z - 0.238) / 0.044) * ((z - 0.238) / 0.044);
+        var wn = Math.exp(-dnTip);
+        var dbBr = (ax / 0.025) * (ax / 0.025) + ((y - 0.074) / 0.032) * ((y - 0.074) / 0.032);
+        var wb = Math.exp(-dbBr) * sstep(0.195, 0.222, z);
+        if (ft.nose === "dot") {
+          oz -= 0.015 * wn;
+          ox -= ox * 0.24 * wn;
+          oy -= 0.004 * wn;
+        } else if (ft.nose === "round") {
+          ox += sgn * 0.013 * wn;
+          oy -= 0.004 * wn;
+          oz += 0.016 * wn;
+        } else if (ft.nose === "cute") {
+          oy += 0.013 * wn;
+          oz += 0.009 * wn;
+          oz -= 0.006 * wb;
+        } else if (ft.nose === "bridge") {
+          oz += 0.014 * wb + 0.011 * wn;
+          ox -= sgn * 0.004 * wb;
+        }
+      }
+
+      // 3) Eye opening / iris framing (smoothly around each eye center)
+      if ((ft.eyeStyle === "almond" || ft.eyeStyle === "bean" || ft.eyeStyle === "wide" || ft.eyeStyle === "sparkle" || ft.eyeStyle === "bright") && z > 0.10) {
+        var ex = ax - EYE_CX;
+        var ey = y - EYE_CY;
+        var er = Math.sqrt(ex * ex + ey * ey);
+        var we = sstep(0.092, 0.042, er) * sstep(0.10, 0.15, z);
+        if (we > 1e-4) {
+          if (ft.eyeStyle === "almond") {
+            ox += sgn * ex * 0.16 * we;
+            oy -= ey * 0.20 * we;
+          } else if (ft.eyeStyle === "bean") {
+            ox -= sgn * ex * 0.15 * we;
+            oy += ey * 0.16 * we;
+          } else if (ft.eyeStyle === "wide") {
+            ox += sgn * ex * 0.12 * we;
+            oy += ey * 0.12 * we;
+          } else if (ft.eyeStyle === "sparkle") {
+            ox += sgn * ex * 0.05 * we;
+            oy += ey * 0.05 * we;
+          } else if (ft.eyeStyle === "bright") {
+            ox += sgn * ex * 0.085 * we;
+            oy += ey * 0.085 * we;
+          }
+        }
+      }
+
+      // 4) Mouth shape (lip line, skin, and inner mouth move together)
+      if (ft.mouth !== "smile" && z > 0.145 && y > -0.095 && y < 0.025 && ax < 0.11) {
+        var dxM = ax / 0.072;
+        var dyM = (y - MOUTH_Y) / 0.036;
+        var wm = Math.exp(-(dxM * dxM + dyM * dyM)) * sstep(0.145, 0.185, z);
+        if (wm > 1e-4) {
+          var corn = Math.min(1.0, ax / MOUTH_HW);
+          if (ft.mouth === "grin") {
+            ox += x * 0.22 * wm;
+            oy += 0.011 * corn * corn * wm;
+          } else if (ft.mouth === "small") {
+            ox -= x * 0.34 * wm;
+          } else if (ft.mouth === "flat") {
+            oy += (MOUTH_Y - y) * 0.72 * wm * (0.3 + 0.7 * corn);
+          } else if (ft.mouth === "smirk") {
+            oy += (x / MOUTH_HW) * 0.015 * wm;
+          } else if (ft.mouth === "cat") {
+            oy -= 0.009 * Math.sin(corn * Math.PI) * wm;
+          }
+        }
+      }
+
+      // 5) Chin, jaw & cheek silhouette
+      if (ft.chin !== "round" && y < 0.065 && z > -0.04) {
+        var dChin = (ax / 0.075) * (ax / 0.075) + ((y + 0.088) / 0.052) * ((y + 0.088) / 0.052);
+        var gChin = Math.exp(-dChin) * sstep(0.02, 0.11, z);
+        var dJaw = ((ax - 0.105) / 0.062) * ((ax - 0.105) / 0.062) + ((y + 0.048) / 0.055) * ((y + 0.048) / 0.055);
+        var gJaw = Math.exp(-dJaw) * sstep(-0.04, 0.08, z);
+        var dCk = ((ax - 0.115) / 0.065) * ((ax - 0.115) / 0.065) + ((y - 0.010) / 0.052) * ((y - 0.010) / 0.052);
+        var gCk = Math.exp(-dCk) * sstep(0.01, 0.12, z);
+        if (ft.chin === "pointed") {
+          ox -= sgn * 0.024 * gJaw;
+          oy -= 0.018 * gChin;
+          oz += 0.010 * gChin;
+        } else if (ft.chin === "square") {
+          ox += sgn * 0.024 * gJaw;
+          oy -= 0.016 * gJaw;
+          oy += 0.006 * gChin;
+        } else if (ft.chin === "wide") {
+          ox += sgn * 0.024 * gCk + sgn * 0.016 * gJaw;
+          oz += 0.008 * gCk;
+        }
+      }
+    }
+
+    out[0] = ox;
+    out[1] = oy;
+    out[2] = oz;
+    return out;
+  }
+
+  Kit.applyFaceTraits = applyFaceTraits;
+  Kit.normFaceTraits = normFaceTraits;
+
   Kit.chooseLod = chooseLod;
   Kit.animEveryForLod = animEveryForLod;
   Kit.resolveWearIds = resolveWearIds;
@@ -302,10 +482,11 @@
     var ji = new Uint8Array(nv * 4), jw = new Uint8Array(nv * 4);
     var idx = nv > 65535 ? new Uint32Array(nt) : new Uint16Array(nt);
     var mor = morphNames.map(function () { return new Float32Array(nv * 3); });
-    var vo = 0, to = 0;
+    var vo = 0, to = 0, tmpFt = [0, 0, 0], hSlot = hairSlotIndex();
 
     parts.forEach(function (p) {
       var d = p.d, bakeKeys = Object.keys(p.bake || {}), i, k, c;
+      var doTraits = !!(p.isHeadMesh && p.faceTraits && !isDefaultFaceTraits(p.faceTraits));
       for (i = 0; i < d.n; i++) {
         var x = d.pos[i * 3], y = d.pos[i * 3 + 1], z = d.pos[i * 3 + 2];
         var nx = d.nor[i * 3], ny = d.nor[i * 3 + 1], nz = d.nor[i * 3 + 2];
@@ -313,6 +494,10 @@
         for (k = 0; k < bakeKeys.length; k++) {
           var sh = bakeKeys[k], m = d.morph[sh], bw = p.bake[sh];
           if (m && bw) { x += m[i * 3] * bw; y += m[i * 3 + 1] * bw; z += m[i * 3 + 2] * bw; }
+        }
+        if (doTraits) {
+          applyFaceTraits(tmpFt, x, y, z, d.sds[i * 4], p.faceTraits, hSlot);
+          x = tmpFt[0]; y = tmpFt[1]; z = tmpFt[2];
         }
         if (p.frame === "head") {
           pos[o] = x + hp[0]; pos[o + 1] = y + hp[1]; pos[o + 2] = z + hp[2];
@@ -410,7 +595,9 @@
     var resolved = resolveWearIds(look.wear, A, C, look.head);
     var bodyIds = resolved.bodyIds, headIds = resolved.headIds;
     var bake = filterBakeShapes(look.face, C.bands[band].head_shape);
-    var key = [band, lod, bodyIds.join("+"), headIds.join("+"), JSON.stringify(bake)].join("|");
+    var faceTraits = normFaceTraits(look.faceTraits);
+    var ftKey = faceTraitsKey(faceTraits);
+    var key = [band, lod, bodyIds.join("+"), headIds.join("+"), JSON.stringify(bake), ftKey].join("|");
 
     return Promise.all(bodyIds.concat(headIds).map(Kit.asset)).then(function (assets) {
       var geos = Kit.kidGeoCache.get(key);
@@ -422,8 +609,9 @@
           var frm = (slotDef && slotDef.frame) || (clsDef && clsDef.base === "ground" ? "ground" : "root");
           return { d: Kit.decode(a, lod), frame: frm, drop: i === 0 ? drop : null };
         });
-        var hp = assets.slice(bodyIds.length).map(function (a) {
-          return { d: Kit.decode(a, lod), frame: "head", bake: bake };
+        var hp = assets.slice(bodyIds.length).map(function (a, idxH) {
+          var idH = headIds[idxH];
+          return { d: Kit.decode(a, lod), frame: "head", bake: bake, isHeadMesh: idH === "kid_head", faceTraits: faceTraits };
         });
         geos = lod >= 2
           ? [mergeParts(bp.concat(hp), band, false)]

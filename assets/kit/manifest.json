@@ -3783,6 +3783,218 @@
     "foreR"
    ]
   },
+  "dev_bandage": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Nose bandage",
+   "file": "dev_bandage.glb",
+   "bytes": 6516,
+   "gzip": 1693,
+   "sha256": "93ad4fdacc930f8d2c00544742ce9ea7c66107f2916707fa759d898484202581",
+   "tris": [
+    48,
+    28,
+    12
+   ],
+   "verts": [
+    56,
+    36,
+    16
+   ],
+   "lo": [
+    -0.058,
+    0.029,
+    0.216
+   ],
+   "hi": [
+    0.058,
+    0.067,
+    0.262
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_bandage.py",
+   "source_hash": "17735b851e273e07",
+   "slot": "face_fun"
+  },
+  "dev_beard": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Snow beard",
+   "file": "dev_beard.glb",
+   "bytes": 9552,
+   "gzip": 3177,
+   "sha256": "6876ce57a7c4adf21948705623975d9c4c8abdad3d48f3abd1aba4c1f7cfd2dc",
+   "tris": [
+    224,
+    68,
+    30
+   ],
+   "verts": [
+    128,
+    42,
+    19
+   ],
+   "lo": [
+    -0.1605,
+    -0.184,
+    0.0905
+   ],
+   "hi": [
+    0.1605,
+    0.028,
+    0.231
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_beard.py",
+   "source_hash": "2e9201b84898da02",
+   "slot": "lower_face"
+  },
+  "dev_clown": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Red nose",
+   "file": "dev_clown.glb",
+   "bytes": 10476,
+   "gzip": 3613,
+   "sha256": "af103ca9a4b6731092daf8e7da747da20d825ccf4e163ef46aac6c082b90c38e",
+   "tris": [
+    252,
+    120,
+    36
+   ],
+   "verts": [
+    128,
+    62,
+    20
+   ],
+   "lo": [
+    -0.0322,
+    0.003,
+    0.218
+   ],
+   "hi": [
+    0.0322,
+    0.063,
+    0.28
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_clown.py",
+   "source_hash": "47ecc53795d0cfee",
+   "slot": "face_fun"
+  },
+  "dev_cochlear_double": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Double cochlear implants",
+   "file": "dev_cochlear_double.glb",
+   "bytes": 13344,
+   "gzip": 5502,
+   "sha256": "6bcc4317f54196b4edc6ca711db54b13fce7f1072663ce7456ef33f6e677a110",
+   "tris": [
+    304,
+    168,
+    48
+   ],
+   "verts": [
+    178,
+    100,
+    36
+   ],
+   "lo": [
+    -0.2494,
+    0.0571,
+    -0.1356
+   ],
+   "hi": [
+    0.2494,
+    0.2228,
+    -0.0101
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_cochlear_double.py",
+   "source_hash": "5262ba37e5b7f9bf",
+   "slot": "ear_device",
+   "fit": "both"
+  },
+  "dev_cochlear_single": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Single cochlear implant",
+   "file": "dev_cochlear_single.glb",
+   "bytes": 9404,
+   "gzip": 4194,
+   "sha256": "041506556e3e5ab55052d34360e4b9f2e27da1dbe43a0ab76fbc093a745825a1",
+   "tris": [
+    198,
+    84,
+    24
+   ],
+   "verts": [
+    113,
+    50,
+    18
+   ],
+   "lo": [
+    0.2047,
+    0.056,
+    -0.1356
+   ],
+   "hi": [
+    0.2494,
+    0.2228,
+    -0.0026
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_cochlear_single.py",
+   "source_hash": "83a4f37569977d6a",
+   "slot": "ear_device",
+   "fit": "left"
+  },
+  "dev_freckles": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Freckles",
+   "file": "dev_freckles.glb",
+   "bytes": 7812,
+   "gzip": 2380,
+   "sha256": "880fbbe2b4caca8c9a2f1da0309c08d4306eb510a465f13281e7fbcc2ed0508f",
+   "tris": [
+    82,
+    32,
+    18
+   ],
+   "verts": [
+    94,
+    40,
+    24
+   ],
+   "lo": [
+    -0.1247,
+    0.003,
+    0.1963
+   ],
+   "hi": [
+    0.1257,
+    0.0499,
+    0.2584
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_freckles.py",
+   "source_hash": "bd0e4360630d92a2",
+   "slot": "face_fun"
+  },
   "dev_glasses": {
    "class": "device",
    "version": 1,
@@ -3851,6 +4063,41 @@
    "shapes": [],
    "source": "art/devices/dev_goggles.py",
    "source_hash": "5b9f32aef336aa9f",
+   "slot": "eyes"
+  },
+  "dev_googly": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Googly eyes",
+   "file": "dev_googly.glb",
+   "bytes": 13032,
+   "gzip": 4330,
+   "sha256": "5088af699b783a13093feeed8a3fa15943a4339fb64f1ddd1997937cf9714894",
+   "tris": [
+    360,
+    124,
+    56
+   ],
+   "verts": [
+    192,
+    70,
+    36
+   ],
+   "lo": [
+    -0.1467,
+    0.034,
+    0.177
+   ],
+   "hi": [
+    0.1467,
+    0.148,
+    0.232
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_googly.py",
+   "source_hash": "6688076877d671c6",
    "slot": "eyes"
   },
   "dev_hearing_aid": {
@@ -3924,6 +4171,41 @@
    "source_hash": "23c6cd8275435dd4",
    "slot": "eyes"
   },
+  "dev_mustache": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Handlebar mustache",
+   "file": "dev_mustache.glb",
+   "bytes": 9088,
+   "gzip": 3738,
+   "sha256": "8e5850c18c190f363366651180789207bf9a41c0f14999e9f158b5d1370dcd33",
+   "tris": [
+    196,
+    80,
+    36
+   ],
+   "verts": [
+    102,
+    44,
+    22
+   ],
+   "lo": [
+    -0.0955,
+    -0.0261,
+    0.1793
+   ],
+   "hi": [
+    0.0955,
+    0.0171,
+    0.2425
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_mustache.py",
+   "source_hash": "df4acfb4a1ce2e32",
+   "slot": "lower_face"
+  },
   "dev_shades": {
    "class": "device",
    "version": 1,
@@ -3993,6 +4275,41 @@
    "source": "art/devices/dev_starglasses.py",
    "source_hash": "a999e4c320021cec",
    "slot": "eyes"
+  },
+  "dev_stickers": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Cheek stars",
+   "file": "dev_stickers.glb",
+   "bytes": 8716,
+   "gzip": 2305,
+   "sha256": "55d6591e2c22f45e65ccdafdea5eee4c5d5a602b821ecc58ec909da32375e6c3",
+   "tris": [
+    160,
+    40,
+    20
+   ],
+   "verts": [
+    112,
+    44,
+    22
+   ],
+   "lo": [
+    -0.1528,
+    -0.019,
+    0.169
+   ],
+   "hi": [
+    0.1528,
+    0.051,
+    0.2025
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_stickers.py",
+   "source_hash": "b357145af3f0108c",
+   "slot": "face_fun"
   },
   "dev_wheelchair": {
    "class": "ride",
@@ -11362,10 +11679,10 @@
   }
  },
  "totals": {
-  "files": 183,
-  "bytes": 8343348,
-  "gzip": 3518677,
-  "tris_lod0": 221484,
+  "files": 192,
+  "bytes": 8431288,
+  "gzip": 3549609,
+  "tris_lod0": 223308,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656

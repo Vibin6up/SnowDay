@@ -71,7 +71,44 @@
     shades: "dev_shades",
     starglasses: "dev_starglasses",
     goggles: "dev_goggles",
-    monocle: "dev_monocle"
+    monocle: "dev_monocle",
+    googly: "dev_googly"
+  };
+  var LOWER_FACE_ITEMS = {
+    mustache: "dev_mustache",
+    beard: "dev_beard"
+  };
+  var FACE_FUN_ITEMS = {
+    bandage: "dev_bandage",
+    clown: "dev_clown",
+    stickers: "dev_stickers"
+  };
+  var EYE_MORPHS = {
+    wide: { x_wide: 0.72 },
+    sparkle: { x_wide: 0.28 },
+    bright: { x_wide: 0.44 },
+    sleepy: { x_squint: 0.60 },
+    happy: { x_squint: 0.78, x_cheek: 0.45 },
+    wink: { x_blinkR: 0.96, x_cheek: 0.30 }
+  };
+  var BROW_MORPHS = {
+    raised: { x_browUp: 0.78 },
+    arched: { x_browUp: 0.45 },
+    ready: { x_browDown: 0.72 },
+    gentle: { x_browSad: 0.48 }
+  };
+  var MOUTH_MORPHS = {
+    smile: { x_smile: 0.42 },
+    grin: { x_smile: 1.0, x_cheek: 0.45 },
+    open: { x_smile: 0.62, x_open: 0.72 },
+    teeth: { x_smile: 0.92, x_open: 0.38, x_cheek: 0.25 },
+    smirk: { x_smile: 0.32 },
+    small: { x_smile: 0.22 },
+    flat: { x_smile: 0.0 },
+    cat: { x_smile: 0.55 },
+    tongue: { x_smile: 0.58, x_open: 0.56 },
+    buck: { x_smile: 0.52, x_open: 0.36 },
+    whistle: { x_ooh: 0.95 }
   };
   var PACK_MAP = {
     classic: "pack_rucksack",
@@ -216,11 +253,22 @@
     return !!(look.wheelchair === true || look.wheelchair === "wheelchair" || look.mobilityAid === "wheelchair" || look.mobility === "dev_wheelchair");
   }
 
-  function hasHearingAidOn(look) {
-    if (!look) return false;
+  function earDeviceFor(look) {
+    if (!look) return "";
     var ed = look.earDevice || look.ear_device;
-    return !!(look.hearingAid === true || look.hearingAid === "both" || look.hearingAid === "left" || look.hearingAid === "right" ||
-      (typeof ed === "string" && ed && ed !== "none"));
+    if (ed === "cochlear_double" || ed === "dev_cochlear_double") return "cochlear_double";
+    if (ed === "cochlear_single" || ed === "dev_cochlear_single") return "cochlear_single";
+    if (ed === "hearing_aid" || ed === "dev_hearing_aid") return "hearing_aid";
+    var co = look.cochlear;
+    if (co === "double" || co === "both") return "cochlear_double";
+    if (co === "single" || co === "left" || co === "right" || co === true) return "cochlear_single";
+    if (look.hearingAid === true || look.hearingAid === "both" || look.hearingAid === "left" || look.hearingAid === "right" || look.hearingAid === "hearing_aid") return "hearing_aid";
+    if (typeof ed === "string" && ed && ed !== "none") return "hearing_aid";
+    return "";
+  }
+
+  function hasHearingAidOn(look) {
+    return earDeviceFor(look) === "hearing_aid";
   }
 
   function syncPlayerInclusivityToLook(kid) {
@@ -233,8 +281,12 @@
         kid.look.wheelchair = true;
       }
     }
-    if (kid.look.hearingAid === undefined && kid.look.earDevice === undefined) {
-      if (p.equip.earDevice === "hearing_aid" || p.equip.hearingAid === "hearing_aid") {
+    if (kid.look.earDevice === undefined && kid.look.hearingAid === undefined && kid.look.cochlear === undefined) {
+      if (p.equip.earDevice === "cochlear_double" || p.equip.earDevice === "cochlear_single" || p.equip.earDevice === "hearing_aid") {
+        kid.look.earDevice = p.equip.earDevice;
+        if (p.equip.earDevice === "hearing_aid") kid.look.hearingAid = true;
+      } else if (p.equip.hearingAid === "hearing_aid") {
+        kid.look.earDevice = "hearing_aid";
         kid.look.hearingAid = true;
       }
     }
@@ -312,9 +364,24 @@
       var devId = pickAsset(EYE_ITEMS[faceItem], "dev_glasses");
       if (devId) wear.eyes = devId;
     }
-    if (hasHearingAidOn(l)) {
-      var haId = pickAsset("dev_hearing_aid", null);
-      if (haId) wear.ear_device = haId;
+    if (faceItem && LOWER_FACE_ITEMS[faceItem]) {
+      var lfId = pickAsset(LOWER_FACE_ITEMS[faceItem], null);
+      if (lfId) wear.lower_face = lfId;
+    }
+    if (faceItem && FACE_FUN_ITEMS[faceItem]) {
+      var ffId = pickAsset(FACE_FUN_ITEMS[faceItem], null);
+      if (ffId) wear.face_fun = ffId;
+    } else if (l.nose === "freckles") {
+      var frId = pickAsset("dev_freckles", null);
+      if (frId) wear.face_fun = frId;
+    }
+    var earDev = earDeviceFor(l);
+    if (earDev) {
+      var earAsset = earDev === "cochlear_double"
+        ? "dev_cochlear_double"
+        : (earDev === "cochlear_single" ? "dev_cochlear_single" : "dev_hearing_aid");
+      var edId = pickAsset(earAsset, null);
+      if (edId) wear.ear_device = edId;
     }
     if (hasWheelchairOn(l)) {
       var wcId = pickAsset("dev_wheelchair", null);
@@ -412,6 +479,13 @@
       wear: wear,
       palette: palette,
       face: {},
+      faceTraits: {
+        chin: l.chin || "round",
+        eyeStyle: l.eyeStyle || "round",
+        brows: l.brows || "soft",
+        mouth: l.mouth || "smile",
+        nose: l.nose || "button"
+      },
       noFallback: true
     };
   }
@@ -422,6 +496,8 @@
   Bridge.HAT_MAP = HAT_MAP;
   Bridge.EAR_HATS = EAR_HATS;
   Bridge.EYE_ITEMS = EYE_ITEMS;
+  Bridge.LOWER_FACE_ITEMS = LOWER_FACE_ITEMS;
+  Bridge.FACE_FUN_ITEMS = FACE_FUN_ITEMS;
   Bridge.PACK_MAP = PACK_MAP;
   Bridge.SUIT_HOOD_MAP = SUIT_HOOD_MAP;
   Bridge.SUIT_BODY_MAP = SUIT_BODY_MAP;
@@ -477,9 +553,10 @@
       l.pants | 0, l.boots | 0, l.mittens | 0,
       l.hat || "none", l.scarf || "none",
       l.backpack || "none", l.faceItem || "none",
+      l.chin || "round", l.eyeStyle || "round", l.brows || "soft", l.mouth || "smile", l.nose || "button",
       l.suit || "none", l.suitVariant || "default",
       hasWheelchairOn(l) ? 1 : 0,
-      hasHearingAidOn(l) ? 1 : 0
+      earDeviceFor(l) || "none"
     ].join("|");
   }
 
@@ -550,12 +627,40 @@
     return C.idle ? { name: "idle", fade: 0.22, rate: 1 } : null;
   }
 
+  function faceWeightsFor(kid) {
+    var l = (kid && kid.look) || {};
+    var w = {};
+    var em = EYE_MORPHS[l.eyeStyle];
+    var bm = BROW_MORPHS[l.brows];
+    var mm = MOUTH_MORPHS[l.mouth || "smile"];
+    var k;
+    if (em) for (k in em) w[k] = em[k];
+    if (bm) for (k in bm) w[k] = Math.max(w[k] || 0, bm[k]);
+    if (mm) for (k in mm) w[k] = Math.max(w[k] || 0, mm[k]);
+    if (kid && kid.expr && EXPR_MAP[kid.expr] && SD.Kit && typeof SD.Kit.expression === "function") {
+      var ex = SD.Kit.expression(EXPR_MAP[kid.expr]);
+      if (ex) {
+        w.x_smile = 0; w.x_open = 0; w.x_ooh = 0; w.x_frown = 0;
+        for (k in ex) w[k] = ex[k];
+      }
+    } else if (kid && kid.joy) {
+      w.x_smile = Math.max(w.x_smile || 0, 0.92);
+      w.x_cheek = Math.max(w.x_cheek || 0, 0.55);
+    }
+    if (kid && kid.blink) {
+      w.x_blinkL = 1;
+      w.x_blinkR = 1;
+    }
+    return w;
+  }
+
+  Bridge.faceWeightsFor = faceWeightsFor;
+
   function syncFace(kid) {
     var st = kid && kid._kit;
     if (!st || !st.grp || !SD.Kit.setFace) return;
-    var name = (kid.expr && EXPR_MAP[kid.expr]) || (kid.joy ? "happy" : "smile");
-    var extra = kid.blink ? { x_blinkL: 1, x_blinkR: 1 } : null;
-    try { SD.Kit.setFace(st.grp, name, extra); } catch (e) {}
+    var w = faceWeightsFor(kid);
+    try { SD.Kit.setFace(st.grp, w); } catch (e) {}
   }
 
   function buildKidMesh(kid, wantKey, reqId) {
@@ -672,6 +777,7 @@
       st.scale = sc;
       st.grp.scale.setScalar(sc);
     }
+    var didAnim = false;
     // Keep grounded at y = 0 inside kid.body (kid.body handles jump/ride/squash)
     if (st.anim && SD.Kit.clips) {
       var want = desiredClip(kid);
@@ -682,17 +788,26 @@
         st.anim.cur.rate = want.rate;
       }
       var effDt = (SD.E && SD.E.reduceMotion) ? 0 : Math.min(0.05, dt || 0);
-      if (typeof st.anim.update === "function") st.anim.update(effDt);
+      if (typeof st.anim.update === "function") {
+        st.anim.update(effDt);
+        didAnim = true;
+      }
     }
     if (st.wheelchair) {
       applyWheelchairPose(kid, dt);
     }
-    // Mirror expression/blink/joy
-    if (st.lastBlink !== kid.blink || st.lastExpr !== kid.expr || st.lastJoy !== kid.joy) {
+    // Mirror expression/blink/joy/trait face key (re-apply after anim.update which zeroes x_* shapes each tick)
+    var fKey = (kid.look ? ((kid.look.eyeStyle || "") + "|" + (kid.look.brows || "") + "|" + (kid.look.mouth || "")) : "");
+    var faceDirty = (st.lastBlink !== kid.blink || st.lastExpr !== kid.expr || st.lastJoy !== kid.joy || st.lastFaceKey !== fKey || !st.faceWeights);
+    if (faceDirty) {
       st.lastBlink = kid.blink;
       st.lastExpr = kid.expr;
       st.lastJoy = kid.joy;
-      syncFace(kid);
+      st.lastFaceKey = fKey;
+      st.faceWeights = faceWeightsFor(kid);
+    }
+    if ((faceDirty || didAnim) && SD.Kit.setFace) {
+      try { SD.Kit.setFace(st.grp, st.faceWeights); } catch (e) {}
     }
     if (SD.Kit.setGaze && (kid.gazeX || kid.gazeY)) {
       try { SD.Kit.setGaze(st.grp, kid.gazeY || 0, kid.gazeX || 0); } catch (e) {}
@@ -987,29 +1102,73 @@
     });
   };
 
-  /* ---------- Always-Free Inclusivity Controls (Wheelchair & Hearing Aids, ?kit=1 only) ---------- */
+  /* ---------- Always-Free Inclusivity Controls (Wheelchair, Hearing Aids & Cochlear Implants, ?kit=1 only) ---------- */
+  Bridge.earDeviceFor = earDeviceFor;
+
   Bridge.getInclusivity = function (player) {
     var p = player || (SD.save && SD.save.player);
     var eq = (p && p.equip) || {};
     var lk = (SD.App && SD.App.kid && SD.App.kid.look) || (p && p.look) || {};
+    var ed = earDeviceFor(lk);
+    if (!ed) {
+      if (eq.earDevice === "cochlear_double" || eq.earDevice === "cochlear_single" || eq.earDevice === "hearing_aid") {
+        ed = eq.earDevice;
+      } else if (eq.hearingAid === "hearing_aid") {
+        ed = "hearing_aid";
+      }
+    }
     return {
       wheelchair: !!(eq.wheelchair === "wheelchair" || eq.mobilityAid === "wheelchair" || hasWheelchairOn(lk)),
-      hearingAid: !!(eq.earDevice === "hearing_aid" || eq.hearingAid === "hearing_aid" || hasHearingAidOn(lk))
+      hearingAid: ed === "hearing_aid",
+      cochlearSingle: ed === "cochlear_single",
+      cochlearDouble: ed === "cochlear_double",
+      earDevice: ed || "none"
     };
   };
 
   Bridge.setInclusivity = function (opts) {
     opts = opts || {};
     var p = SD.save && SD.save.player;
+    var hasEarUpdate = (
+      opts.earDevice !== undefined ||
+      opts.hearingAid !== undefined ||
+      opts.cochlearSingle !== undefined ||
+      opts.cochlearDouble !== undefined
+    );
+    var cur = Bridge.getInclusivity(p);
+    var nextEar = cur.earDevice === "none" ? "" : cur.earDevice;
+    if (opts.earDevice !== undefined) {
+      if (opts.earDevice === "cochlear_double" || opts.earDevice === "cochlear_single" || opts.earDevice === "hearing_aid") {
+        nextEar = opts.earDevice;
+      } else {
+        nextEar = "";
+      }
+    } else if (opts.cochlearDouble !== undefined) {
+      if (opts.cochlearDouble) nextEar = "cochlear_double";
+      else if (nextEar === "cochlear_double") nextEar = "";
+    } else if (opts.cochlearSingle !== undefined) {
+      if (opts.cochlearSingle) nextEar = "cochlear_single";
+      else if (nextEar === "cochlear_single") nextEar = "";
+    } else if (opts.hearingAid !== undefined) {
+      if (opts.hearingAid) nextEar = "hearing_aid";
+      else if (nextEar === "hearing_aid") nextEar = "";
+    }
+
     if (p) {
       p.equip = p.equip || {};
       if (opts.wheelchair !== undefined) {
         if (opts.wheelchair) { p.equip.wheelchair = "wheelchair"; p.equip.mobilityAid = "wheelchair"; }
         else { delete p.equip.wheelchair; delete p.equip.mobilityAid; }
       }
-      if (opts.hearingAid !== undefined) {
-        if (opts.hearingAid) { p.equip.earDevice = "hearing_aid"; p.equip.hearingAid = "hearing_aid"; }
-        else { delete p.equip.earDevice; delete p.equip.hearingAid; }
+      if (hasEarUpdate) {
+        if (nextEar) {
+          p.equip.earDevice = nextEar;
+          if (nextEar === "hearing_aid") p.equip.hearingAid = "hearing_aid";
+          else delete p.equip.hearingAid;
+        } else {
+          delete p.equip.earDevice;
+          delete p.equip.hearingAid;
+        }
       }
       if (SD.save && typeof SD.save.persist === "function") {
         try { SD.save.persist(); } catch (e) {}
@@ -1018,7 +1177,11 @@
     var k = SD.App && SD.App.kid;
     if (k && k.look) {
       if (opts.wheelchair !== undefined) k.look.wheelchair = !!opts.wheelchair;
-      if (opts.hearingAid !== undefined) k.look.hearingAid = !!opts.hearingAid;
+      if (hasEarUpdate) {
+        k.look.earDevice = nextEar || "none";
+        k.look.hearingAid = nextEar === "hearing_aid";
+        k.look.cochlear = nextEar === "cochlear_double" ? "double" : (nextEar === "cochlear_single" ? "single" : "none");
+      }
       Bridge.syncKidLook(k);
     }
     return Bridge.getInclusivity(p);
@@ -1032,8 +1195,8 @@
       ".kit-incl-sec{margin:0 0 12px;padding:10px 12px;border-radius:16px;background:rgba(240,248,255,.92);border:2px solid rgba(76,127,208,.24);}" +
       ".kit-incl-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;font-size:.95rem;font-weight:800;color:#1d2b4f;}" +
       ".kit-incl-badge{font-size:.74rem;font-weight:800;padding:3px 9px;border-radius:999px;background:#1f7a48;color:#fff;}" +
-      ".kit-incl-row{display:flex;flex-wrap:wrap;gap:8px;}" +
-      ".kit-incl-btn{position:relative;flex:1 1 130px;min-height:46px;padding:8px 12px;border-radius:14px;border:2px solid rgba(29,43,79,.18);background:#fff;color:#1d2b4f;font:700 .92rem/1.2 inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s ease,border-color .12s ease,background .12s ease;}" +
+      ".kit-incl-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}" +
+      ".kit-incl-btn{position:relative;min-height:46px;padding:8px 10px;border-radius:14px;border:2px solid rgba(29,43,79,.18);background:#fff;color:#1d2b4f;font:700 .88rem/1.15 inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:transform .12s ease,border-color .12s ease,background .12s ease;}" +
       ".kit-incl-btn[aria-pressed='true']{background:#e6f6ee;border:2.5px solid #1f7a48;color:#145230;box-shadow:0 2px 0 rgba(31,122,72,.22);}" +
       ".kit-incl-check{display:none;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:#1f7a48;color:#fff;font:800 .8rem/1 inherit;flex:none;margin-left:2px;}" +
       ".kit-incl-btn[aria-pressed='true'] .kit-incl-check{display:inline-flex;}" +
@@ -1061,22 +1224,32 @@
       "<div class='kit-incl-row'>" +
       "<button type='button' class='kit-incl-btn' data-incl='wheelchair' aria-pressed='" + String(!!state.wheelchair) + "'><span aria-hidden='true'>♿</span><span>Wheelchair</span><span class='kit-incl-check' aria-hidden='true'" + (state.wheelchair ? "" : " hidden") + ">✓</span></button>" +
       "<button type='button' class='kit-incl-btn' data-incl='hearingAid' aria-pressed='" + String(!!state.hearingAid) + "'><span aria-hidden='true'>🦻</span><span>Hearing Aids</span><span class='kit-incl-check' aria-hidden='true'" + (state.hearingAid ? "" : " hidden") + ">✓</span></button>" +
+      "<button type='button' class='kit-incl-btn' data-incl='cochlearSingle' aria-label='Single Cochlear Implant' aria-pressed='" + String(!!state.cochlearSingle) + "'><span aria-hidden='true'>🦻</span><span>Cochlear (Single)</span><span class='kit-incl-check' aria-hidden='true'" + (state.cochlearSingle ? "" : " hidden") + ">✓</span></button>" +
+      "<button type='button' class='kit-incl-btn' data-incl='cochlearDouble' aria-label='Double Cochlear Implants' aria-pressed='" + String(!!state.cochlearDouble) + "'><span aria-hidden='true'>🦻</span><span>Cochlear (Double)</span><span class='kit-incl-check' aria-hidden='true'" + (state.cochlearDouble ? "" : " hidden") + ">✓</span></button>" +
       "</div>";
-    sec.querySelectorAll(".kit-incl-btn").forEach(function (btn) {
+    var allBtns = sec.querySelectorAll(".kit-incl-btn");
+    allBtns.forEach(function (btn) {
       btn.onclick = function () {
         var key = btn.dataset.incl;
         var next = btn.getAttribute("aria-pressed") !== "true";
         var patch = {};
         patch[key] = next;
         var cur = Bridge.setInclusivity(patch);
-        btn.setAttribute("aria-pressed", String(!!cur[key]));
-        var ck = btn.querySelector(".kit-incl-check");
-        if (ck) ck.hidden = !cur[key];
+        allBtns.forEach(function (b) {
+          var k2 = b.dataset.incl;
+          var on = !!cur[k2];
+          b.setAttribute("aria-pressed", String(on));
+          var ck = b.querySelector(".kit-incl-check");
+          if (ck) ck.hidden = !on;
+        });
         if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
         if (SD.UI && SD.UI.toast) {
-          SD.UI.toast(key === "wheelchair"
-            ? (cur.wheelchair ? "♿ Winter Wheelchair equipped!" : "Wheelchair put away")
-            : (cur.hearingAid ? "🦻 Hearing Aids equipped!" : "Hearing Aids taken off"));
+          var msg = "";
+          if (key === "wheelchair") msg = cur.wheelchair ? "♿ Winter Wheelchair equipped!" : "Wheelchair put away";
+          else if (key === "hearingAid") msg = cur.hearingAid ? "🦻 Hearing Aids equipped!" : "Hearing Aids taken off";
+          else if (key === "cochlearSingle") msg = cur.cochlearSingle ? "🦻 Single Cochlear Implant equipped!" : "Cochlear Implant taken off";
+          else if (key === "cochlearDouble") msg = cur.cochlearDouble ? "🦻 Double Cochlear Implants equipped!" : "Cochlear Implants taken off";
+          if (msg) SD.UI.toast(msg);
         }
       };
     });
