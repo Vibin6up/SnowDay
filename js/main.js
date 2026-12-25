@@ -180,6 +180,15 @@
     "js/net/neighborhood_ui.js"
   ];
   let netLoad = null, netLiveUpd = null, netBound = false, netPeople = new Map(), netPeopleAt = 0, netPeopleBusy = false, netMounted = new Set(), netPrevPos = null, netTeacherMod = null;
+  let netTreeBonus = 0, netTreePending = 0;
+  const NET_EMOTE_FALLBACK = ["wave", "cheer", "clap", "dance", "thumbsup", "hop", "snowangel", "backflip", "juggle", "waddle", "robot", "spin", "frostcomet"];
+  function remoteEmoteName(idx) {
+    const n = Number(idx);
+    if (!Number.isInteger(n) || n < 0) return "wave";
+    const list = SD.Kid && Array.isArray(SD.Kid.EMOTE_LIST) ? SD.Kid.EMOTE_LIST : null;
+    if (list && n < list.length && list[n] && list[n].id) return list[n].id;
+    return NET_EMOTE_FALLBACK[n] || "wave";
+  }
   const netStamped = (file) => { const m = document.querySelector('meta[name="snowday-build"]'); return m ? `${file}?v=${m.content}` : file; };
   function netFlagMode() {
     const a = SD.Account;
@@ -258,17 +267,48 @@
     L.on("leave", (r) => {
       if (r && r.slot != null) { netMounted.delete(r.slot); SD.Town.removeRemote("rt-" + r.slot); }
     });
+    L.on("emote", (ev) => {
+      if (mode !== "hub" || !SD.Town || !ev || ev.slot == null) return;
+      const emoteName = remoteEmoteName(ev.emote);
+      let r = null;
+      if (typeof L.getRemotes === "function") {
+        const list = L.getRemotes();
+        for (let i = 0; i < list.length; i++) {
+          if (list[i] && list[i].slot === ev.slot) { r = list[i]; break; }
+        }
+      }
+      SD.Town.updateRemote("rt-" + ev.slot, r ? r.x : null, r ? r.z : null, r ? r.yaw : null, emoteName);
+    });
     L.on("event", (ev) => { if (SD.Town.applyLiveEvent) SD.Town.applyLiveEvent(ev); });
+    if (typeof L.sendEmote === "function") {
+      const prevOnEmote = SD.Town.onEmote;
+      SD.Town.onEmote = (name) => {
+        if (typeof prevOnEmote === "function") prevOnEmote(name);
+        if (L.isActive && L.isActive()) {
+          const list = SD.Kid && Array.isArray(SD.Kid.EMOTE_LIST) ? SD.Kid.EMOTE_LIST : null;
+          let idx = -1;
+          if (list) idx = list.findIndex((e) => e && e.id === name);
+          else idx = NET_EMOTE_FALLBACK.indexOf(name);
+          if (idx >= 0 && idx <= 12) L.sendEmote(idx);
+        }
+      };
+    }
   }
-  function stopLiveTown() {
-    if (netLiveUpd && E.offLiveUpdate) { E.offLiveUpdate(netLiveUpd); netLiveUpd = null; }
-    if (SD.NeighborhoodUI && typeof SD.NeighborhoodUI.unmount === "function") SD.NeighborhoodUI.unmount();
+  function stopLiveTownForGame() {
+    stopLiveTown({ keepLiveForGame: true });
+  }
+  function stopLiveTown(opts) {
+    const keepLive = !!(opts && opts.keepLiveForGame);
+    if (!keepLive && netLiveUpd && E.offLiveUpdate) { E.offLiveUpdate(netLiveUpd); netLiveUpd = null; }
+    if (SD.NeighborhoodUI && typeof SD.NeighborhoodUI.unmount === "function") {
+      SD.NeighborhoodUI.unmount(keepLive ? { keepSession: true } : undefined);
+    }
     if (netTeacherMod && typeof netTeacherMod.destroy === "function") { try { netTeacherMod.destroy(); } catch (e) {} }
     netTeacherMod = null;
     if (SD.Town && typeof SD.Town.setTeacherMod === "function") SD.Town.setTeacherMod(null);
     netPrevPos = null;
     netMounted.clear();
-    if (SD.Live && typeof SD.Live.stop === "function" && SD.Live.isActive && SD.Live.isActive()) SD.Live.stop();
+    if (!keepLive && SD.Live && typeof SD.Live.stop === "function" && SD.Live.isActive && SD.Live.isActive()) SD.Live.stop();
     if (SD.Town && typeof SD.Town.remoteIds === "function") {
       SD.Town.remoteIds().forEach((id) => { if (id.startsWith("rt-")) SD.Town.removeRemote(id); });
     }
@@ -295,9 +335,25 @@
         if (SD.Town.setTeacherMod) SD.Town.setTeacherMod(netTeacherMod);
       }
       if (SD.NeighborhoodUI && typeof SD.NeighborhoodUI.mount === "function") {
-        SD.NeighborhoodUI.mount({ loop, flag, player: SD.save.player, town: SD.Town, live: SD.Live });
+        SD.NeighborhoodUI.mount({
+          loop,
+          flag,
+          player: SD.save.player,
+          town: SD.Town,
+          live: SD.Live,
+          treeBonus: netTreeBonus,
+          onReady: (ctrl) => {
+            if (netTreePending > 0 && ctrl && typeof ctrl.advanceTreeProgress === "function") {
+              const step = netTreePending;
+              netTreePending = 0;
+              netTreeBonus += step;
+              ctrl.advanceTreeProgress(step);
+            }
+          }
+        });
       }
-      const started = SD.Live.start({ flag, mode: loop ? "loop" : undefined });
+      const alreadyActive = !!(SD.Live.isActive && SD.Live.isActive());
+      const started = alreadyActive || SD.Live.start({ flag, mode: loop ? "loop" : undefined });
       if (started && !loop) refreshNetPeople(true);
       if (started && E.onLiveUpdate && !netLiveUpd) {
         netLiveUpd = E.onLiveUpdate((dt) => {
@@ -350,6 +406,7 @@
     brainBoostPending = false; brainBoostStrict = false;
     lodgeShopOpen = false; E.paused = false; resetRoam();
     titleGreeted = false; titlePendingGreet = false;
+    netTreeBonus = 0; netTreePending = 0;
     stopLiveTown();
     UI.hideAll(); if ($("lodgeJumpBtn")) $("lodgeJumpBtn").hidden = true; if ($("lodgeDock")) $("lodgeDock").hidden = true; if ($("lodgeEmoteWheel")) $("lodgeEmoteWheel").hidden = true; SD.Town.exit(); if (SD.Lodge) SD.Lodge.exit(); SD.Hub.exit(); SD.save.player = null; mode = "title";
     // the kid on the title is the player who played last (a random kid on a new computer)
@@ -704,11 +761,27 @@
   }
 
   /* ---------- Games ---------- */
-  async function startGame(id, skipArenaDoors) {
+  async function startGame(id, skipArenaDoors, launchOpts) {
     if (mode !== "hub" || !SD.Games.get(id)) return;
     if (id === "snowball" && !skipArenaDoors && SD.NeighborhoodUI && SD.NeighborhoodUI.shouldShowSnowballDoors && SD.NeighborhoodUI.shouldShowSnowballDoors()) {
-      SD.NeighborhoodUI.openSnowballDoors({ onStart: () => startGame("snowball", true) });
+      SD.NeighborhoodUI.openSnowballDoors({
+        onStart: (selMode, res, launch) => {
+          startGame("snowball", true, launch || { mode: selMode, res, solo: !!(res && res.solo) });
+        }
+      });
       return;
+    }
+    const nbhdWasMounted = !!(SD.NeighborhoodUI && SD.NeighborhoodUI.getState && SD.NeighborhoodUI.getState().mounted);
+    const mpLaunch = (id === "snowball" && launchOpts && !launchOpts.solo && launchOpts.session)
+      ? launchOpts
+      : null;
+    if (mpLaunch) {
+      if (SD.NeighborhoodUI && typeof SD.NeighborhoodUI.takeSnowballLaunch === "function") {
+        SD.NeighborhoodUI.takeSnowballLaunch();
+      }
+      SD.Games._pendingSnowball = mpLaunch;
+    } else if (SD.Games) {
+      SD.Games._pendingSnowball = null;
     }
     if (!brainBoostPending) resetRoam();
     mode = "game"; await UI.fade(true);
@@ -716,9 +789,11 @@
     if (SD.Access && SD.Access.apply) SD.Access.apply(SD.save.player);
     const curP = SD.save.player;
     if (kid && typeof kid.setGrade === "function") kid.setGrade((curP && curP.grade) || 3);
-    stopLiveTown();
+    if (mpLaunch) stopLiveTownForGame();
+    else stopLiveTown();
     SD.Town.exit(); SD.Hub.exit(); $("dock").hidden = true; if ($("lodgeJumpBtn")) $("lodgeJumpBtn").hidden = true; if ($("lodgeDock")) $("lodgeDock").hidden = true; if ($("lodgeEmoteWheel")) $("lodgeEmoteWheel").hidden = true; $("hud").hidden = false; if ($("soundBtn")) $("soundBtn").hidden = false; UI.setGradePill(null);
     SD.Games.start(id, kid, async (info) => {
+      if (SD.Games) SD.Games._pendingSnowball = null;
       if (brainBoostPending && !(info && info.completed)) {
         brainBoostStrict = true;
         await enterHub(SD.save.player, false, id);
@@ -728,6 +803,7 @@
       if (info && info.completed) {
         brainBoostPending = false;
         brainBoostStrict = false;
+        if (nbhdWasMounted) netTreePending += 1;
       }
       resetRoam();
       await enterHub(SD.save.player, false, id);
