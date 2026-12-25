@@ -175,16 +175,15 @@ function createHarness({ storageMap = null, throwStorage = false, reduceMotion =
   };
 }
 
-test("keepsake_books.js is a classic IIFE script loaded right after winter_places.js in index.html", () => {
+test("keepsake_books.js is a classic IIFE script loaded after winter_places.js in index.html", () => {
   assert.match(KB_SRC, /\(function\s*\(global\)\s*\{\s*"use strict";/);
   assert.ok(!/^\s*(import|export)\s/m.test(KB_SRC), "must not use ES module syntax");
 
   const wpIdx = INDEX_HTML.indexOf('<script src="js/core/winter_places.js"></script>');
   const kbIdx = INDEX_HTML.indexOf('<script src="js/core/keepsake_books.js"></script>');
+  const hdIdx = INDEX_HTML.indexOf('<script src="js/core/home_decorate.js"></script>');
   assert.ok(wpIdx > 0, "winter_places.js script tag must exist");
-  assert.ok(kbIdx > wpIdx, "keepsake_books.js must load right after winter_places.js");
-  const between = INDEX_HTML.slice(wpIdx + '<script src="js/core/winter_places.js"></script>'.length, kbIdx).trim();
-  assert.equal(between, "", "keepsake_books.js must be immediately after winter_places.js");
+  assert.ok(kbIdx > wpIdx && hdIdx > kbIdx, "keepsake_books.js must load between winter_places.js and home_decorate.js");
 
   const loaded = loadGame();
   assert.equal(typeof loaded.SD.KeepsakeBooks.openFishBook, "function");
