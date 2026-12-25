@@ -6381,16 +6381,16 @@
   "gzip": 1447769,
   "tris_lod0": 83517,
   "clips": 36,
-  "clip_bytes": 175228,
-  "clip_gzip": 101758
+  "clip_bytes": 196900,
+  "clip_gzip": 128656
  },
  "clips": {
   "clips_core": {
    "file": "clips_core.glb",
    "contract": "1.4.0",
-   "bytes": 59100,
-   "gzip": 32682,
-   "sha256": "6dc14942a0d36d34137fc9444732b07ddc64cbe119d11186eb7784f0932995c5",
+   "bytes": 68640,
+   "gzip": 44935,
+   "sha256": "8313fcefe34a8df51ce950617add6e8c01af21335136849c87fb48aff8dcafe6",
    "clips": {
     "walk": {
      "dur": 1.0,
@@ -6398,7 +6398,7 @@
      "fps": 15,
      "speed": 0.7,
      "note": "in place: move the kid at speed x the band's leg scale x the playback rate",
-     "bytes": 5153,
+     "bytes": 5179,
      "bones": 24,
      "band_bones": {
       "k1": 6,
@@ -6411,7 +6411,7 @@
      "fps": 30,
      "speed": 2.2333333333333334,
      "note": "in place; both feet are off the ground twice a cycle",
-     "bytes": 6062,
+     "bytes": 6124,
      "bones": 24,
      "band_bones": {
       "k1": 6,
@@ -6433,7 +6433,7 @@
      ],
      "next": "walk",
      "note": "stand to walk: a small sink, then the first step; move the kid along `travel` (it ends at the walk's speed)",
-     "bytes": 2599,
+     "bytes": 2613,
      "bones": 24,
      "band_bones": {
       "k1": 6,
@@ -6456,11 +6456,11 @@
      ],
      "next": "idle",
      "note": "walk to stand, entered just after the left heel lands (walk phase 0.1): the right foot comes up beside it, the body rocks forward and settles; move the kid along `travel`",
-     "bytes": 2889,
+     "bytes": 2974,
      "bones": 24,
      "band_bones": {
       "k1": 6,
-      "g45": 5
+      "g45": 6
      }
     },
     "turn_l": {
@@ -6470,8 +6470,8 @@
      "turn": 90.0,
      "next": "idle",
      "note": "a quarter turn to the kid's left in two steps: turn the kid evenly by `turn` degrees over the clip; play mirrored for a turn to the right",
-     "bytes": 3039,
-     "bones": 18,
+     "bytes": 3634,
+     "bones": 26,
      "band_bones": {
       "k1": 6,
       "g45": 6
@@ -6482,11 +6482,11 @@
      "loop": true,
      "fps": 7.5,
      "note": "one breath and one blink; the game may add its own blinks",
-     "bytes": 7050,
-     "bones": 24,
+     "bytes": 8282,
+     "bones": 26,
      "band_bones": {
       "k1": 6,
-      "g45": 2
+      "g45": 6
      }
     },
     "look": {
@@ -6495,10 +6495,11 @@
      "fps": 7.5,
      "next": "idle",
      "note": "looks to one side, then the other, then up; eyes first, head after, chest last",
-     "bytes": 5714,
-     "bones": 19,
+     "bytes": 8455,
+     "bones": 26,
      "band_bones": {
-      "k1": 6
+      "k1": 6,
+      "g45": 6
      }
     },
     "jump": {
@@ -6511,8 +6512,8 @@
      },
      "next": "idle",
      "note": "a hop on the spot: the hips carry the body up (the root stays)",
-     "bytes": 5469,
-     "bones": 23,
+     "bytes": 5750,
+     "bones": 25,
      "band_bones": {
       "k1": 6,
       "g45": 6
@@ -6523,11 +6524,11 @@
      "loop": true,
      "fps": 15,
      "note": "hugging itself, knees together, a quick tremble; lay it over idle or play alone",
-     "bytes": 3764,
-     "bones": 20,
+     "bytes": 5112,
+     "bones": 24,
      "band_bones": {
-      "k1": 6,
-      "g45": 4
+      "k1": 10,
+      "g45": 9
      }
     },
     "sad": {
@@ -6535,11 +6536,11 @@
      "loop": true,
      "fps": 7.5,
      "note": "a pose to hold: head down, shoulders in, a slow sigh",
-     "bytes": 6538,
-     "bones": 21,
+     "bytes": 8313,
+     "bones": 26,
      "band_bones": {
-      "k1": 4,
-      "g45": 4
+      "k1": 6,
+      "g45": 6
      }
     },
     "think": {
@@ -6547,8 +6548,8 @@
      "loop": true,
      "fps": 7.5,
      "note": "a pose to hold: weight on one leg, a hand at the chin, eyes up and aside",
-     "bytes": 8645,
-     "bones": 19,
+     "bytes": 10028,
+     "bones": 26,
      "band_bones": {
       "k1": 10,
       "g45": 10
@@ -6559,9 +6560,9 @@
   "clips_emote": {
    "file": "clips_emote.glb",
    "contract": "1.4.0",
-   "bytes": 35692,
-   "gzip": 16838,
-   "sha256": "7507db87c57a715120c417b6c4ba70988c164ce750e4230e858983fceaf91ab4",
+   "bytes": 39524,
+   "gzip": 22664,
+   "sha256": "c376a0e1b96052169afbbe4c5faf3cb494fe2fa55d8575679af3c7d63f8e0708",
    "clips": {
     "wave": {
      "dur": 1.4,
@@ -6569,10 +6570,11 @@
      "fps": 15,
      "next": "idle",
      "note": "the right hand; play mirrored for the left",
-     "bytes": 5274,
-     "bones": 20,
+     "bytes": 6925,
+     "bones": 23,
      "band_bones": {
-      "k1": 6
+      "k1": 6,
+      "g45": 6
      }
     },
     "cheer": {
@@ -6584,7 +6586,7 @@
      },
      "next": "idle",
      "note": "both arms up with a hop",
-     "bytes": 6378,
+     "bytes": 6380,
      "bones": 23,
      "band_bones": {
       "k1": 6,
@@ -6600,8 +6602,8 @@
      },
      "next": "idle",
      "note": "the right arm points ahead and a little aside; the first finger on bare hands (h_pointR)",
-     "bytes": 4918,
-     "bones": 22,
+     "bytes": 5381,
+     "bones": 25,
      "band_bones": {
       "k1": 6
      }
@@ -6615,11 +6617,11 @@
      },
      "next": "idle",
      "note": "squats and picks something up from the ground between the feet with the right hand; ends standing with the hand closed",
-     "bytes": 7426,
-     "bones": 24,
+     "bytes": 7449,
+     "bones": 25,
      "band_bones": {
       "k1": 8,
-      "g45": 8
+      "g45": 7
      }
     },
     "carry": {
@@ -6628,8 +6630,8 @@
      "fps": 15,
      "layer": "arms",
      "note": "arms only: lay it over idle, walk or run; both hands hold a box or a big snowball at the belly",
-     "bytes": 861,
-     "bones": 4
+     "bytes": 1343,
+     "bones": 8
     },
     "hold_tray": {
      "dur": 1.6,
@@ -6637,8 +6639,8 @@
      "fps": 7.5,
      "layer": "arms",
      "note": "arms only: a tray held level with both hands, steadier than carry",
-     "bytes": 737,
-     "bones": 4
+     "bytes": 1122,
+     "bones": 8
     },
     "hold_mug": {
      "dur": 1.6,
@@ -6646,8 +6648,8 @@
      "fps": 7.5,
      "layer": "armR",
      "note": "right arm only: a mug held at the chest (socket handR)",
-     "bytes": 469,
-     "bones": 2
+     "bytes": 662,
+     "bones": 4
     },
     "knock": {
      "dur": 1.2,
@@ -6662,8 +6664,8 @@
      },
      "next": "idle",
      "note": "three knocks at a door in front of the kid, with the right hand",
-     "bytes": 4958,
-     "bones": 18,
+     "bytes": 5565,
+     "bones": 22,
      "band_bones": {
       "k1": 8,
       "g45": 2
@@ -6696,7 +6698,7 @@
      "layer": "face",
      "next": "face",
      "note": "surprised: brows up, eyes wide, a round mouth, then a smile",
-     "bytes": 700,
+     "bytes": 727,
      "bones": 2
     }
    }
@@ -6704,9 +6706,9 @@
   "clips_game": {
    "file": "clips_game.glb",
    "contract": "1.4.0",
-   "bytes": 80436,
-   "gzip": 52238,
-   "sha256": "a47b7024639f7a509e3806ab9402d3eb69443ca628be34920dfce2127866dffa",
+   "bytes": 88736,
+   "gzip": 61057,
+   "sha256": "1cb385e0a5866b379092827e743b5435fe9e79704ef9ae9c844dd279ae5a880e",
    "clips": {
     "throw": {
      "dur": 0.9333,
@@ -6717,8 +6719,8 @@
      },
      "next": "idle",
      "note": "a snowball from the right hand (socket handR): wind-up, release at the event, follow-through; let the ball go at `release`",
-     "bytes": 9008,
-     "bones": 23,
+     "bytes": 9271,
+     "bones": 24,
      "band_bones": {
       "k1": 6,
       "g45": 6
@@ -6734,7 +6736,7 @@
      },
      "next": "idle",
      "note": "scoops snow with both hands, pats it into a ball, ends with the ball held in front in the right hand (socket handR)",
-     "bytes": 10015,
+     "bytes": 10085,
      "bones": 26,
      "band_bones": {
       "k1": 10,
@@ -6746,11 +6748,11 @@
      "loop": true,
      "fps": 7.5,
      "note": "sitting on a sled, hands on the sides (put the body socket `seat` on the ride's `seat`)",
-     "bytes": 2140,
-     "bones": 17,
+     "bytes": 3072,
+     "bones": 25,
      "band_bones": {
-      "k1": 6,
-      "g45": 4
+      "k1": 10,
+      "g45": 9
      }
     },
     "sled_lean_l": {
@@ -6758,11 +6760,11 @@
      "loop": true,
      "fps": 7.5,
      "note": "leaning into a turn to the kid's left; blend with sled_sit by weight; play mirrored for the right",
-     "bytes": 2625,
-     "bones": 17,
+     "bytes": 3144,
+     "bones": 25,
      "band_bones": {
-      "k1": 9,
-      "g45": 9
+      "k1": 10,
+      "g45": 10
      }
     },
     "sled_brace": {
@@ -6770,8 +6772,8 @@
      "loop": true,
      "fps": 7.5,
      "note": "leaning back, feet pushed out, for a bump or for braking; blend with sled_sit by weight",
-     "bytes": 2715,
-     "bones": 16,
+     "bytes": 3166,
+     "bones": 25,
      "band_bones": {
       "k1": 10,
       "g45": 10
@@ -6783,11 +6785,11 @@
      "fps": 7.5,
      "free_feet": true,
      "note": "gliding on both skates, arms out for balance",
-     "bytes": 3180,
-     "bones": 17,
+     "bytes": 4523,
+     "bones": 26,
      "band_bones": {
       "k1": 6,
-      "g45": 2
+      "g45": 6
      }
     },
     "skate_push": {
@@ -6797,8 +6799,8 @@
      "speed": 1.6,
      "free_feet": true,
      "note": "one push with each skate; the body goes over the gliding leg",
-     "bytes": 5362,
-     "bones": 19,
+     "bytes": 6000,
+     "bones": 23,
      "band_bones": {
       "k1": 6,
       "g45": 6
@@ -6810,8 +6812,8 @@
      "fps": 7.5,
      "free_feet": true,
      "note": "leaning into a curve to the kid's left; blend with skate_glide by weight; play mirrored for the right",
-     "bytes": 1985,
-     "bones": 12,
+     "bytes": 2503,
+     "bones": 22,
      "band_bones": {
       "k1": 6,
       "g45": 6
@@ -6867,11 +6869,11 @@
      "loop": true,
      "fps": 7.5,
      "note": "holding the rod out over the hole, watching the float",
-     "bytes": 7613,
-     "bones": 19,
+     "bytes": 9854,
+     "bones": 25,
      "band_bones": {
-      "k1": 9,
-      "g45": 6
+      "k1": 10,
+      "g45": 10
      }
     },
     "fish_cast": {
@@ -6883,11 +6885,11 @@
      },
      "next": "fish_wait",
      "note": "the rod goes back over the right shoulder and is whipped forward; starts and ends in fish_wait's pose",
-     "bytes": 7578,
+     "bytes": 7784,
      "bones": 21,
      "band_bones": {
       "k1": 10,
-      "g45": 9
+      "g45": 10
      }
     },
     "fish_reel": {
@@ -6895,11 +6897,11 @@
      "loop": true,
      "fps": 15,
      "note": "the left hand turns the reel in small circles, the rod pumps a little; lean back for a big fish by the game's own tilt",
-     "bytes": 2663,
-     "bones": 14,
+     "bytes": 3785,
+     "bones": 23,
      "band_bones": {
-      "k1": 8,
-      "g45": 5
+      "k1": 10,
+      "g45": 10
      }
     }
    }
