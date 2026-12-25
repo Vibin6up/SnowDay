@@ -397,6 +397,7 @@ export function createRoom({
       releaseVisibleSlot(session, why);
       return;
     }
+    if (session.disconnected) return;
     // Start 30 s resume hold: no LEAVE/JOIN churn while held.
     session.disconnected = true;
     session.transport = null;
