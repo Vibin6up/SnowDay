@@ -109,6 +109,11 @@
     // glossy sheen
     gr = g.createLinearGradient(0, 0, W, W); gr.addColorStop(0.28, "rgba(255,255,255,0)"); gr.addColorStop(0.41, "rgba(255,255,255,.22)"); gr.addColorStop(0.5, "rgba(255,255,255,0)"); gr.addColorStop(0.6, "rgba(255,255,255,.11)"); gr.addColorStop(0.68, "rgba(255,255,255,0)");
     g.fillStyle = gr; g.fillRect(0, 0, W, W);
+    // soft warm candlelit reflection pool cast by the lantern on the ice
+    const lx = px(LANTERN.x), ly = px(LANTERN.z), lr = 2.9 / (POND + 0.4) * 256;
+    gr = g.createRadialGradient(lx, ly, lr * 0.04, lx, ly, lr);
+    gr.addColorStop(0, "rgba(255,212,126,.26)"); gr.addColorStop(0.45, "rgba(255,180,86,.12)"); gr.addColorStop(1, "rgba(255,170,76,0)");
+    g.fillStyle = gr; g.beginPath(); g.arc(lx, ly, lr, 0, 7); g.fill();
     // the fishing hole: cut it out, then a slushy snow ring around it
     const hx = px(HOLE.x), hy = px(HOLE.z), hr = HOLE_R / (POND + 0.4) * 256;
     gr = g.createRadialGradient(hx, hy, hr * 0.9, hx, hy, hr * 2.3); gr.addColorStop(0, "rgba(255,255,255,.98)"); gr.addColorStop(0.45, "rgba(240,248,255,.8)"); gr.addColorStop(1, "rgba(240,248,255,0)");
@@ -138,10 +143,6 @@
       g.fillStyle = gr; g.fillRect(x - w, 0, w * 2, W);
     });
   }
-  function drawHoleWater(g) {
-    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "rgba(8,40,70,.35)"); gr.addColorStop(0.75, "rgba(14,62,100,.5)"); gr.addColorStop(0.93, "rgba(160,215,245,.75)"); gr.addColorStop(1, "rgba(220,240,255,.9)");
-    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  }
   function drawHalo(g) { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.4, "rgba(255,255,255,.5)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
   function drawBite(g) {
     g.clearRect(0, 0, 128, 128);
@@ -165,7 +166,13 @@
       if (TEST) TEST.state = st;
       if (!document.getElementById("sdFishCss")) { const el = document.createElement("style"); el.id = "sdFishCss"; el.textContent = CSS_SHORT; document.head.appendChild(el); }
       document.body.classList.add("sd-fishing");
+      const isCalm = () => !!(ctx.settings && ctx.settings.calmMode);
+      const isReduced = () => !!E.reduceMotion;
+      const isLite = () => !!E.lite;
+      const burstScale = () => isReduced() ? 0.35 : (isCalm() || isLite()) ? 0.55 : 1;
       const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tipW = new THREE.Vector3(), handW = new THREE.Vector3();
+      const LINE_COL_IDLE = new THREE.Color(0xf4f8ff), LINE_COL_TENSE = new THREE.Color(0xffe184), LINE_COL_CALM = new THREE.Color(0xfff1c4), LINE_COL_BITE = new THREE.Color(0xffb84d), lineColTmp = new THREE.Color();
+      const GOLD_GLOW_A = new THREE.Color(0xffd23a), GOLD_GLOW_B = new THREE.Color(0x98ffdf), goldGlowTmp = new THREE.Color();
 
       /* ===== world ===== */
       ctx.add(S.ground(80, POND));
@@ -179,15 +186,61 @@
       const waterTex = E.canvasTex(512, 512, (g) => drawWater(g, U));
       const water = E.mesh(new THREE.CircleGeometry(POND + 0.4, 48), new THREE.MeshBasicMaterial({ map: waterTex }), 0, WATER_Y, 0); water.rotation.x = -Math.PI / 2; ctx.add(water);
       const shaftTex = E.canvasTex(256, 256, drawShafts); shaftTex.wrapS = shaftTex.wrapT = THREE.RepeatWrapping; shaftTex.repeat.set(2.2, 1);
-      const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
+      const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xfff0cc, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
       const shafts = E.mesh(new THREE.CircleGeometry(POND, 32), shaftMat, 0, -0.25, 0); shafts.rotation.set(-Math.PI / 2, 0, 0.55); shafts.renderOrder = 1; ctx.add(shafts);
       const iceTex = E.canvasTex(512, 512, (g) => drawIce(g, U)); iceTex.anisotropy = 4;
       const ice = E.mesh(new THREE.CircleGeometry(POND + 0.4, 64), new THREE.MeshBasicMaterial({ map: iceTex, transparent: true, depthWrite: false }), 0, ICE_Y, 0); ice.rotation.x = -Math.PI / 2; ice.renderOrder = 2; ctx.add(ice);
-      // the hole: open water with an animated shimmer ring and a lip of snow and ice chunks
-      const holeMat = new THREE.MeshBasicMaterial({ map: E.canvasTex(128, 128, drawHoleWater), transparent: true, depthWrite: false });
-      const holeM = E.mesh(new THREE.CircleGeometry(HOLE_R, 28), holeMat, HOLE.x, ICE_Y + 0.004, HOLE.z); holeM.rotation.x = -Math.PI / 2; holeM.renderOrder = 3; ctx.add(holeM);
-      const holeShim = E.mesh(new THREE.RingGeometry(HOLE_R * 0.56, HOLE_R * 0.68, 28), new THREE.MeshBasicMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.24, depthWrite: false }), HOLE.x, ICE_Y + 0.006, HOLE.z);
-      holeShim.rotation.x = -Math.PI / 2; holeShim.renderOrder = 3; ctx.add(holeShim);
+      // the hole: single WebGL1 shader mesh combining deep water, caustics, shimmering concentric ripples, pre-bite tension ring & lantern glint
+      const holeTimeU = { value: 0 }, holePulseU = { value: 1 }, holeTensionU = { value: 0 }, holeWarmU = { value: 0.65 }, holeMotionU = { value: 1 };
+      const holeWaterMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: holeTimeU, uPulseT: holePulseU, uTension: holeTensionU, uWarm: holeWarmU, uMotion: holeMotionU },
+        transparent: true, depthWrite: false,
+        vertexShader: "varying vec2 vUv;\nvoid main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader:
+          "uniform float uTime; uniform float uPulseT; uniform float uTension; uniform float uWarm; uniform float uMotion; varying vec2 vUv;\n" +
+          "void main(){\n" +
+          "  vec2 q = (vUv - 0.5) * 2.0;\n" +
+          "  float r = length(q);\n" +
+          "  if (r > 1.0) discard;\n" +
+          "  float rt = uTime * (0.45 + 0.55 * uMotion);\n" +
+          "  vec3 cDeep = vec3(0.03, 0.16, 0.28);\n" +
+          "  vec3 cMid = vec3(0.07, 0.29, 0.46);\n" +
+          "  vec3 cRim = vec3(0.68, 0.88, 0.98);\n" +
+          "  vec3 cLip = vec3(0.92, 0.97, 1.0);\n" +
+          "  float midK = smoothstep(0.0, 0.78, r);\n" +
+          "  float rimK = smoothstep(0.76, 0.94, r);\n" +
+          "  float lipK = smoothstep(0.92, 1.0, r);\n" +
+          "  vec3 col = mix(cDeep, cMid, midK);\n" +
+          "  float caust = 0.5 + 0.5 * sin(q.x * 7.5 + rt * 0.9) * cos(q.y * 7.5 - rt * 0.7);\n" +
+          "  col += vec3(0.10, 0.26, 0.36) * caust * (1.0 - rimK) * 0.34;\n" +
+          "  float w1 = sin(r * 18.0 - rt * (2.2 + uTension * 2.0));\n" +
+          "  float ring1 = smoothstep(0.72, 0.97, w1) * (1.0 - smoothstep(0.08, 0.92, r)) * (0.24 + 0.24 * uMotion);\n" +
+          "  float w2 = sin(r * 11.0 - rt * 1.45 + 1.9);\n" +
+          "  float ring2 = smoothstep(0.78, 0.98, w2) * (1.0 - smoothstep(0.14, 0.95, r)) * (0.18 + 0.16 * uMotion);\n" +
+          "  float pEnv = (1.0 - smoothstep(0.0, 1.0, uPulseT)) * step(uPulseT, 0.995);\n" +
+          "  float pBand = 1.0 - smoothstep(0.0, 0.14, abs(r - (0.08 + uPulseT * 0.88)));\n" +
+          "  float pRing = pBand * pEnv * (0.55 + 0.30 * uMotion);\n" +
+          "  float tR = 0.22 + 0.12 * (0.5 + 0.5 * sin(rt * 4.2));\n" +
+          "  float tRing = (1.0 - smoothstep(0.0, 0.11, abs(r - tR))) * uTension * 0.65;\n" +
+          "  float lanDot = max(0.0, dot(q / max(r, 0.0001), vec2(-0.986, 0.164)));\n" +
+          "  float lanSpec = pow(max(lanDot, 0.0001), 2.4) * smoothstep(0.32, 0.88, r) * (1.0 - lipK) * uWarm;\n" +
+          "  float lanRipple = 0.68 + 0.32 * sin(r * 22.0 - rt * 2.0);\n" +
+          "  col = mix(col, vec3(0.84, 0.96, 1.0), clamp((ring1 + ring2) * 0.75 + pRing * 0.85, 0.0, 0.9));\n" +
+          "  col = mix(col, vec3(1.0, 0.91, 0.58), clamp(tRing * 0.85, 0.0, 0.8));\n" +
+          "  col += vec3(1.0, 0.72, 0.30) * lanSpec * lanRipple * 0.56;\n" +
+          "  col = mix(col, cRim, rimK * 0.85);\n" +
+          "  col = mix(col, cLip, lipK);\n" +
+          "  float alpha = mix(0.31, 0.50, midK);\n" +
+          "  alpha = max(alpha, clamp(ring1 * 0.50 + ring2 * 0.40 + pRing * 0.70 + tRing * 0.58 + lanSpec * 0.40, 0.0, 0.82));\n" +
+          "  alpha = mix(alpha, 0.76, rimK);\n" +
+          "  alpha = mix(alpha, 0.92, lipK);\n" +
+          "  gl_FragColor = vec4(col, alpha);\n" +
+          "}"
+      });
+      const holeWater = E.mesh(E.geo("fi.holeWater", () => new THREE.CircleGeometry(HOLE_R, 24)), holeWaterMat, HOLE.x, ICE_Y + 0.005, HOLE.z);
+      holeWater.rotation.x = -Math.PI / 2; holeWater.renderOrder = 3; ctx.add(holeWater);
+      let holePulseT = 1;
+      function holePulse() { holePulseT = 0; }
       const lip = [{ g: new THREE.TorusGeometry(HOLE_R + 0.08, 0.1, 6, 28), c: 0xcfe6f7, c2: 0xffffff, p: [0, 0.03, 0], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.55] }];
       for (let i = 0; i < 11; i++) { const a = i * 0.571 + U.rand(-0.15, 0.15), r = HOLE_R + U.rand(0.18, 0.42); lip.push({ g: new THREE.DodecahedronGeometry(U.rand(0.1, 0.19), 0), c: 0xa9d6f2, c2: 0xf4fbff, p: [Math.cos(a) * r, 0.05, Math.sin(a) * r], r: [U.rand(0, 3), U.rand(0, 3), 0], s: [1, 0.7, 1] }); }
       ctx.add(E.mesh(E.merge(lip), E.vmat({ sparkle: true }), HOLE.x, ICE_Y, HOLE.z));
@@ -234,7 +287,10 @@
       })();
       const haloTex = E.canvasTex(64, 64, drawHalo);
       const haloMat = (color, op) => new THREE.SpriteMaterial({ map: haloTex, color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
-      const lanternGlow = new THREE.Sprite(haloMat(0xffb35a, 0.7)); lanternGlow.scale.setScalar(2.6); lanternGlow.position.set(LANTERN.x, 0.35, LANTERN.z); lanternGlow.renderOrder = 6; ctx.add(lanternGlow);
+      const lanternGlow = new THREE.Sprite(haloMat(0xffa947, 0.72)); lanternGlow.scale.setScalar(2.95); lanternGlow.position.set(LANTERN.x, 0.35, LANTERN.z); lanternGlow.renderOrder = 6; ctx.add(lanternGlow);
+      const lanternPoolMat = new THREE.MeshBasicMaterial({ map: haloTex, color: 0xffab4a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
+      const lanternPool = E.mesh(E.geo("fi.lanternPool", () => new THREE.CircleGeometry(2.85, 18)), lanternPoolMat, LANTERN.x, ICE_Y + 0.008, LANTERN.z);
+      lanternPool.rotation.x = -Math.PI / 2; lanternPool.renderOrder = 3; ctx.add(lanternPool);
 
       /* ===== the kid on the bucket with a rod ===== */
       const FACE = Math.atan2(HOLE.x - KID.x, HOLE.z - KID.z);
@@ -258,40 +314,53 @@
       const biteTex = E.canvasTex(128, 128, drawBite);
       const biteSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: biteTex, transparent: true, depthWrite: false })); biteSpr.scale.setScalar(0.9); biteSpr.visible = false; biteSpr.renderOrder = 7; ctx.add(biteSpr);
 
-      /* ===== fish pool (with underwater blue-tint / edge-fade shader) ===== */
+      /* ===== fish pool (with underwater blue-tint / iridescent pearl / golden-aurora gleam shader) ===== */
       const waterColU = { value: new THREE.Color(0x1f70ad) };
-      const fishTimeU = { value: 0 };
-      function makeFishMat(col) {
+      const fishTimeU = { value: 0 }, fishIriU = { value: 1 };
+      function makeFishMat(col, allowIri) {
+        const isGold = col === GOLD ? 1 : 0;
         const m = E.soft(new THREE.MeshLambertMaterial({
           vertexColors: true,
-          emissive: col === GOLD ? 0x5c4000 : 0x000000
-        }), { rim: 0.3, fill: 0.02 });
+          emissive: isGold ? 0x5c4000 : 0x000000
+        }), { rim: isGold ? 0.38 : 0.3, fill: 0.02 });
         m.transparent = true;      // drawn after the ice sheet (renderOrder below), so the ice does not wash the fish out
         const softCompile = m.onBeforeCompile, softKey = m.customProgramCacheKey;
-        const underU = { value: 1 };
+        const underU = { value: 1 }, goldU = { value: isGold }, iriFlagU = { value: allowIri === false ? 0 : 1 };
         m.userData.uFishUnder = underU;
         m.onBeforeCompile = function (sh, ren) {
           if (softCompile) softCompile.call(this, sh, ren);
           sh.uniforms.uFishUnder = underU;
           sh.uniforms.uFishWater = waterColU;
           sh.uniforms.uFishTime = fishTimeU;
-          sh.vertexShader = "varying float vFishY; varying float vFishRim;\n" +
+          sh.uniforms.uFishGold = goldU;
+          sh.uniforms.uFishIri = fishIriU;
+          sh.uniforms.uFishIriFlag = iriFlagU;
+          sh.vertexShader = "varying float vFishY; varying float vFishRim; varying vec3 vFishLoc;\n" +
             sh.vertexShader.replace("#include <project_vertex>",
-              "#include <project_vertex>\nvFishY = (modelMatrix * vec4(transformed, 1.0)).y;\nvFishRim = 1.0 - clamp(abs(dot(normalize(transformedNormal), normalize(-mvPosition.xyz))), 0.0, 1.0);");
-          sh.fragmentShader = "uniform float uFishUnder; uniform vec3 uFishWater; uniform float uFishTime; varying float vFishY; varying float vFishRim;\n" +
+              "#include <project_vertex>\nvFishLoc = transformed;\nvFishY = (modelMatrix * vec4(transformed, 1.0)).y;\nvFishRim = 1.0 - clamp(abs(dot(normalize(transformedNormal), normalize(-mvPosition.xyz))), 0.0, 1.0);");
+          sh.fragmentShader = "uniform float uFishUnder; uniform vec3 uFishWater; uniform float uFishTime; uniform float uFishGold; uniform float uFishIri; uniform float uFishIriFlag; varying float vFishY; varying float vFishRim; varying vec3 vFishLoc;\n" +
             sh.fragmentShader.replace("gl_FragColor = vec4( outgoingLight, diffuseColor.a );",
-              "float sdSub = clamp(uFishUnder * smoothstep(0.06, -0.10, vFishY), 0.0, 1.0);\n" +
-              "if (sdSub > 0.001) {\n" +
-              "  float sdEdge = pow(vFishRim, 1.45);\n" +
-              "  vec3 sdDeep = outgoingLight * 0.74;\n" +
-              "  vec3 sdCool = max(mix(vec3(dot(sdDeep, vec3(0.3, 0.59, 0.11))), sdDeep, 1.6), 0.0);\n" +   // saturated, so a fish stands out from the pale ice
-              "  float sdShimmer = 0.95 + 0.05 * sin(vFishY * 14.0 + uFishTime * 2.4);\n" +
-              "  outgoingLight = mix(outgoingLight, mix(sdCool * sdShimmer, uFishWater, 0.04 + 0.1 * sdEdge), sdSub);\n" +
-              "  outgoingLight = mix(outgoingLight, vec3(1.0), smoothstep(0.6, 0.82, vFishRim) * sdSub);\n" +   // bright outline
-              "}\n" +
+              "float sdSub = clamp(uFishUnder * (1.0 - smoothstep(-0.10, 0.06, vFishY)), 0.0, 1.0);\n" +
+              "float sdIriK = uFishIri * uFishIriFlag;\n" +
+              "float sdIriPh = vFishLoc.z * 3.8 + vFishLoc.y * 5.2 + uFishTime * (uFishGold > 0.5 ? 2.2 : 1.45);\n" +
+              "vec3 sdIriCol = uFishGold > 0.5\n" +
+              "  ? mix(vec3(1.0, 0.86, 0.30), mix(vec3(0.48, 1.0, 0.84), vec3(1.0, 0.68, 0.84), 0.5 + 0.5 * sin(sdIriPh * 0.7)), 0.45 + 0.45 * sin(sdIriPh))\n" +
+              "  : (0.54 + 0.40 * cos(sdIriPh + vec3(0.0, 2.094, 4.189)));\n" +
+              "float sdIriRim = pow(max(vFishRim, 0.0001), uFishGold > 0.5 ? 1.15 : 1.65) * sdIriK;\n" +
+              "float sdGlint = (0.5 + 0.5 * sin(vFishLoc.z * 6.5 - uFishTime * 3.8)) * (uFishGold > 0.5 ? 0.46 : 0.24) * sdIriK;\n" +
+              "vec3 sdAir = outgoingLight + sdIriCol * (sdIriRim * (uFishGold > 0.5 ? 0.56 : 0.28) + sdGlint * 0.30);\n" +
+              "float sdEdge = pow(max(vFishRim, 0.0001), 1.45);\n" +
+              "vec3 sdDeep = outgoingLight * 0.74;\n" +
+              "vec3 sdCool = max(mix(vec3(dot(sdDeep, vec3(0.3, 0.59, 0.11))), sdDeep, 1.6), 0.0);\n" +
+              "float sdShimmer = 0.95 + 0.05 * sin(vFishY * 14.0 + uFishTime * 2.4);\n" +
+              "vec3 sdUnder = mix(sdCool * sdShimmer, uFishWater, 0.04 + 0.1 * sdEdge);\n" +
+              "sdUnder += sdIriCol * (sdIriRim * (uFishGold > 0.5 ? 0.52 : 0.24) + sdGlint * 0.16);\n" +
+              "vec3 sdRimOut = uFishGold > 0.5 ? mix(vec3(1.0, 0.97, 0.82), sdIriCol, 0.35) : vec3(1.0);\n" +
+              "sdUnder = mix(sdUnder, sdRimOut, smoothstep(0.6, 0.82, vFishRim));\n" +
+              "outgoingLight = mix(sdAir, sdUnder, sdSub);\n" +
               "gl_FragColor = vec4( outgoingLight, diffuseColor.a );");
         };
-        m.customProgramCacheKey = function () { return (softKey ? softKey.call(this) : "") + "_fish"; };
+        m.customProgramCacheKey = function () { return (softKey ? softKey.call(this) : "") + "_fish2"; };
         return m;
       }
       const tailGeoFor = (col) => E.geo("fi.tail2." + col, () => {
@@ -419,7 +488,7 @@
         P.push({ g: new THREE.TorusGeometry(0.21, 0.065, 6, 12), c: 0x99806a, c2: 0xc2aa92, p: [0, 0.71, -0.12], r: [Math.PI / 2 - 0.14, 0, 0] });
         P.push({ g: new THREE.BoxGeometry(0.36, 0.1, 0.24), c: 0x262933, p: [0, 0.02, -0.14] });
         return E.merge(P);
-      }), makeFishMat(0x5c4232));
+      }), makeFishMat(0x5c4232, false));
       oldBoot.scale.setScalar(1.1); oldBoot.visible = false; oldBoot.userData.noShadow = true; oldBoot.renderOrder = 3; ctx.add(oldBoot);
       const bootProxy = { g: oldBoot, x: HOLE.x, y: FISH_Y, z: HOLE.z, h: 0 };
       const all = pool.concat([gold]);
@@ -438,38 +507,89 @@
       const peekTail = E.mesh(tailGeoFor(COLS[0]), E.vmat(), 0, 0, -0.35); peekTail.scale.setScalar(0.62); peek.add(peekTail);
       peek.position.set(BUCKET.x, 0.72, BUCKET.z); peek.rotation.set(-1.15, 0.6, 0); peek.visible = false; ctx.add(peek);
 
-      /* ===== particles (one Points draw call: splashes, sparkles, and rising underwater bubbles) ===== */
-      const PN = 96, pPos = new Float32Array(PN * 3), pCol = new Float32Array(PN * 3), pA = new Float32Array(PN), pSz = new Float32Array(PN), pV = new Float32Array(PN * 3), pL = new Float32Array(PN), pM = new Float32Array(PN), pG = new Float32Array(PN), pKind = new Uint8Array(PN);
+      /* ===== particles (one Points draw call: droplets, star sparkles, aurora motes, embers, and rising bubbles) ===== */
+      const PN = 160, pPos = new Float32Array(PN * 3), pCol = new Float32Array(PN * 3), pA = new Float32Array(PN), pSz = new Float32Array(PN), pStyle = new Float32Array(PN), pV = new Float32Array(PN * 3), pL = new Float32Array(PN), pM = new Float32Array(PN), pG = new Float32Array(PN), pKind = new Uint8Array(PN);
       for (let i = 0; i < PN; i++) pPos[i * 3 + 1] = -50;
       const pGeo = new THREE.BufferGeometry();
       pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3)); pGeo.setAttribute("pcol", new THREE.BufferAttribute(pCol, 3));
       pGeo.setAttribute("alpha", new THREE.BufferAttribute(pA, 1)); pGeo.setAttribute("psize", new THREE.BufferAttribute(pSz, 1));
+      pGeo.setAttribute("pstyle", new THREE.BufferAttribute(pStyle, 1));
       const pts = new THREE.Points(pGeo, new THREE.ShaderMaterial({
         uniforms: { uScale: E.uPointScale || { value: 600 } }, transparent: true, depthWrite: false,
-        vertexShader: "uniform float uScale; attribute vec3 pcol; attribute float alpha; attribute float psize; varying vec3 vC; varying float vA;\nvoid main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = min(64.0, psize * uScale / max(0.1, -mv.z)); vC = pcol; vA = alpha; }",
-        fragmentShader: "varying vec3 vC; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(mix(vec3(1.0), vC, smoothstep(0.0, 0.6, r)), vA * smoothstep(1.0, 0.35, r)); }"
+        vertexShader: "uniform float uScale; attribute vec3 pcol; attribute float alpha; attribute float psize; attribute float pstyle; varying vec3 vC; varying float vA; varying float vS;\nvoid main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = min(64.0, psize * uScale / max(0.1, -mv.z)); vC = pcol; vA = alpha; vS = pstyle; }",
+        fragmentShader:
+          "varying vec3 vC; varying float vA; varying float vS;\n" +
+          "void main(){\n" +
+          "  vec2 d = gl_PointCoord - 0.5;\n" +
+          "  float r = length(d) * 2.0;\n" +
+          "  if (r > 1.0) discard;\n" +
+          "  if (vS > 1.5) {\n" +
+          "    float diam = 1.0 - smoothstep(0.18, 1.0, (abs(d.x) + abs(d.y)) * 2.0);\n" +
+          "    float core = 1.0 - smoothstep(0.0, 0.45, r);\n" +
+          "    gl_FragColor = vec4(mix(vC, vec3(1.0), core * 0.8), vA * max(diam, core * 0.85));\n" +
+          "  } else if (vS > 0.5) {\n" +
+          "    float ax = abs(d.x) * 2.0; float ay = abs(d.y) * 2.0;\n" +
+          "    float ray = max((1.0 - smoothstep(0.0, 0.16, ay)) * (1.0 - smoothstep(0.0, 1.0, ax)), (1.0 - smoothstep(0.0, 0.16, ax)) * (1.0 - smoothstep(0.0, 1.0, ay)));\n" +
+          "    float core = 1.0 - smoothstep(0.0, 0.42, r);\n" +
+          "    gl_FragColor = vec4(mix(vC, vec3(1.0), core * 0.9), vA * max(ray, core));\n" +
+          "  } else {\n" +
+          "    float rim = 1.0 - smoothstep(0.35, 1.0, r);\n" +
+          "    float spec = 1.0 - smoothstep(0.0, 0.38, length(d - vec2(-0.14, -0.14)) * 2.2);\n" +
+          "    vec3 col = mix(vC, vec3(1.0), clamp(spec * 0.85 + (1.0 - smoothstep(0.0, 0.5, r)) * 0.45, 0.0, 1.0));\n" +
+          "    gl_FragColor = vec4(col, vA * rim);\n" +
+          "  }\n" +
+          "}"
       }));
       pts.frustumCulled = false; pts.renderOrder = 8; ctx.add(pts);
       let pAlive = 0, pNext = 0;
-      const PCOL = { splash: [0.75, 0.9, 1], sparkle: [1, 0.82, 0.25], green: [0.45, 1, 0.55], bubble: [0.78, 0.94, 1] };
+      const PCOL = { splash: [0.70, 0.92, 1], mist: [0.90, 0.98, 1], sparkle: [1, 0.84, 0.28], green: [0.45, 1, 0.55], bubble: [0.78, 0.94, 1], auroraA: [0.35, 0.98, 0.85], auroraB: [1, 0.86, 0.34], auroraC: [1, 0.62, 0.86], ember: [1, 0.72, 0.28] };
+      const AURORA_KINDS = ["auroraA", "auroraB", "auroraC"];
       function burst(x, y, z, n, kind) {
+        const count = Math.max(1, Math.round(n * burstScale()));
         const c = PCOL[kind] || PCOL.splash;
-        for (let k = 0; k < n; k++) {
+        const isSpark = kind === "sparkle" || kind === "green" || kind === "mist";
+        const isAurora = kind === "auroraA" || kind === "auroraB" || kind === "auroraC";
+        const isEmber = kind === "ember";
+        for (let k = 0; k < count; k++) {
           const i = pNext; pNext = (pNext + 1) % PN; const a = Math.random() * 6.283;
-          const out = kind === "splash" ? U.rand(0.6, 1.8) : U.rand(0.8, 2.4), up = kind === "splash" ? U.rand(2.5, 4.5) : U.rand(0.5, 2.6);
-          pKind[i] = 0;
-          pPos[i * 3] = x; pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z;
+          const out = isEmber ? U.rand(0.08, 0.28) : kind === "splash" ? U.rand(0.65, 1.85) : U.rand(0.8, 2.35);
+          const up = isEmber ? U.rand(0.45, 0.95) : kind === "splash" ? U.rand(2.6, 4.7) : U.rand(0.6, 2.7);
+          pKind[i] = isEmber ? 2 : 0;
+          pStyle[i] = isAurora ? (Math.random() < 0.55 ? 2 : 1) : isSpark ? 1 : isEmber ? 2 : 0;
+          pPos[i * 3] = x + (isEmber ? U.rand(-0.18, 0.18) : 0); pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z + (isEmber ? U.rand(-0.18, 0.18) : 0);
           pV[i * 3] = Math.cos(a) * out; pV[i * 3 + 1] = up; pV[i * 3 + 2] = Math.sin(a) * out;
-          const w = Math.random() * 0.35; pCol[i * 3] = c[0] + (1 - c[0]) * w; pCol[i * 3 + 1] = c[1] + (1 - c[1]) * w; pCol[i * 3 + 2] = c[2] + (1 - c[2]) * w;
-          pM[i] = pL[i] = kind === "splash" ? U.rand(0.6, 1.0) : U.rand(0.9, 1.5); pSz[i] = kind === "splash" ? U.rand(0.12, 0.24) : U.rand(0.14, 0.26); pG[i] = kind === "splash" ? 10 : 2.2; pA[i] = 1;
+          const w = Math.random() * 0.32; pCol[i * 3] = c[0] + (1 - c[0]) * w; pCol[i * 3 + 1] = c[1] + (1 - c[1]) * w; pCol[i * 3 + 2] = c[2] + (1 - c[2]) * w;
+          pM[i] = pL[i] = isEmber ? U.rand(1.1, 1.9) : kind === "splash" ? U.rand(0.55, 0.95) : U.rand(0.85, 1.45);
+          pSz[i] = isEmber ? U.rand(0.11, 0.19) : isAurora ? U.rand(0.18, 0.32) : kind === "splash" ? U.rand(0.13, 0.25) : U.rand(0.16, 0.30);
+          pG[i] = isEmber ? -0.12 : kind === "splash" ? 10 : isAurora ? 1.4 : 2.2;
+          pA[i] = isEmber ? 0.72 : 1;
         }
-        pAlive = Math.max(pAlive, 1.6);
+        pAlive = Math.max(pAlive, 2.0);
+      }
+      function splashArc(x, y, z, tx, tz, n) {
+        const count = Math.max(2, Math.round(n * burstScale()));
+        const dx = tx - x, dz = tz - z, baseA = Math.atan2(dz, dx);
+        for (let k = 0; k < count; k++) {
+          const i = pNext; pNext = (pNext + 1) % PN;
+          const frac = k / count, isStar = k % 4 === 0;
+          const a = baseA + (frac - 0.5) * 1.4 + U.rand(-0.18, 0.18);
+          const spd = U.rand(1.2, 2.9), up = U.rand(3.0, 5.2);
+          const c = isStar ? PCOL.mist : PCOL.splash;
+          pKind[i] = 0; pStyle[i] = isStar ? 1 : 0;
+          pPos[i * 3] = x + Math.cos(a) * 0.12; pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z + Math.sin(a) * 0.12;
+          pV[i * 3] = Math.cos(a) * spd; pV[i * 3 + 1] = up; pV[i * 3 + 2] = Math.sin(a) * spd;
+          const w = Math.random() * 0.3; pCol[i * 3] = c[0] + (1 - c[0]) * w; pCol[i * 3 + 1] = c[1] + (1 - c[1]) * w; pCol[i * 3 + 2] = c[2] + (1 - c[2]) * w;
+          pM[i] = pL[i] = isStar ? U.rand(0.5, 0.85) : U.rand(0.65, 1.05);
+          pSz[i] = isStar ? U.rand(0.18, 0.28) : U.rand(0.13, 0.24);
+          pG[i] = isStar ? 6.5 : 10.5; pA[i] = 1;
+        }
+        pAlive = Math.max(pAlive, 1.8);
       }
       function spawnBubble(x, y, z, n) {
         const c = PCOL.bubble;
         for (let k = 0; k < (n || 1); k++) {
           const i = pNext; pNext = (pNext + 1) % PN;
-          pKind[i] = 1;
+          pKind[i] = 1; pStyle[i] = 0;
           pPos[i * 3] = x + U.rand(-0.18, 0.18); pPos[i * 3 + 1] = y; pPos[i * 3 + 2] = z + U.rand(-0.18, 0.18);
           pV[i * 3] = U.rand(-0.08, 0.08); pV[i * 3 + 1] = U.rand(0.28, 0.52); pV[i * 3 + 2] = U.rand(-0.08, 0.08);
           pCol[i * 3] = c[0]; pCol[i * 3 + 1] = c[1]; pCol[i * 3 + 2] = c[2];
@@ -492,14 +612,20 @@
             const capY = inHole ? ICE_Y + 0.02 : ICE_Y - 0.03;
             if (pPos[i * 3 + 1] >= capY) { pPos[i * 3 + 1] = capY; pL[i] = Math.min(pL[i], 0.14); }
             pA[i] = Math.min(1, pL[i] / pM[i] * 1.6) * 0.55;
+          } else if (pKind[i] === 2) {
+            pV[i * 3 + 1] = Math.min(0.95, pV[i * 3 + 1] - pG[i] * dt);
+            pPos[i * 3] += (pV[i * 3] + Math.sin(t * 2.8 + i) * 0.18) * dt;
+            pPos[i * 3 + 1] += pV[i * 3 + 1] * dt;
+            pPos[i * 3 + 2] += (pV[i * 3 + 2] + Math.cos(t * 2.2 + i * 1.3) * 0.18) * dt;
+            pA[i] = Math.min(1, pL[i] / pM[i] * 1.5) * (0.45 + 0.25 * Math.sin(t * 5 + i * 2.1));
           } else {
             pV[i * 3 + 1] -= pG[i] * dt;
             pPos[i * 3] += pV[i * 3] * dt; pPos[i * 3 + 1] += pV[i * 3 + 1] * dt; pPos[i * 3 + 2] += pV[i * 3 + 2] * dt;
             if (pPos[i * 3 + 1] < ICE_Y) { pPos[i * 3 + 1] = ICE_Y; pV[i * 3 + 1] *= -0.25; }
-            pA[i] = Math.min(1, pL[i] / pM[i] * 1.6);
+            pA[i] = Math.min(1, pL[i] / pM[i] * 1.6) * (pStyle[i] > 0.5 ? (0.78 + 0.22 * Math.sin(t * 14 + i * 3.1)) : 1);
           }
         }
-        pGeo.attributes.position.needsUpdate = true; pGeo.attributes.alpha.needsUpdate = true; pGeo.attributes.pcol.needsUpdate = true; pGeo.attributes.psize.needsUpdate = true;
+        pGeo.attributes.position.needsUpdate = true; pGeo.attributes.alpha.needsUpdate = true; pGeo.attributes.pcol.needsUpdate = true; pGeo.attributes.psize.needsUpdate = true; pGeo.attributes.pstyle.needsUpdate = true;
       }
       // ripple rings on the hole
       const ripples = [0, 1].map(() => { const m = E.mesh(E.geo("fi.ring", () => new THREE.RingGeometry(0.42, 0.5, 32)), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }), HOLE.x, ICE_Y + 0.01, HOLE.z); m.rotation.x = -Math.PI / 2; m.renderOrder = 4; m.visible = false; ctx.add(m); return { m, t: 1 }; });
@@ -532,7 +658,7 @@
         ctx.camera([CAM[0] + (mx - CAM[0]) * k, CAM[1] + (1.1 - CAM[1]) * k, CAM[2] + (mz + 1 - CAM[2]) * k], [LOOK[0] + (mx - LOOK[0]) * k, LOOK[1] + (1.6 - LOOK[1]) * k, LOOK[2] + (mz - LOOK[2]) * k]);
       }
       function pushOut() { E.camSpeed = 3; ctx.camera(CAM, LOOK); }
-      function ripple(x, z) { const r = ripples[ripI]; ripI = (ripI + 1) % ripples.length; r.t = 0; r.m.position.x = x; r.m.position.z = z; r.m.visible = true; }
+      function ripple(x, z, colHex) { const r = ripples[ripI]; ripI = (ripI + 1) % ripples.length; r.t = 0; r.m.position.x = x; r.m.position.z = z; r.m.material.color.setHex(colHex || 0xeaf7ff); r.m.visible = true; holePulse(); }
 
       /* ===== tweens (events only allocate; the loop does not) ===== */
       const tweens = [];
@@ -544,16 +670,22 @@
         }
       }
 
-      /* ===== line / bobber state ===== */
-      let lineState = "up", bobDip = 0, bobT = 0, rodDip = 0;
+      /* ===== line / bobber / squash-stretch bounce state ===== */
+      let lineState = "up", bobDip = 0, bobT = 0, rodDip = 0, tension = 0, nibbleDur = 1, lastNibDip = -1;
+      let kidBounceT = -1, kidBounceDur = 0.65, kidBounceAmp = 1, peekBounceT = -1;
       const bobP = new THREE.Vector3(), hookP = new THREE.Vector3(HOLE.x, FISH_Y + 0.05, HOLE.z), dropFrom = new THREE.Vector3();
       let flyFish = null;
+      function triggerKidBounce(big) {
+        kidBounceT = 0;
+        kidBounceDur = big ? 0.78 : 0.64;
+        kidBounceAmp = isReduced() ? 0.25 : isCalm() ? 0.45 : (big ? 1.22 : 1.0);
+      }
       function dropLine() {
         if (lineState !== "up") return;
         lineState = "dropping"; dropFrom.copy(bobP); sfx("whoosh");
         tween(0.6, (k) => {
           bobP.set(dropFrom.x + (HOLE.x - dropFrom.x) * k, dropFrom.y + (ICE_Y + 0.02 - dropFrom.y) * k + Math.sin(k * Math.PI) * 0.6, dropFrom.z + (HOLE.z - dropFrom.z) * k);
-        }).then(() => { lineState = "down"; sfx("splash"); burst(HOLE.x, ICE_Y + 0.05, HOLE.z, 10, "splash"); ripple(HOLE.x, HOLE.z); onLineDown(); });
+        }).then(() => { lineState = "down"; sfx("splash"); burst(HOLE.x, ICE_Y + 0.05, HOLE.z, 12, "splash"); ripple(HOLE.x, HOLE.z); onLineDown(); });
       }
 
       /* ===== fish movement ===== */
@@ -602,7 +734,13 @@
         if (o.glowOn) {
           o.glow.renderOrder = o.y > ICE_Y ? 4 : 1;
           o.glow.position.set(o.x, o.y + 0.04, o.z);
-          o.glow.material.opacity = (o.y > ICE_Y ? 0.7 : 0.56) + Math.sin(t * 5) * 0.22;
+          const calm = isReduced() || isCalm();
+          if (o === gold) {
+            const gMix = 0.5 + 0.5 * Math.sin(t * (calm ? 1.4 : 3.2));
+            o.glow.material.color.copy(goldGlowTmp.copy(GOLD_GLOW_A).lerp(GOLD_GLOW_B, gMix * 0.34));
+            o.glow.scale.setScalar(3.6 + Math.sin(t * (calm ? 1.2 : 3.6)) * (calm ? 0.12 : 0.34));
+          }
+          o.glow.material.opacity = (o.y > ICE_Y ? 0.72 : 0.58) + Math.sin(t * (calm ? 2.2 : 5)) * (calm ? 0.1 : 0.22);
         }
       }
       function hideFish(o) {
@@ -709,28 +847,56 @@
         if (kid.legs) { kid.legs[0].rotation.x = kid.legs[1].rotation.x = -1.2; }
         if (kid.arms && !kid.act) { kid.arms[0].rotation.set(-0.95 + rodDip * 0.3, 0, 0.42); kid.arms[1].rotation.set(-0.85 + rodDip * 0.3, 0, -0.52); }
         if (kid.solve) kid.solve();   // bend elbows now so the mitten position below is this frame's
-        // rod: grip in the right mitten, tip over the hole
+        // rod: grip in the right mitten, tip over the hole (anticipatory flex before bite, damped under reduceMotion/calmMode)
         const hand = kid.hands && (kid.hands[-1] || kid.hands[1]);
         if (hand) hand.getWorldPosition(handW); else handW.set(KID.x + 0.3, 0.9, KID.z + 0.3);
-        rodDip += ((phase === "bite" ? 1 : phase === "reel" ? -0.6 : 0) - rodDip) * Math.min(1, dt * 6);
+        const calm = isCalm(), red = isReduced(), mot = red ? 0.2 : calm ? 0.5 : 1;
+        const nibProg = (phase === "nibble" && nibbleFish) ? U.clamp(1 - nibbleT / Math.max(0.1, nibbleDur), 0, 1) : 0;
+        const wantTension = phase === "bite" ? 1 : (phase === "nibble" && nibbleFish) ? U.clamp(0.25 + nibProg * 0.72, 0, 1) : flyFish ? 0.85 : 0;
+        tension += (wantTension - tension) * Math.min(1, dt * 8);
+        const wantRod = phase === "bite" ? 1 : phase === "reel" ? -0.65 : (phase === "nibble" && nibbleFish) ? 0.18 + nibProg * 0.22 : 0;
+        rodDip += (wantRod - rodDip) * Math.min(1, dt * 6);
+        const tremor = phase === "bite" ? Math.sin(t * 30) * 0.05 * mot : (phase === "nibble" && nibProg > 0.6) ? Math.sin(t * 22) * 0.018 * mot : 0;
         rod.position.copy(handW);
-        tv.set(HOLE.x - 0.15, 1.75 - rodDip * 0.55 + (phase === "bite" ? Math.sin(t * 30) * 0.05 : 0), HOLE.z - 0.1); rod.lookAt(tv);
+        tv.set(HOLE.x - 0.15, 1.75 - rodDip * 0.55 + tremor, HOLE.z - 0.1); rod.lookAt(tv);
         rod.updateMatrixWorld(); tipW.set(0, 0, ROD_L); rod.localToWorld(tipW);
-        // bobber
+        // bobber: anticipatory dip-wobble taps + taut hold right before strike
         bobT += dt;
+        let bobTiltZ = 0, bobTiltX = 0;
         if (flyFish) { bobP.set(flyFish.x + Math.sin(flyFish.h) * 0.5, flyFish.y + 0.1, flyFish.z + Math.cos(flyFish.h) * 0.5); }
-        else if (lineState === "up") { bobP.set(tipW.x, tipW.y - 0.65, tipW.z); bobP.x += Math.sin(t * 1.7) * 0.04; }
+        else if (lineState === "up") { bobP.set(tipW.x, tipW.y - 0.65, tipW.z); bobP.x += Math.sin(t * 1.7) * 0.04 * mot; }
         else if (lineState === "down") {
           bobDip += ((phase === "bite" ? 1 : 0) - bobDip) * Math.min(1, dt * 10);
-          let tw = 0; if (phase === "nibble" && nibbleFish) tw = Math.max(0, Math.sin(t * 9)) * 0.05;
-          bobP.set(HOLE.x + (phase === "bite" ? Math.sin(t * 25) * 0.04 : 0), ICE_Y + 0.02 + Math.sin(t * 2) * 0.015 - tw - bobDip * 0.16, HOLE.z);
+          let tw = 0, wob = 0;
+          if (phase === "nibble" && nibbleFish) {
+            if (nibProg < 0.72) {
+              const s = Math.sin(nibProg * Math.PI * 4.5);
+              tw = Math.max(0, s) * (0.065 + nibProg * 0.045) * (red ? 0.45 : calm ? 0.7 : 1);
+              wob = Math.sin(t * 16) * 0.025 * mot;
+              const dipIdx = Math.floor(nibProg * 2.5);
+              if (dipIdx !== lastNibDip && s > 0.7 && !red) { lastNibDip = dipIdx; ripple(HOLE.x, HOLE.z, 0xd8f3ff); }
+            } else {
+              // dramatic poised pre-bite sink before strike
+              tw = 0.095 * (red ? 0.5 : calm ? 0.75 : 1);
+              wob = Math.sin(t * 24) * 0.012 * mot;
+            }
+          } else { lastNibDip = -1; }
+          bobP.set(HOLE.x + (phase === "bite" ? Math.sin(t * 25) * 0.04 * mot : wob), ICE_Y + 0.02 + Math.sin(t * 2) * 0.015 * mot - tw - bobDip * 0.17, HOLE.z + (phase === "nibble" ? wob * 0.4 : 0));
+          bobTiltZ = Math.sin(t * (phase === "nibble" ? 8.5 : 1.8)) * (phase === "nibble" ? 0.24 : 0.12) * mot + (phase === "bite" ? 0.28 * mot : 0);
+          bobTiltX = (phase === "nibble" ? Math.cos(t * 7.2) * 0.18 : 0) * mot;
         }
         bob.position.copy(bobP);
-        bob.rotation.z = lineState === "down" ? Math.sin(t * 1.8) * 0.12 : 0;
-        // line: rod tip -> bobber (sag) -> hook
-        const sag = lineState === "up" ? 0 : flyFish ? 0.05 : 0.35;
+        bob.rotation.set(bobTiltX, 0, bobTiltZ);
+        // line: rod tip -> bobber (pulls taut + warm tension cue before bite) -> hook
+        const sag = lineState === "up" ? 0 : flyFish ? 0.04 : (0.35 - 0.30 * tension);
+        if (line.material) {
+          const tenseCol = calm ? LINE_COL_CALM : LINE_COL_TENSE;
+          lineColTmp.copy(LINE_COL_IDLE).lerp(phase === "bite" ? (calm ? LINE_COL_CALM : LINE_COL_BITE) : tenseCol, tension * (phase === "bite" ? 0.9 : 0.72));
+          line.material.color.copy(lineColTmp);
+          line.material.opacity = 0.82 + tension * 0.16;
+        }
         for (let i = 0; i < 9; i++) { const s = i / 8; linePos[i * 3] = tipW.x + (bobP.x - tipW.x) * s; linePos[i * 3 + 1] = tipW.y + (bobP.y + 0.18 - tipW.y) * s - Math.sin(s * Math.PI) * sag; linePos[i * 3 + 2] = tipW.z + (bobP.z - tipW.z) * s; }
-        if (lineState === "down" && !flyFish) { hookP.set(nibbleFish ? HOLE.x : HOLE.x, FISH_Y + 0.05, HOLE.z); } else hookP.copy(bobP);
+        if (lineState === "down" && !flyFish) { hookP.set(HOLE.x, FISH_Y + 0.05, HOLE.z); } else hookP.copy(bobP);
         for (let i = 9; i < LN; i++) { const s = (i - 8) / 3; linePos[i * 3] = bobP.x + (hookP.x - bobP.x) * s; linePos[i * 3 + 1] = bobP.y + (hookP.y - bobP.y) * s; linePos[i * 3 + 2] = bobP.z + (hookP.z - bobP.z) * s; }
         lineGeo.attributes.position.needsUpdate = true;
       }
@@ -742,7 +908,8 @@
         if (stood) return; stood = true;
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
         if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(null);
-        kid.poseHook = null; kid.root.position.y = 0; kid.act = null;
+        kid.poseHook = null; kid.root.position.y = 0; if (kid.root.scale) kid.root.scale.set(1, 1, 1); kid.act = null; kidBounceT = -1; peekBounceT = -1;
+        peek.scale.set(1, 1, 1);
         for (let i = 0; i < all.length; i++) hideFish(all[i]);
         oldBoot.visible = false;
         biteSpr.visible = false; line.visible = false; flyFish = null;
@@ -754,36 +921,79 @@
       ctx.restoreKid = standUp;
 
       /* ===== the loop ===== */
-      let idleBubbleT = 0.6, idleRipT = 2.4;
+      let idleBubbleT = 0.6, idleRipT = 2.4, idleEmberT = 0.8, flyDropT = 0;
       ctx.every((dt, t) => {
         if (dt <= 0) return;
-        fishTimeU.value = t;
+        const red = isReduced(), calm = isCalm(), mot = red ? 0.15 : calm ? 0.5 : 1;
+        fishTimeU.value = t * (red ? 0.25 : calm ? 0.65 : 1);
+        fishIriU.value = isLite() ? 0.55 : red ? 0.55 : calm ? 0.78 : 1;
         runTweens(dt);
         for (let i = 0; i < all.length; i++) updateFish(all[i], dt, t);
         layoutTags(dt);
+        // joyful squash-stretch bounce on kid & bucket catch fish
+        if (kidBounceT >= 0 && !stood) {
+          kidBounceT += dt;
+          const k = Math.min(1, kidBounceT / kidBounceDur), a = kidBounceAmp;
+          let sy = 1, yOff = 0;
+          if (k < 0.16) { sy = 1 - 0.10 * a * Math.sin(k / 0.16 * Math.PI); }
+          else if (k < 0.5) { const u = (k - 0.16) / 0.34; sy = 1 + 0.14 * a * Math.sin(u * Math.PI); yOff = (red ? 0 : 0.2 * a * Math.sin(u * Math.PI)); }
+          else { const u = (k - 0.5) / 0.5; sy = 1 + Math.sin(u * Math.PI * 2.5) * 0.06 * a * (1 - u); }
+          const sxz = 1 / Math.sqrt(Math.max(0.7, sy));
+          if (kid.root && kid.root.scale) kid.root.scale.set(sxz, sy, sxz);
+          if (kid.root && kid.root.position) kid.root.position.y = -0.2 + yOff;
+          if (k >= 1) { kidBounceT = -1; if (kid.root && kid.root.scale) kid.root.scale.set(1, 1, 1); if (kid.root && kid.root.position) kid.root.position.y = -0.2; }
+        }
+        if (peekBounceT >= 0 && peek.visible) {
+          peekBounceT += dt;
+          const k = Math.min(1, peekBounceT / 0.55), a = red ? 0.25 : calm ? 0.5 : 1;
+          const sy = 1 + Math.sin(k * Math.PI * 3) * 0.24 * a * (1 - k), sxz = 1 / Math.sqrt(Math.max(0.65, sy));
+          peek.scale.set(sxz, sy, sxz);
+          if (k >= 1) { peekBounceT = -1; peek.scale.set(1, 1, 1); }
+        }
         // bite marker
-        if (biteSpr.visible) { biteSpr.position.set(HOLE.x + 1.05, 0.5 + Math.abs(Math.sin(t * 6)) * 0.22, HOLE.z + 0.1); }
-        // ambience: light shafts, lantern flicker, animated hole shimmer ring, gentle ripples & rising bubbles
-        shaftTex.offset.x = t * 0.012; shaftMat.opacity = 0.28 + Math.sin(t * 0.7) * 0.07;
-        lanternGlow.material.opacity = 0.62 + Math.sin(t * 7.3) * 0.04 + Math.sin(t * 3.1) * 0.04;
-        holeShim.scale.setScalar(0.94 + Math.sin(t * 2.1) * 0.08);
-        holeShim.material.opacity = 0.18 + Math.sin(t * 2.7) * 0.09;
+        if (biteSpr.visible) { biteSpr.position.set(HOLE.x + 1.05, 0.5 + Math.abs(Math.sin(t * (red ? 2.2 : 6))) * (red ? 0.08 : 0.22), HOLE.z + 0.1); }
+        // ambience: warm light shafts, cozy flickering lantern + ground pool + shimmering ice-hole water shader
+        shaftTex.offset.x = t * (red ? 0.004 : 0.012); shaftMat.opacity = 0.28 + Math.sin(t * 0.7) * (red ? 0.02 : 0.07);
+        const flick = red ? 0 : (Math.sin(t * 6.8) * 0.045 + Math.sin(t * 2.9) * 0.04) * (calm ? 0.4 : 1);
+        lanternGlow.material.opacity = 0.68 + flick;
+        lanternGlow.scale.setScalar(2.95 + flick * 1.9);
+        lanternPool.material.opacity = 0.28 + flick * 0.75;
+        holeTimeU.value = t;
+        holeMotionU.value = mot;
+        holeTensionU.value = tension;
+        holeWarmU.value = 0.65 + flick * 2.2;
+        if (holePulseT < 1) { holePulseT = Math.min(1, holePulseT + dt / (red ? 1.1 : 0.75)); holePulseU.value = holePulseT; }
         idleRipT -= dt;
         if (idleRipT <= 0) {
           idleRipT = lineState === "down" ? U.rand(2.4, 3.6) : U.rand(3.4, 4.8);
-          if (!E.reduceMotion) ripple(HOLE.x, HOLE.z);
+          if (!red) ripple(HOLE.x, HOLE.z);
         }
         idleBubbleT -= dt;
         if (idleBubbleT <= 0) {
           idleBubbleT = nibbleFish ? U.rand(0.22, 0.42) : U.rand(0.55, 1.05);
-          if (!E.reduceMotion) {
+          if (!red) {
             if (nibbleFish) spawnBubble(nibbleFish.x, nibbleFish.y + 0.05, nibbleFish.z, 1);
             else spawnBubble(HOLE.x + U.rand(-1.8, 1.8), WATER_Y + 0.12, HOLE.z + U.rand(-1.8, 1.2), 1);
           }
         }
-        for (let i = 0; i < ripples.length; i++) { const r = ripples[i]; if (r.t >= 1) continue; r.t = Math.min(1, r.t + dt / 0.9); r.m.scale.setScalar(0.6 + r.t * 1.6); r.m.material.opacity = (1 - r.t) * 0.75; if (r.t >= 1) r.m.visible = false; }
-        if (peek.visible) peekTail.rotation.y = Math.sin(t * 9) * 0.5 * Math.max(0, Math.sin(t * 0.8));
-        if (gold.mode === "cross" && Math.random() < dt * 14) burst(gold.x, ICE_Y + 0.1, gold.z, 1, "sparkle");
+        idleEmberT -= dt;
+        if (idleEmberT <= 0) {
+          idleEmberT = isLite() ? U.rand(1.1, 1.7) : U.rand(0.55, 1.05);
+          if (!red && !calm) burst(LANTERN.x, 0.68, LANTERN.z, 1, "ember");
+        }
+        for (let i = 0; i < ripples.length; i++) { const r = ripples[i]; if (r.t >= 1) continue; r.t = Math.min(1, r.t + dt / 0.9); r.m.scale.setScalar(0.6 + r.t * 1.6); r.m.material.opacity = (1 - r.t) * (calm ? 0.55 : 0.78); if (r.t >= 1) r.m.visible = false; }
+        if (peek.visible) peekTail.rotation.y = Math.sin(t * (red ? 4 : 9)) * (red ? 0.25 : 0.5) * Math.max(0, Math.sin(t * 0.8));
+        // glistening droplets off a leaping fish + extra golden aurora trail on the golden fish/treasure
+        if (flyFish && flyFish.y > ICE_Y && !red) {
+          flyDropT -= dt;
+          if (flyDropT <= 0) {
+            flyDropT = isLite() ? 0.11 : 0.055;
+            burst(flyFish.x, flyFish.y, flyFish.z, 1, flyFish === gold ? AURORA_KINDS[(Math.random() * 3) | 0] : "splash");
+          }
+        }
+        if ((gold.mode === "cross" || gold.mode === "lure") && Math.random() < dt * (red ? 5 : isLite() ? 9 : 16)) {
+          burst(gold.x + U.rand(-0.35, 0.35), ICE_Y + U.rand(0.08, 0.42), gold.z + U.rand(-0.35, 0.35), 1, AURORA_KINDS[(Math.random() * 3) | 0]);
+        }
         if (biteWin > 0 && phase === "bite") { biteWin -= dt; if (biteWin <= 0) biteTimeout(); }
         if (phase === "nibble" && nibbleFish) { nibbleT -= dt; if (nibbleT <= 0) bite(); }
         updatePop(dt);
@@ -861,13 +1071,13 @@
       function onArrive(o) {
         if (o === gold) { reelGold(); return; }
         if (o !== chosen) return;
-        nibbleFish = o; nibbleT = young ? 0.65 : U.rand(0.65, 1.15);
-        if (lineState !== "down") { nibbleT += 0.35; }
-        setPhase("nibble"); sfx("tick");
+        nibbleFish = o; nibbleDur = young ? 0.65 : U.rand(0.65, 1.15); nibbleT = nibbleDur;
+        if (lineState !== "down") { nibbleDur += 0.35; nibbleT = nibbleDur; }
+        lastNibDip = -1; setPhase("nibble"); sfx("tick");
       }
       function bite() {
         if (lineState !== "down") { nibbleT = 0.3; return; }
-        setPhase("bite"); st.bites = (st.bites || 0) + 1; biteWin = young ? 4.0 : 3.0; biteSpr.visible = true; sfx("bump"); sfx("splash"); ripple(HOLE.x, HOLE.z); burst(HOLE.x, ICE_Y + 0.05, HOLE.z, 6, "splash"); actionsFor();
+        setPhase("bite"); st.bites = (st.bites || 0) + 1; biteWin = young ? 4.0 : 3.0; biteSpr.visible = true; sfx("bump"); sfx("splash"); ripple(HOLE.x, HOLE.z, 0xffe082); splashArc(HOLE.x, ICE_Y + 0.05, HOLE.z, KID.x, KID.z, 8); actionsFor();
       }
       function biteTimeout() {
         if (young || ++missed >= 2) { reel(); return; }      // two bites missed: it reels itself in
@@ -891,7 +1101,7 @@
         flyFish = o; o.tag.visible = false; pushIn();
         for (let i = 0; i < pool.length; i++) if (pool[i] !== o && pool[i].mode !== "off") { sendAway(pool[i]); pool[i].tag.visible = false; }
         await flyTo(o, BUCKET.x, 0.75, BUCKET.z, 1.15, 1.9, true);
-        flyFish = null; lineState = "up"; hideFish(o); peekBody.geometry = bodyGeoFor(o.col); peekTail.geometry = tailGeoFor(o.col); peek.visible = true;
+        flyFish = null; lineState = "up"; hideFish(o); peekBody.geometry = bodyGeoFor(o.col); peekTail.geometry = tailGeoFor(o.col); peek.visible = true; peekBounceT = 0;
         st.streak++;
         if (st.streak > st.bestStreak) st.bestStreak = st.streak;
         const isChar = !TEST && (Math.random() < 0.25 || (st.round >= 4 && !st.charCaught));
@@ -899,12 +1109,14 @@
         const species = isChar ? "Arctic Char" : SPECIES[o.i % SPECIES.length];
         const gain = ctx.gain(), plus = ctx.money(gain);   // paid when the answer was recorded; the char is only a prettier fish
         burst(BUCKET.x, 0.9, BUCKET.z, isChar ? 34 : 26, "sparkle");
+        if (isChar) burst(BUCKET.x, 1.0, BUCKET.z, 10, "auroraA");
         try {
           if (st.streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(st.streak);
           if (isChar && SD.A && SD.A.sfx && SD.A.sfx.goldenFlake) SD.A.sfx.goldenFlake();
           else { if (st.streak < 2) sfx("ding"); sfx("sparkle"); }
         } catch (e) {}
         kid.react("cheer");
+        triggerKidBounce(isChar || st.streak >= 3);
         st.caught++; st.coins += gain; chips(); coinPop(gain);
         const article = /^[aeiou]/i.test(species) ? "an" : "a";
         const msg = st.streak >= 3 && isChar ? `${st.streak}x Streak! Rare Arctic Char! ${plus}`
@@ -938,7 +1150,7 @@
         st.round++; chips(); chosen = null; nibbleFish = null; setPhase("card"); ctx.actions([]); highlight(null); pool.forEach((o) => { o.num = 0; });
         const ok = await ctx.askCard(cq);
         setPhase("reel");
-        burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 22, "splash"); ripple(HOLE.x, HOLE.z);
+        splashArc(HOLE.x, ICE_Y + 0.08, HOLE.z, BUCKET.x, BUCKET.z, 22); ripple(HOLE.x, HOLE.z);
         if (ok) {
           const o = U.pick(pool);
           startFish(o, null, [HOLE.x, HOLE.z]); o.x = HOLE.x; o.z = HOLE.z;   // straight up from the hole
@@ -962,7 +1174,7 @@
         q.picked = o.ans;
         try { ctx.Q.record(q, ok, ms); } catch (e) { console.error(e); }
         try { if (SD.A && SD.A.sfx && SD.A.sfx.splash) SD.A.sfx.splash(); } catch (e) {}
-        burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 22, "splash"); ripple(HOLE.x, HOLE.z);
+        splashArc(HOLE.x, ICE_Y + 0.08, HOLE.z, BUCKET.x, BUCKET.z, 24); ripple(HOLE.x, HOLE.z);
         if (ok) {
           await landFish(o, o.ans.text);
         } else {
@@ -1018,16 +1230,19 @@
       function reelGold() {
         setPhase("goldreel"); flyFish = gold; gold.tag.visible = false; pushIn();
         try { if (SD.A && SD.A.sfx && SD.A.sfx.splash) SD.A.sfx.splash(); } catch (e) {}
-        burst(HOLE.x, ICE_Y + 0.1, HOLE.z, 24, "splash"); ripple(HOLE.x, HOLE.z);
+        splashArc(HOLE.x, ICE_Y + 0.08, HOLE.z, BUCKET.x, BUCKET.z, 26); burst(HOLE.x, ICE_Y + 0.14, HOLE.z, 12, "auroraA"); ripple(HOLE.x, HOLE.z, 0xffe082);
         const isTreasure = goldKind === "treasure";
         flyTo(gold, BUCKET.x, 0.75, BUCKET.z, 1.2, 3.0, true).then(() => {
           flyFish = null; lineState = "up"; hideFish(gold);
           if (isTreasure) treasureCaught = true;
-          else { goldCaught = true; peekBody.geometry = bodyGeoFor(GOLD); peekTail.geometry = tailGeoFor(GOLD); peek.visible = true; }
-          burst(BUCKET.x, 1.0, BUCKET.z, 40, "sparkle");
+          else { goldCaught = true; peekBody.geometry = bodyGeoFor(GOLD); peekTail.geometry = tailGeoFor(GOLD); peek.visible = true; peekBounceT = 0; }
+          burst(BUCKET.x, 1.0, BUCKET.z, 28, "sparkle");
+          burst(BUCKET.x, 1.1, BUCKET.z, 10, "auroraA");
+          burst(BUCKET.x, 1.1, BUCKET.z, 8, "auroraC");
           try { if (SD.A && SD.A.sfx && SD.A.sfx.goldenFlake) SD.A.sfx.goldenFlake(); } catch (e) {}
           sfx("cheer"); sfx("sparkle");
           if (kid.emote) kid.emote("cheer"); else kid.react("cheer");
+          triggerKidBounce(true);
           ctx.pickup(isTreasure ? "treasure" : "trout");
           ctx.banner(isTreasure ? "Sunken Treasure! What a find!" : "Golden Trout! What a catch!", 2600, true);
           return ctx.wait(1.7);
@@ -1100,6 +1315,45 @@
         else if ((phase === "choose") && lineState === "up") { toScr(HOLE.x, ICE_Y, HOLE.z); const sx = scr.x, sy = scr.y; if (Math.hypot(sx - e.x, sy - e.y) < R * 1.2) { dropLine(); ctx.actions([]); } }
       });
 
+      // Clean up transient/hidden session resources on exit; static backdrop in E.world stays visible behind results and is freed by E.clearWorld()
+      const disposeMatOnly = (m) => { if (m && !(m.userData && m.userData.shared) && m.dispose) m.dispose(); };
+      const disposeOwnTex = (t) => { if (t && t !== haloTex && !(t.userData && t.userData.shared) && t.dispose) t.dispose(); };
+      const disposeNode = (obj) => {
+        if (!obj) return;
+        if (obj.parent) obj.parent.remove(obj);
+        if (obj.geometry && !(obj.geometry.userData && obj.geometry.userData.shared) && obj.geometry.dispose) obj.geometry.dispose();
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (let i = 0; i < mats.length; i++) {
+            const m = mats[i];
+            if (!m || (m.userData && m.userData.shared)) continue;
+            disposeOwnTex(m.map);
+            disposeMatOnly(m);
+          }
+        }
+      };
+      ctx.fishCleanup = () => {
+        tweens.length = 0;
+        standUp();
+        for (let i = 0; i < all.length; i++) {
+          const o = all[i];
+          disposeNode(o.tag);
+          if (o.glow && o.glow.parent) o.glow.parent.remove(o.glow);
+          if (o.glow) disposeMatOnly(o.glow.material);
+          if (o.g && o.g.parent) o.g.parent.remove(o.g);
+          disposeMatOnly(o.mat);
+          if (o.tex) disposeOwnTex(o.tex);
+        }
+        if (oldBoot.parent) oldBoot.parent.remove(oldBoot);
+        disposeMatOnly(oldBoot.material);
+        disposeNode(biteSpr);
+        disposeNode(line);
+        disposeNode(pts);
+        disposeNode(pop);
+        for (let i = 0; i < ripples.length; i++) disposeNode(ripples[i].m);
+        for (const k in popTex) { disposeOwnTex(popTex[k]); delete popTex[k]; }
+      };
+
       if (TEST) {
         TEST.where = (which) => {
           const o = which === "gold" ? gold : pool.find((f) => f.ans && f.mode !== "off" && f.mode !== "away" && !!f.ans.correct === !!which);
@@ -1151,7 +1405,8 @@
     exit(ctx) {
       if (ctx.offKeys) ctx.offKeys();
       document.body.classList.remove("sd-fishing");
-      if (ctx.restoreKid) ctx.restoreKid();
+      if (ctx.fishCleanup) { ctx.fishCleanup(); ctx.fishCleanup = null; }
+      else if (ctx.restoreKid) ctx.restoreKid();
       if (window.SD_FISH_TEST) window.SD_FISH_TEST.where = null;
     }
   });

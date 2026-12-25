@@ -607,9 +607,113 @@
       cabinGrp.add(new THREE.Mesh(bake(THREE, cabinParts), vmat));
       cabinGrp.add(new THREE.Mesh(bake(THREE, cabinLights), glowBasicMat));
 
-      const cabinSmoke = S.smoke(0.95, 4.4);
-      cabinSmoke.position.set(-2.4, 7.0, -0.8);
-      cabinGrp.add(cabinSmoke);
+      // Helper: build vertex-colored additive glow quads (0 textures, WebGL1-safe)
+      function pushGlowQuad(pos, col, a, b, c, d, ca, cb, cc, cd) {
+        pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+        pos.push(a[0], a[1], a[2], c[0], c[1], c[2], d[0], d[1], d[2]);
+        col.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2]);
+        col.push(ca[0], ca[1], ca[2], cc[0], cc[1], cc[2], cd[0], cd[1], cd[2]);
+      }
+
+      // Welcoming glowing cabin window warmth halos + porch doorstep spill (1 draw call, 0 textures)
+      const cabinWarmthMat = new THREE.MeshBasicMaterial({
+        vertexColors: true, transparent: true, opacity: calm ? 0.30 : 0.34,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+      });
+      const cabinWarmthGeo = (() => {
+        const pos = [], col = [];
+        const Z0 = [0, 0, 0], MID = [0.95, 0.56, 0.16], HI = [1.0, 0.84, 0.45], DOOR = [1.0, 0.72, 0.32];
+        const addHalo = (cx, cy, cz, rx, ry, mid) => {
+          const steps = 10;
+          for (let i = 0; i < steps; i++) {
+            const a0 = (i / steps) * Math.PI * 2, a1 = ((i + 1) / steps) * Math.PI * 2;
+            pos.push(cx, cy, cz, cx + Math.cos(a0) * rx, cy + Math.sin(a0) * ry, cz, cx + Math.cos(a1) * rx, cy + Math.sin(a1) * ry, cz);
+            col.push(mid[0], mid[1], mid[2], 0, 0, 0, 0, 0, 0);
+          }
+        };
+        // Window hearthlight halos projecting gently beyond frames
+        [-2.25, 2.25].forEach((wx) => {
+          addHalo(wx, 2.0, 2.48, 1.85, 1.48, HI);
+          // Warm amber light spill onto snow / porch deck under each window
+          pushGlowQuad(pos, col,
+            [wx - 0.72, 0.41, 2.42], [wx + 0.72, 0.41, 2.42],
+            [wx + 1.38, 0.41, 4.95], [wx - 1.38, 0.41, 4.95],
+            MID, MID, Z0, Z0);
+        });
+        // Welcoming porch doorstep lantern glow
+        pushGlowQuad(pos, col,
+          [-0.95, 0.40, 2.44], [0.95, 0.40, 2.44],
+          [1.85, 0.40, 5.25], [-1.85, 0.40, 5.25],
+          DOOR, DOOR, Z0, Z0);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        g.computeBoundingSphere();
+        return g;
+      })();
+      const cabinWarmthMesh = new THREE.Mesh(cabinWarmthGeo, cabinWarmthMat);
+      cabinWarmthMesh.renderOrder = 2;
+      cabinGrp.add(cabinWarmthMesh);
+
+      // Curling hearth-tinted chimney wisps (replaces S.smoke: 0 extra draw calls, 0 textures, respects both reduceMotion & calmMode)
+      const CHIMNEY_N = E.lite ? 8 : 14;
+      const chimneyGeo = new THREE.BufferGeometry();
+      const chPos = new Float32Array(CHIMNEY_N * 3), chSeed = new Float32Array(CHIMNEY_N);
+      for (let i = 0; i < CHIMNEY_N; i++) chSeed[i] = i / CHIMNEY_N + ((i * 7) % 5) * 0.012;
+      chimneyGeo.setAttribute("position", new THREE.BufferAttribute(chPos, 3));
+      chimneyGeo.setAttribute("aSeed", new THREE.BufferAttribute(chSeed, 1));
+      const chimneyUniforms = {
+        uPhase: { value: 0 },
+        uScale: E.uPointScale || { value: 1000 },
+        uSize: { value: 1.05 },
+        uRise: { value: 4.8 },
+        uWindDir: { value: 1.0 }
+      };
+      const chimneyMat = new THREE.ShaderMaterial({
+        uniforms: chimneyUniforms,
+        transparent: true,
+        depthWrite: false,
+        vertexShader: [
+          "uniform float uPhase;",
+          "uniform float uScale;",
+          "uniform float uSize;",
+          "uniform float uRise;",
+          "uniform float uWindDir;",
+          "attribute float aSeed;",
+          "varying float vA;",
+          "varying float vK;",
+          "void main() {",
+          "  float k = fract(uPhase + aSeed);",
+          "  float sway = sin(k * 6.28318 + aSeed * 18.84) * (0.26 + 0.34 * k) * k;",
+          "  float curlZ = cos(k * 4.71239 + aSeed * 25.13) * 0.28 * k;",
+          "  vec3 p = vec3(sway + k * k * 1.75 * uWindDir, k * uRise, curlZ) * uSize;",
+          "  vec4 mv = modelViewMatrix * vec4(p, 1.0);",
+          "  gl_Position = projectionMatrix * mv;",
+          "  gl_PointSize = min(84.0, (0.48 + k * 1.85) * uSize * uScale / max(0.1, -mv.z));",
+          "  vA = smoothstep(0.0, 0.12, k) * (1.0 - k) * (1.0 - k) * 0.78;",
+          "  vK = k;",
+          "}"
+        ].join("\n"),
+        fragmentShader: [
+          "varying float vA;",
+          "varying float vK;",
+          "void main() {",
+          "  vec2 d = gl_PointCoord - 0.5;",
+          "  float r = length(d) * 2.0;",
+          "  float mask = smoothstep(1.0, 0.42, r) * vA;",
+          "  if (mask < 0.01) discard;",
+          "  vec3 warmCol = mix(vec3(1.0, 0.90, 0.74), vec3(0.84, 0.90, 0.98), smoothstep(0.0, 0.38, vK));",
+          "  vec3 col = mix(warmCol, vec3(1.0, 0.99, 0.98), smoothstep(0.35, -0.45, d.y));",
+          "  gl_FragColor = vec4(col, mask);",
+          "}"
+        ].join("\n")
+      });
+      const chimneyWisps = new THREE.Points(chimneyGeo, chimneyMat);
+      chimneyWisps.position.set(-2.4, 7.0, -0.8);
+      chimneyWisps.frustumCulled = false;
+      chimneyWisps.renderOrder = 4;
+      cabinGrp.add(chimneyWisps);
 
       const cabinSignTex = E.canvasTex(512, 192, (g) => drawCabinSign(g, 1, CABIN_NAMES[0]));
       cabinSignTex.anisotropy = ANISO;
@@ -732,6 +836,40 @@
       kid.poseHook = snowmobilePose;
       kid.update(0);
 
+      // Warm cozy snowmobile headlight beam accent (mounted on rig, 1 draw call, 0 textures, WebGL1-safe)
+      const headlightMat = new THREE.MeshBasicMaterial({
+        vertexColors: true, transparent: true, opacity: calm ? 0.18 : 0.22,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      });
+      const headlightGeo = (() => {
+        const pos = [], col = [];
+        const Z0 = [0, 0, 0], HOT = [1.0, 0.90, 0.62], MID = [0.98, 0.76, 0.36], SOFT = [0.85, 0.58, 0.22];
+        // Split center-bright ground beam fan from headlight nose (0, 0.475, 1.54) ahead onto snow
+        const zs = [1.58, 4.8, 8.6, 12.6];
+        const ys = [0.28, 0.14, 0.08, 0.06];
+        const hw = [0.24, 1.05, 2.05, 3.05];
+        const cc = [HOT, MID, SOFT, Z0];
+        const ec = [Z0, Z0, Z0, Z0];
+        for (let i = 0; i < zs.length - 1; i++) {
+          const z0 = zs[i], z1 = zs[i + 1], y0 = ys[i], y1 = ys[i + 1], w0 = hw[i], w1 = hw[i + 1];
+          // Left half fan
+          pushGlowQuad(pos, col, [-w0, y0, z0], [0, y0, z0], [0, y1, z1], [-w1, y1, z1], ec[i], cc[i], cc[i + 1], ec[i + 1]);
+          // Right half fan
+          pushGlowQuad(pos, col, [0, y0, z0], [w0, y0, z0], [w1, y1, z1], [0, y1, z1], cc[i], ec[i], ec[i + 1], cc[i + 1]);
+        }
+        // Subtle volumetric warm nose flare right off the headlamp lens
+        pushGlowQuad(pos, col, [-0.34, 0.49, 1.57], [0, 0.49, 1.57], [0, 0.40, 3.4], [-0.95, 0.40, 3.4], Z0, HOT, Z0, Z0);
+        pushGlowQuad(pos, col, [0, 0.49, 1.57], [0.34, 0.49, 1.57], [0.95, 0.40, 3.4], [0, 0.40, 3.4], HOT, Z0, Z0, Z0);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        g.computeBoundingSphere();
+        return g;
+      })();
+      const headlightMesh = new THREE.Mesh(headlightGeo, headlightMat);
+      headlightMesh.renderOrder = 3;
+      rig.add(headlightMesh);
+
       /* ----- 10. Snowmobile Tread + Dual Ski Ribbon Trail (1 draw call) ----- */
       const TR_N = 54, TR_SEG = 0.52;
       const trX = new Float32Array(TR_N), trZ = new Float32Array(TR_N);
@@ -807,6 +945,77 @@
       const spray = makePts(220, dotTex, 0.6, false); spray.pts.material.color.setHex(0xe2eefc);
       const puff = makePts(90, dotTex, 1.15, false); puff.pts.material.color.setHex(0xf2f7ff);
       const spark = makePts(200, starTex, 0.65, true);
+
+      // Twin snowmobile ski-track powder roostertails (pooled, zero per-frame allocations, reuses dotTex)
+      const ROOSTER_N = E.lite ? 96 : 168;
+      const roosterGeo = new THREE.BufferGeometry();
+      const roosterPos = new Float32Array(ROOSTER_N * 3), roosterCol = new Float32Array(ROOSTER_N * 3).fill(1);
+      for (let i = 0; i < ROOSTER_N; i++) roosterPos[i * 3 + 1] = -9999;
+      roosterGeo.setAttribute("position", new THREE.BufferAttribute(roosterPos, 3));
+      roosterGeo.setAttribute("color", new THREE.BufferAttribute(roosterCol, 3));
+      const roosterMat = new THREE.PointsMaterial({ size: 0.82, map: dotTex, transparent: true, opacity: 0.92, depthWrite: false, vertexColors: true, alphaTest: 0.03 });
+      const roosterPts = new THREE.Points(roosterGeo, roosterMat);
+      roosterPts.frustumCulled = false;
+      ctx.add(roosterPts);
+      const rooster = {
+        pts: roosterPts, geo: roosterGeo, mat: roosterMat, pos: roosterPos, col: roosterCol,
+        vel: new Float32Array(ROOSTER_N * 3), life: new Float32Array(ROOSTER_N), maxLife: new Float32Array(ROOSTER_N),
+        boostTint: new Uint8Array(ROOSTER_N), n: ROOSTER_N, i: 0
+      };
+      function emitRooster(x, y, z, vx0, vy0, vz0, life, warm) {
+        const i = rooster.i; rooster.i = (i + 1) % rooster.n;
+        const j = i * 3;
+        rooster.pos[j] = x; rooster.pos[j + 1] = y; rooster.pos[j + 2] = z;
+        rooster.vel[j] = vx0; rooster.vel[j + 1] = vy0; rooster.vel[j + 2] = vz0;
+        rooster.life[i] = life; rooster.maxLife[i] = life; rooster.boostTint[i] = warm ? 1 : 0;
+        rooster.col[j] = warm ? 1.0 : 0.98;
+        rooster.col[j + 1] = warm ? 0.93 : 0.99;
+        rooster.col[j + 2] = warm ? 0.72 : 1.0;
+      }
+      function emitRoosterPair(cx, baseY, cz, steerVx, speed, isBoost, burstScale) {
+        const sc = burstScale == null ? 1 : burstScale;
+        const damp = calm ? 0.52 : 1.0;
+        for (let k = 0; k < 2; k++) {
+          const s = k === 0 ? -1 : 1;
+          const isOuter = Math.abs(steerVx) > 1.2 && ((steerVx > 0 && s < 0) || (steerVx < 0 && s > 0));
+          const carve = isOuter ? U.clamp(Math.abs(steerVx) / 10, 0, 1.35) : U.clamp(Math.abs(steerVx) / 22, 0, 0.45);
+          const ox = s * (0.68 + U.rand(-0.08, 0.08));
+          const fanX = s * (U.rand(0.95, 2.35) + carve * 2.5) * sc * damp;
+          const fanY = (U.rand(1.9, 3.85) + speed * 0.055 + carve * 1.45 + (isBoost ? 0.9 : 0)) * sc * damp;
+          const fanZ = U.rand(0.75, 2.4) * sc;
+          const life = U.rand(0.28, 0.52) * (isOuter ? 1.15 : 0.95);
+          emitRooster(cx + ox, baseY, cz + U.rand(0.35, 1.0), fanX, fanY, fanZ, life, isBoost && (rooster.i % 3 === 0));
+        }
+      }
+      function stepRooster(dt, grav, scroll, drag) {
+        const p = rooster.pos, v0 = rooster.vel, L = rooster.life, ML = rooster.maxLife, c = rooster.col, bt = rooster.boostTint;
+        const dk = Math.exp(-dt * drag);
+        for (let i = 0; i < rooster.n; i++) {
+          if (L[i] <= 0) continue;
+          L[i] -= dt;
+          const j = i * 3;
+          v0[j + 1] -= grav * dt; v0[j] *= dk; v0[j + 1] *= dk; v0[j + 2] *= dk;
+          p[j] += v0[j] * dt; p[j + 1] += (v0[j + 1] + scroll * K) * dt; p[j + 2] += (v0[j + 2] + scroll) * dt;
+          if (L[i] <= 0 || p[j + 2] > PZ + 5.2 || p[j + 1] < h(p[j + 2]) - 0.1) { L[i] = 0; p[j + 1] = -9999; continue; }
+          const age = 1 - L[i] / (ML[i] || 0.4);
+          if (bt[i]) { c[j] = 1.0; c[j + 1] = 0.92 - age * 0.22; c[j + 2] = 0.70 - age * 0.30; }
+          else { c[j] = 0.99 - age * 0.26; c[j + 1] = 1.0 - age * 0.14; c[j + 2] = 1.0 - age * 0.02; }
+        }
+        rooster.geo.attributes.position.needsUpdate = true;
+        rooster.geo.attributes.color.needsUpdate = true;
+      }
+
+      // Warm porch arrival glow (1 draw call only when visible for ~1s on parcel delivery, reuses dotTex)
+      const arrivalGlowGeo = new THREE.PlaneGeometry(1, 1);
+      const arrivalGlowMat = new THREE.MeshBasicMaterial({
+        map: dotTex, color: 0xffd27a, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      const arrivalGlow = new THREE.Mesh(arrivalGlowGeo, arrivalGlowMat);
+      arrivalGlow.visible = false;
+      arrivalGlow.renderOrder = 5;
+      ctx.add(arrivalGlow);
+      const arrivalFx = { active: false, t: 0, dur: 1.05, x: 0, yOff: 1.35, zOff: 2.65 };
 
       function emit(Pt, x, y, z, vx, vy, vz, life, r, g, b) {
         const i = Pt.i; Pt.i = (i + 1) % Pt.n;
@@ -961,6 +1170,9 @@
       let v = 0, sx = 0, tx = 0, vx = 0, hopY = 0, hopV = 0;
       let boostT = 0, turboFuel = 0.5, fovKick = 0, shake = 0;
       let snowOff = 0, trailOff = 0, sprayAcc = 0, boostAcc = 0, confAcc = 0;
+      let roosterAcc = 0, parcelSparkAcc = 0, cabinWarmthFlare = 0;
+      let prevVx = 0, driftRoll = 0, driftRollV = 0, driftYaw = 0, camBank = 0;
+      let squashY = 1, squashV = 0, prevHopY = 0, prevHopV = 0;
       let dist = 0, nextEvt = 20, lastLineX = 99;
       let stopI = 0, nextAskT = 8.5, askT = 0, rowZ = 0, cabinZ = SPAWN_Z, rowT = 0, stopSide = 1, deliverBtnShown = false;
       let q = null, ans = null, nAns = 0, rightLane = 0;
@@ -1222,11 +1434,14 @@
 
         flyParcel.active = true;
         flyParcel.t = 0;
+        parcelSparkAcc = 0;
         flyParcel.x0 = sx; flyParcel.y0 = h(PZ) + 0.9; flyParcel.z0 = PZ - 0.6;
         flyParcel.x1 = cabinGrp.position.x - stopSide * 1.4;
         flyParcel.y1 = h(cabinGrp.position.z) + 1.25;
         flyParcel.z1 = cabinGrp.position.z + 2.6;
+        flyParcelMesh.scale.setScalar(0.82);
         flyParcelMesh.visible = true;
+        puffBurst(sx, h(PZ) + 0.72, PZ - 0.35, calm ? 3 : 6, 1.5);
       }
 
       /** Right answer (already paid when it was recorded): turbo and a happy neighbor. */
@@ -1341,6 +1556,8 @@
         const x = sx, z = PZ - 0.8;
         kid.place(x, z, Math.PI);
         kid.root.position.y = h(z);
+        rig.scale.set(1, 1, 1);
+        headlightMesh.visible = false;
         if (cheer) kid.react("cheer");
       }
 
@@ -1361,6 +1578,8 @@
         for (const c of clusters) c.m.position.set(c.x, h(c.z), c.z);
         rig.position.set(sx, h(PZ), PZ);
         rig.rotation.set(SLOPE, Math.PI, 0);
+        rig.scale.set(1, 1, 1);
+        headlightMesh.visible = true;
         stepEdge(0);
         syncInstanced();
         E.snow.position.set(0, h(PZ) - 6, PZ - 10);
@@ -1487,8 +1706,11 @@
             d.hit = true;
             d.squash = 0.2;
             driftsPlowed++;
-            hopV = Math.max(hopV, 3.3);
-            puffBurst(d.x, h(PZ) + 0.45, PZ - 0.5, 22, 3.2);
+            hopV = Math.max(hopV, 3.6);
+            squashY = Math.max(squashY, calm ? 1.05 : 1.18);
+            squashV = calm ? 0.2 : 0.9;
+            puffBurst(d.x, h(PZ) + 0.45, PZ - 0.5, calm ? 10 : 22, 3.2);
+            emitRoosterPair(sx, h(PZ) + 0.16, PZ + 0.2, vx, v, boostT > 0, 1.35);
             sfx("snowPack", "crunch");
             shake = Math.max(shake, calm ? 0 : 0.16);
           }
@@ -1526,6 +1748,8 @@
             boostT = Math.max(boostT, 2.35);
             turboFuel = Math.min(1, turboFuel + 0.45);
             fovKick = Math.max(fovKick, 0.9);
+            squashY = calm ? 0.96 : 0.86;
+            squashV = calm ? 0.7 : 2.6;
             shake = Math.max(shake, calm ? 0 : 0.22);
             sfx("boost", "whoosh");
             sparkBurst(sx, h(PZ) + 0.75, PZ, 18, 5.2);
@@ -1601,15 +1825,27 @@
           if (rs === "after" && !alive && (!cabinGrp.visible || cabinZ > PZ + 4)) rs = "idle";
         }
         // Keep visible cabin scrolling naturally down the trail past the rider & camera
+        if (cabinWarmthFlare > 0) cabinWarmthFlare = Math.max(0, cabinWarmthFlare - dt * 0.85);
         if (cabinGrp.visible) {
           if (rs === "ask") cabinZ = rowZ - 4;
           else cabinZ += dz;
           cabinGrp.position.set(stopSide * 15.2, h(cabinZ) - Math.max(0, cabinZ - PZ - 2) * 0.12, cabinZ);
           if (cabinZ > KILL_Z + 14) cabinGrp.visible = false;
-          else if (neighbor) neighbor.update(dt);
+          else {
+            if (neighbor) neighbor.update(dt);
+            // Welcoming glowing cabin window hearth breathing + curling chimney wisps (reduceMotion & calmMode safe)
+            if (!calm) {
+              chimneyUniforms.uPhase.value = (chimneyUniforms.uPhase.value + dt * 0.22) % 1;
+              chimneyUniforms.uWindDir.value = stopSide > 0 ? 1.0 : -1.0;
+              const flicker = 0.30 + Math.sin(T * 2.1) * 0.045 + Math.sin(T * 5.3) * 0.022;
+              cabinWarmthMat.opacity = Math.min(0.66, flicker + cabinWarmthFlare * 0.22);
+            } else {
+              cabinWarmthMat.opacity = 0.30 + cabinWarmthFlare * 0.10;
+            }
+          }
         }
 
-        // Flying delivered cocoa parcel arc animation
+        // Sparkling flying delivered cocoa parcel arc animation + warm arrival glow
         if (flyParcel.active) {
           flyParcel.z1 = cabinZ + 2.6;
           flyParcel.y1 = h(cabinZ) + 1.25;
@@ -1617,16 +1853,49 @@
           if (flyParcel.t >= 1) {
             flyParcel.active = false;
             flyParcelMesh.visible = false;
-            sparkBurst(flyParcel.x1, flyParcel.y1 + 0.3, flyParcel.z1, 16, 4.0);
+            flyParcelMesh.scale.setScalar(0.82);
+            sparkBurst(flyParcel.x1, flyParcel.y1 + 0.3, flyParcel.z1, calm ? 10 : 22, 4.4);
+            puffBurst(flyParcel.x1, flyParcel.y1 + 0.05, flyParcel.z1, calm ? 4 : 8, 1.8);
+            cabinWarmthFlare = 1.0;
+            arrivalFx.active = true;
+            arrivalFx.t = 0;
+            arrivalFx.x = flyParcel.x1;
+            arrivalFx.yOff = 1.45;
+            arrivalFx.zOff = 2.65;
+            arrivalGlow.visible = true;
           } else {
             const u = flyParcel.t;
-            const arc = Math.sin(u * Math.PI) * 3.4;
-            flyParcelMesh.position.set(
-              U.lerp(flyParcel.x0, flyParcel.x1, u),
-              U.lerp(flyParcel.y0, flyParcel.y1, u) + arc,
-              U.lerp(flyParcel.z0, flyParcel.z1, u)
-            );
-            flyParcelMesh.rotation.set(u * 4, u * 7, 0);
+            const ease = u * u * (3 - 2 * u);
+            const arc = Math.sin(u * Math.PI) * (calm ? 2.6 : 4.1);
+            const px = U.lerp(flyParcel.x0, flyParcel.x1, ease);
+            const py = U.lerp(flyParcel.y0, flyParcel.y1, ease) + arc;
+            const pz = U.lerp(flyParcel.z0, flyParcel.z1, ease);
+            flyParcelMesh.position.set(px, py, pz);
+            flyParcelMesh.rotation.set(u * 4.5, u * 7.8, Math.sin(u * Math.PI) * 0.35);
+            const pop = 0.82 * (1 + Math.sin(u * Math.PI) * (calm ? 0.14 : 0.38));
+            flyParcelMesh.scale.setScalar(pop);
+            // Sparkling comet trail reusing pooled spark buffer (zero allocs)
+            parcelSparkAcc += dt * (E.lite ? 20 : calm ? 14 : 44);
+            while (parcelSparkAcc >= 1) {
+              parcelSparkAcc -= 1;
+              const sc = SPARK_C[spark.i % 3 === 0 ? 0 : (spark.i % 3 === 1 ? 3 : 1)];
+              emit(spark, px + U.rand(-0.22, 0.22), py + U.rand(-0.18, 0.22), pz + U.rand(-0.18, 0.18),
+                U.rand(-0.85, 0.85), U.rand(-0.25, 1.15), U.rand(-0.65, 0.65), U.rand(0.28, 0.56), sc[0], sc[1], sc[2]);
+            }
+          }
+        }
+        if (arrivalFx.active) {
+          arrivalFx.t += dt / arrivalFx.dur;
+          if (arrivalFx.t >= 1 || !cabinGrp.visible) {
+            arrivalFx.active = false;
+            arrivalGlow.visible = false;
+          } else {
+            const u = arrivalFx.t;
+            arrivalGlow.position.set(arrivalFx.x, h(cabinZ) + arrivalFx.yOff, cabinZ + arrivalFx.zOff);
+            arrivalGlow.quaternion.copy(E.camera.quaternion);
+            const sc = 0.9 + Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.5) * 4.8;
+            arrivalGlow.scale.setScalar(sc);
+            arrivalGlowMat.opacity = Math.sin(Math.pow(u, 0.68) * Math.PI) * (calm ? 0.42 : 0.86);
           }
         }
 
@@ -1668,8 +1937,9 @@
           if (finT >= 2.8) { end(); return; }
         }
 
-        // Spray & Turbo Boost Sparkle Trail
+        // Spray, Twin Ski-Track Roostertails & Turbo Boost Sparkle Trail
         const steer = Math.abs(vx);
+        const isBoost = boostT > 0 && phase === "run";
         sprayAcc += dt * (v > 1 ? 14 + v * 1.8 + steer * 12 + (boostT > 0 ? 30 : 0) : 0);
         while (sprayAcc >= 1) {
           sprayAcc -= 1;
@@ -1677,27 +1947,71 @@
           const kick = steer > 1.5 ? steer * U.rand(0.2, 0.45) : 0;
           emit(spray, sx + s * 0.38, h(PZ) + 0.14, PZ + U.rand(0.8, 1.5), s * (U.rand(0.6, 2.2) + kick), U.rand(1.8, 3.8) + v * 0.04, U.rand(0.6, 2.6), U.rand(0.24, 0.46));
         }
-        if (boostT > 0 && phase === "run") {
-          boostAcc += dt * 52;
+        const roosterRate = (v > 1.2 && hopY <= 0.15)
+          ? (10 + v * 0.85 + steer * 2.2 + (isBoost ? 10 : 0)) * (E.lite ? 0.5 : 1) * (calm ? 0.38 : 1)
+          : 0;
+        roosterAcc += dt * roosterRate;
+        while (roosterAcc >= 1) {
+          roosterAcc -= 1;
+          emitRoosterPair(sx, h(PZ) + 0.14, PZ, vx, v, isBoost, 1.0);
+        }
+        if (isBoost) {
+          boostAcc += dt * (E.lite ? 28 : 52);
           while (boostAcc >= 1) {
             boostAcc -= 1;
             const c = SPARK_C[(Math.random() * 5) | 0];
             emit(spark, sx + U.rand(-0.4, 0.4), h(PZ) + 0.35 + U.rand(0, 0.6), PZ + 1.35, U.rand(-1.2, 1.2), U.rand(1.0, 2.6), U.rand(0.5, 2.5), U.rand(0.4, 0.7), c[0], c[1], c[2]);
           }
         }
+        // Jump landing detection: snappy squash-stretch spring + twin powder burst!
+        if (prevHopY > 0 && hopY <= 0 && mounted) {
+          const impact = U.clamp(Math.abs(prevHopV) / 5.5, 0.35, 1.0);
+          squashY = 1 - (calm ? 0.06 : 0.25) * impact;
+          squashV = (calm ? 0.9 : 3.2) * impact;
+          const burstN = calm ? 5 : Math.round(10 + impact * 10);
+          puffBurst(sx - 0.65, h(PZ) + 0.18, PZ + 0.25, Math.ceil(burstN * 0.5), 2.5 + impact);
+          puffBurst(sx + 0.65, h(PZ) + 0.18, PZ + 0.25, Math.ceil(burstN * 0.5), 2.5 + impact);
+          for (let b = 0; b < (calm ? 2 : 5); b++) emitRoosterPair(sx, h(PZ) + 0.16, PZ + 0.2, vx, v, isBoost, 1.2 + impact * 0.45);
+          sfx("snowPack", "crunch");
+          shake = Math.max(shake, calm ? 0 : 0.16 * impact);
+        }
+        prevHopY = hopY;
+        prevHopV = hopV;
+
         stepPts(spray, dt, 14, v, 0.5);
+        stepRooster(dt, 11.5, v * 0.96, 1.15);
         stepPts(puff, dt, 2.5, v, 2.0);
         stepPts(spark, dt, 4, v * 0.6, 1.2);
         stepTrail(dz, sx);
 
-        // Rider Rig Update
-        const roll = U.clamp(vx * 0.022, -0.22, 0.22);
+        // Rider Rig Update: Dynamic drift banking + squash-stretch spring + warm headlight beam pulse
+        const dtS = Math.min(dt, 0.05);
+        const steerAccel = U.clamp((vx - prevVx) / Math.max(dt, 0.008), -40, 40);
+        prevVx = vx;
+        const targetRoll = U.clamp(vx * (calm ? 0.011 : 0.029), calm ? -0.12 : -0.34, calm ? 0.12 : 0.34);
+        driftRollV += ((targetRoll - driftRoll) * 68 + steerAccel * (calm ? 0.0005 : 0.0022) - driftRollV * 11) * dtS;
+        driftRoll = U.clamp(driftRoll + driftRollV * dtS, -0.4, 0.4);
+        const driftMag = U.clamp((steer - 2.0) / 10.0, 0, 1);
+        const yawSign = vx > 0 ? 1 : (vx < 0 ? -1 : 0);
+        const targetYaw = U.clamp(vx * (calm ? 0.012 : 0.028) + driftMag * yawSign * (calm ? 0.02 : 0.075), calm ? -0.12 : -0.34, calm ? 0.12 : 0.34);
+        driftYaw += (targetYaw - driftYaw) * Math.min(1, dtS * 10);
+
+        squashV += ((1 - squashY) * 190 - squashV * 13) * dtS;
+        squashY = U.clamp(squashY + squashV * dtS, 0.68, 1.32);
+        const sqXZ = 1 / Math.sqrt(squashY);
+        const carveDip = hopY <= 0 && !calm ? -driftMag * 0.045 : 0;
         const engineVib = phase === "run" && !calm ? Math.sin(T * 26) * 0.014 : 0;
-        rig.position.set(sx, h(PZ) + hopY + engineVib, PZ);
-        rig.rotation.set(SLOPE - hopV * 0.012, Math.PI - U.clamp(vx * 0.025, -0.24, 0.24), roll);
-        lean = roll * 1.1;
-        look = -vx * 0.022;
-        fwd = boostT > 0 ? 0.2 : 0.06;
+        rig.position.set(sx, h(PZ) + hopY + carveDip + engineVib, PZ);
+        rig.rotation.set(SLOPE - hopV * 0.022 - (isBoost ? 0.032 : 0), Math.PI - driftYaw, driftRoll);
+        if (mounted) rig.scale.set(sqXZ, squashY, sqXZ);
+        lean = driftRoll * 1.25;
+        look = -vx * 0.028;
+        fwd = isBoost ? 0.24 : 0.06;
+        if (headlightMesh.visible) {
+          const breathe = calm ? 0 : Math.sin(T * 3.1) * 0.025;
+          headlightMat.opacity = phase === "run" ? (isBoost ? 0.33 : 0.22) + breathe : 0.14 + breathe * 0.5;
+          headlightMesh.scale.z = isBoost && !calm ? 1.18 : 1.0;
+        }
 
         // Camera Framing
         const sp = U.clamp((v - CRUISE) / (BOOST - CRUISE), -1, 1);
@@ -1731,8 +2045,9 @@
         camL[0] = cl.x; camL[1] = cl.y; camL[2] = cl.z;
         E.setCamera(camP, camL, true);
 
-        const bank = phase === "run" ? U.clamp(vx * 0.01, -0.1, 0.1) * (calm ? 0.25 : 1) : 0;
-        E.camera.up.set(Math.sin(bank), Math.cos(bank), 0);
+        const bankGoal = phase === "run" ? U.clamp(vx * 0.011, -0.095, 0.095) * (calm ? 0.25 : 1) : 0;
+        camBank += (bankGoal - camBank) * Math.min(1, dtS * 9);
+        E.camera.up.set(Math.sin(camBank), Math.cos(camBank), 0);
         fovKick = Math.max(0, fovKick - dt * 1.3);
         const fGoal = phase === "intro" ? baseFov : phase === "finish" ? 56 : U.clamp(58 + Math.max(0, v - CRUISE) / (BOOST - CRUISE) * (calm ? 4 : 9) + fovKick * 3.5, 56, 72);
         fov += (fGoal - fov) * Math.min(1, dt * 4);
@@ -1754,6 +2069,18 @@
         if (A.rideAudio) A.rideAudio(null, 0);
         if (A.ambient) A.ambient(null, 0);
         dismount(false);
+        rig.scale.set(1, 1, 1);
+        [
+          [roosterPts, roosterGeo, roosterMat],
+          [headlightMesh, headlightGeo, headlightMat],
+          [arrivalGlow, arrivalGlowGeo, arrivalGlowMat],
+          [cabinWarmthMesh, cabinWarmthGeo, cabinWarmthMat],
+          [chimneyWisps, chimneyGeo, chimneyMat]
+        ].forEach(([obj, geo, mat]) => {
+          if (obj && obj.parent) obj.parent.remove(obj);
+          if (geo && geo.dispose) geo.dispose();
+          if (mat && mat.dispose) mat.dispose();
+        });
         E.camera.up.set(0, 1, 0);
         E.camera.fov = baseFov;
         E.camera.updateProjectionMatrix();
