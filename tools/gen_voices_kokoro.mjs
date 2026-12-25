@@ -421,6 +421,29 @@ const UI_PROMPTS = {
   m10_mailbox: "Mailbox",
   m10_weather: "Weather",
   m10_comfort: "Comfort",
+
+  // M11/M12 UI titles & labels (single narrator voice af_heart)
+  m12_village_events_finds: "Village Events and Little Finds",
+  m12_events_finds: "Events and Finds",
+  m12_snow_festival: "Snow Festival",
+  m12_heart_lights: "Heart Lights",
+  m12_kindness_week: "Kindness Week",
+  m12_hundredth_day: "Hundredth Day",
+  m12_winter_lights: "Winter Lights",
+  m12_snowball_meadow: "Snowball Meadow",
+  m12_gingerbread_house: "Gingerbread House",
+  m12_alpine_log_lodge: "Alpine Log Lodge",
+  m12_starry_observatory: "Starry Observatory",
+  m12_pine_treehouse: "Pine Treehouse",
+  m12_geared_clock: "Geared Clock",
+  m12_coins_bills: "Coins and Bills",
+  m12_array_grid: "Array Grid",
+  m12_fraction_circles: "Fraction Circles",
+  m12_badges_projects: "Badges and Projects",
+  m12_skill_badges: "Skill Badges",
+  m12_street_projects: "Street Projects",
+  m12_travel_stunts: "Travel Stunts",
+  m12_founder_crown: "Founder Crown",
 };
 
 const TOWN_PROMPTS = {

@@ -397,3 +397,63 @@ test("M8/M9/M10 UI titles & labels resolve via SD.TTS.findPhrase using af_heart 
     `assets/audio/voices/ exceeds 15 MB ceiling: ${totalBytes} B`
   );
 });
+
+test("M11/M12 UI titles & labels resolve via SD.TTS.findPhrase using af_heart narrator voice", async () => {
+  const { win, manifest } = loadTtsContext();
+  await win.SD.TTS.loadQIndex();
+  await new Promise((r) => setTimeout(r, 30));
+  const TTS = win.SD.TTS;
+
+  const m12Phrases = [
+    "Village Events and Little Finds",
+    "Events and Finds",
+    "Snow Festival",
+    "Heart Lights",
+    "Kindness Week",
+    "Hundredth Day",
+    "Winter Lights",
+    "Snowball Meadow",
+    "Gingerbread House",
+    "Alpine Log Lodge",
+    "Starry Observatory",
+    "Pine Treehouse",
+    "Geared Clock",
+    "Coins and Bills",
+    "Array Grid",
+    "Fraction Circles",
+    "Badges and Projects",
+    "Skill Badges",
+    "Street Projects",
+    "Travel Stunts",
+    "Founder Crown",
+    "Frost Wings",
+    "Galaxy Jetpack",
+    "Santa Coat",
+    "Wizard Hat",
+  ];
+
+  const missing = [];
+  for (const phrase of m12Phrases) {
+    const hit = TTS.findPhrase(phrase, "narrator");
+    if (!hit || !hit.path) {
+      missing.push(`NO MATCH: ${JSON.stringify(phrase)}`);
+      continue;
+    }
+    const abs = path.join(ROOT, hit.path);
+    if (!existsSync(abs) || statSync(abs).size <= 500) {
+      missing.push(`BAD CLIP for ${JSON.stringify(phrase)}: ${hit.path}`);
+      continue;
+    }
+    const meta = manifest.clips[hit.key] && manifest.clips[hit.key].narrator;
+    if (!meta || meta.voice !== "af_heart") {
+      missing.push(`WRONG VOICE for ${JSON.stringify(phrase)}: ${hit.key} -> ${meta && meta.voice}`);
+    }
+  }
+  assert.deepEqual(missing, [], `M11/M12 UI voice coverage failures:\n${missing.join("\n")}`);
+
+  const totalBytes = dirSize(VOICES_DIR);
+  assert.ok(
+    totalBytes <= MAX_VOICES_BYTES,
+    `assets/audio/voices/ exceeds 15 MB ceiling: ${totalBytes} B`
+  );
+});

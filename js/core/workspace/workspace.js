@@ -251,7 +251,24 @@
     s.id = "wsHighlightStyles";
     s.textContent = [
       ".ws-board[data-tool='highlight']{cursor:crosshair;}",
-      ".ws-tool[data-tool='highlight'] span,.ws-tool[data-tool='fracbars'] span,.ws-tool[data-tool='fraccircles'] span{font-size:11px;letter-spacing:-0.02em;}",
+      ".ws-tool[data-tool='highlight'] span,.ws-tool[data-tool='fracbars'] span,.ws-tool[data-tool='fraccircles'] span,.ws-tool[data-tool='tenframe'] span{font-size:10.5px;letter-spacing:-0.025em;}",
+      ".ws:not(.tall) .ws-rail{position:relative;width:124px;grid-auto-rows:48px;gap:4px;padding:0 4px 4px 0;scrollbar-width:thin;scrollbar-color:rgba(29,43,79,.48) rgba(29,43,79,.08);scroll-padding-bottom:26px;}",
+      ".ws:not(.tall) .ws-rail::-webkit-scrollbar,.ws.tall .ws-rail::-webkit-scrollbar{width:6px;height:6px;}",
+      ".ws:not(.tall) .ws-rail::-webkit-scrollbar-track,.ws.tall .ws-rail::-webkit-scrollbar-track{background:rgba(29,43,79,.08);border-radius:999px;}",
+      ".ws:not(.tall) .ws-rail::-webkit-scrollbar-thumb,.ws.tall .ws-rail::-webkit-scrollbar-thumb{background:rgba(29,43,79,.45);border-radius:999px;}",
+      ".ws:not(.tall) .ws-rail::-webkit-scrollbar-thumb:hover,.ws.tall .ws-rail::-webkit-scrollbar-thumb:hover{background:rgba(29,43,79,.72);}",
+      ".ws:not(.tall) .ws-tool{min-width:54px;padding:2px 1px;border-radius:12px;font-size:11.5px;line-height:1.05;gap:0;}",
+      ".ws:not(.tall) .ws-tool svg{width:21px;height:21px;}",
+      ".ws:not(.tall) .ws-dot{width:20px;height:20px;}",
+      ".ws.low .ws-rail{grid-auto-rows:44px;gap:3px;}",
+      ".ws.low .ws-tool svg{width:18px;height:18px;}",
+      "@media (max-height:640px){.ws:not(.tall) .ws-rail{grid-auto-rows:45px;gap:3px;}}",
+      "body.a11y-large .ws:not(.tall) .ws-tool,body.a11y-xlarge .ws:not(.tall) .ws-tool{font-size:14px;}",
+      ".ws.tall .ws-rail{scrollbar-width:thin;scrollbar-color:rgba(29,43,79,.48) rgba(29,43,79,.08);}",
+      ".ws-rail-more{display:none;grid-column:1 / -1;position:sticky;bottom:-4px;height:0;margin-top:-4px;overflow:visible;pointer-events:none;z-index:2;}",
+      ".ws:not(.tall) .ws-rail.has-more .ws-rail-more{display:flex;align-items:flex-end;justify-content:center;}",
+      ".ws-rail-more::before{content:'';position:absolute;left:0;right:0;bottom:0;height:26px;background:linear-gradient(180deg,rgba(220,236,251,0) 0%,rgba(220,236,251,.94) 72%);pointer-events:none;z-index:-1;}",
+      ".ws-rail-more span{display:inline-block;margin-bottom:1px;padding:1px 8px;border:1.5px solid var(--ink,#1d2b4f);border-radius:999px;background:rgba(255,255,255,.97);color:#1c5faf;font:700 10px/12px var(--display,Fredoka,sans-serif);letter-spacing:.01em;box-shadow:0 2px 5px rgba(22,40,92,.22);}",
       ".ws.ws-docked:not(.tall) .ws-pic.read{width:26vw;min-width:250px;}",
       ".ws-hi-bar{position:absolute;z-index:2;left:8px;top:calc(var(--st,0px) + 8px);display:flex;align-items:center;gap:6px;padding:4px 8px;border:2.5px solid var(--ink,#1d2b4f);border-radius:999px;background:rgba(255,255,255,.95);box-shadow:0 4px 14px rgba(22,40,92,.18);}",
       ".ws-hi-bar[hidden]{display:none !important;}",
@@ -649,6 +666,15 @@
       const b = tool(id, label, icon, () => { if (SD.MathTools) SD.MathTools.toggle(id); sync(); });
       b.setAttribute("aria-label", aria);
     });
+    ui.railMore = el("div", "ws-rail-more", "<span>▼ more</span>");
+    ui.railMore.setAttribute("aria-hidden", "true");
+    ui.rail.appendChild(ui.railMore);
+    ui.syncRailMore = () => {
+      if (!ui || !ui.rail) return;
+      const more = ui.rail.scrollHeight - ui.rail.scrollTop - ui.rail.clientHeight > 6;
+      ui.rail.classList.toggle("has-more", more);
+    };
+    ui.rail.addEventListener("scroll", ui.syncRailMore);
     ui.hiSwatches = HILITES.map(([name, rgba, dot], idx) => {
       const b = el("button", "ws-hi-swatch", `<i class="ws-hi-dot" style="background:${dot}" aria-hidden="true"></i><span>${name}</span>`);
       b.type = "button";
@@ -814,6 +840,7 @@
     rescan();
     const sig = [ui.say.hidden, said.length, padOn, ui.steps.hidden, ui.steps._h].join();
     if (sig !== ui.sig) { ui.sig = sig; cancelAnimationFrame(syncing); syncing = requestAnimationFrame(() => { if (o) layout(); }); }
+    if (ui.syncRailMore) ui.syncRailMore();
   }
 
   /** The question's steps over the work. solved: with their results; before that every number still to be found is a blank. */
@@ -964,6 +991,7 @@
     ui.scroll.hidden = sw <= view.w && sh <= view.h; ui.scroll.classList.toggle("sx", sw > view.w); ui.scroll.classList.toggle("sy", sh > view.h);
     // the speed numbers (?perf=1) lie at the foot of the work, away from every button
     const p = document.documentElement.style, a = ui.area.getBoundingClientRect(); p.setProperty("--ws-px", a.left + 8 + "px"); p.setProperty("--ws-pb", window.innerHeight - a.bottom + 8 + "px");
+    if (ui.syncRailMore) ui.syncRailMore();
     paint();
   }
   /** Bring the place being typed in into sight. */

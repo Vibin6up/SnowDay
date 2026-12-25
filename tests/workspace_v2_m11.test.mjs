@@ -385,13 +385,18 @@ test("L-33 Geared Clock: exact geared hour-hand angle, stepping/wrapping, Show T
   assert.equal(clkEl.innerHTML.includes("3:30"), false, "digital time hidden when toggle is OFF");
   assert.equal(document.getElementById("mtChip").textContent.includes("3:30"), false, "chip does not leak digital time");
 
-  // Steppable controls: -5m, -1m, +1m, +5m, +1h, Reset
+  // Steppable controls: -5m, -1m, +1m, +5m, +1h; single shared header Reset button (no duplicate inside body)
   assert.equal(clkEl.querySelector('[data-clk-step="-5"]') !== null, true);
   assert.equal(clkEl.querySelector('[data-clk-step="-1"]') !== null, true);
   assert.equal(clkEl.querySelector('[data-clk-step="1"]') !== null, true);
   assert.equal(clkEl.querySelector('[data-clk-step="5"]') !== null, true);
   assert.equal(clkEl.querySelector('[data-clk-step="60"]') !== null, true);
-  assert.equal(clkEl.querySelector('[data-clk-act="reset"]') !== null, true);
+  assert.equal(clkEl.querySelector('[data-clk-act="reset"]'), null, "no duplicate Reset button inside Geared Clock body");
+  const hdrReset = document.getElementById("mtClearMarksBtn");
+  assert.equal(hdrReset.hidden, false);
+  assert.equal(hdrReset.textContent, "Reset");
+  const dockResetBtns = document.getElementById("mathToolsDock").querySelectorAll("button").filter((b) => !b.hidden && b.textContent.trim() === "Reset");
+  assert.equal(dockResetBtns.length, 1, "exactly one Reset button visible on Geared Clock");
 
   clkEl.querySelector('[data-clk-step="5"]').click();
   clkEl.querySelector('[data-clk-step="1"]').click();
@@ -415,8 +420,8 @@ test("L-33 Geared Clock: exact geared hour-hand angle, stepping/wrapping, Show T
   assert.equal(clkEl.innerHTML.includes("11:57"), true);
   assert.equal(GRADE_LEAK.test(clkEl.textContent), false, "zero visible grade strings in Geared Clock");
 
-  // Reset restores 12:00 and hides time again
-  clkEl.querySelector('[data-clk-act="reset"]').click();
+  // Shared header Reset restores 12:00 and hides time again
+  hdrReset.click();
   st = MT.getClockState();
   assert.equal(st.hour, 12);
   assert.equal(st.minute, 0);
@@ -461,8 +466,14 @@ test("L-33 Coins & Bills Tray: add/remove, integer cents math, Clear, Show Total
   assert.equal(cnEl.innerHTML.includes("$6.40"), true);
   assert.equal(GRADE_LEAK.test(cnEl.textContent), false, "zero visible grade strings in Coins & Bills");
 
-  // Clear empties mat and hides total again
-  cnEl.querySelector('[data-cn-act="clear"]').click();
+  // Shared header Clear empties mat and hides total again (no duplicate Clear inside body)
+  assert.equal(cnEl.querySelector('[data-cn-act="clear"]'), null, "no duplicate Clear button inside Coins & Bills body");
+  const hdrClear = document.getElementById("mtClearMarksBtn");
+  assert.equal(hdrClear.hidden, false);
+  assert.equal(hdrClear.textContent, "Clear");
+  const dockClearBtns = document.getElementById("mathToolsDock").querySelectorAll("button").filter((b) => !b.hidden && b.textContent.trim() === "Clear");
+  assert.equal(dockClearBtns.length, 1, "exactly one Clear button visible on Coins & Bills");
+  hdrClear.click();
   st = MT.getCoinsState();
   assert.equal(st.count, 0);
   assert.equal(st.totalCents, 0);
@@ -514,6 +525,10 @@ test("L-33 Array & Area Grid: 10x10 cells, -/+ Rows/Cols, bracket labels, Show C
   assert.equal(arEl.innerHTML.includes("3 × 7 = 21"), true);
   assert.equal(GRADE_LEAK.test(arEl.textContent), false, "zero visible grade strings in Array Grid");
 
+  // Single shared header Reset button (no duplicate inside body)
+  const arrResetBtns = document.getElementById("mathToolsDock").querySelectorAll("button").filter((b) => !b.hidden && b.textContent.trim() === "Reset");
+  assert.equal(arrResetBtns.length, 1, "exactly one Reset button visible on Array Grid");
+
   // Reset
   MT.resetArrayGrid();
   assert.equal(MT.getArrayGridState().rows, 1);
@@ -561,6 +576,10 @@ test("L-33 Fraction Circles: 2,3,4,6,8,10,12 wedges, keyboard/click toggle, 2-ci
   assert.equal(st.equivalent, false);
 
   assert.equal(GRADE_LEAK.test(fcEl.textContent), false, "zero visible grade strings in Fraction Circles");
+
+  // Single shared header Clear button (no duplicate inside body)
+  const fcClearBtns = document.getElementById("mathToolsDock").querySelectorAll("button").filter((b) => !b.hidden && b.textContent.trim() === "Clear");
+  assert.equal(fcClearBtns.length, 1, "exactly one Clear button visible on Fraction Circles");
 
   // Clear
   MT.clearFractionCircles();
