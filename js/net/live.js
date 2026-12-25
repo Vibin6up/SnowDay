@@ -141,6 +141,9 @@
     const rng = mulberry32(seed);
     const count = (opts && opts.count !== undefined) ? opts.count : LOOP_NEIGHBORS;
     const grades = [1, 2, 2, 3, 3, 3, 4, 4, 5, 5];
+    const loopNames = ["Maple", "Pine", "Birch", "Clover", "Frosty", "Sunny", "Cedar", "Aspen", "Willow", "Pip"];
+    const loopRides = ["snowmobile", "skis", "boots", "skates", "snowboard", "boots", "skis", "boots", "reindeer", "skates"];
+    const loopPets = ["penguin", "fox", "bunny", "owl", "husky", "bear", "cat", "snowman", "fox", "penguin"];
     const agents = [];
     const tickMs = Math.round(1000 / LOOP_HZ);
     let tick = 0;
@@ -151,11 +154,15 @@
       const grade = grades[i % grades.length];
       const riding = i === 0 || i === 4 || i === 8;
       const reindeer = i === 8; // exercises 21.5 u/s reindeer path
+      const ride = loopRides[i % loopRides.length];
+      const pet = loopPets[i % loopPets.length];
+      const name = loopNames[i % loopNames.length];
       const speed = reindeer ? 21.5 : riding ? 12.0 : 5.0;
-      const radiusX = reindeer ? 34 : 10 + (i % 4) * 5;
-      const radiusZ = reindeer ? 22 : 8 + (i % 3) * 4;
-      const cx = ((i % 5) - 2) * 14;
-      const cz = (i < 5 ? -18 : 14);
+      const onLane = i === 0 || i === 1 || i === 3 || i === 4;
+      const radiusX = reindeer ? 34 : onLane ? (6 + (i % 3) * 2.5) : (10 + (i % 4) * 5);
+      const radiusZ = reindeer ? 22 : onLane ? (3.5 + (i % 2) * 1.5) : (8 + (i % 3) * 4);
+      const cx = onLane ? ([-12, -5, -18, 4][i === 0 ? 0 : i === 1 ? 1 : i === 3 ? 2 : 3]) : (((i % 5) - 2) * 14);
+      const cz = onLane ? -50.5 : (i < 5 ? -18 : 14);
       const phase = rng() * TAU;
       const omega = clamp(speed / Math.max(radiusX, radiusZ), 0.12, 0.9);
       const x = clamp(cx + Math.cos(phase) * radiusX, proto.X_MIN + 2, proto.X_MAX - 2);
@@ -165,6 +172,9 @@
       agents.push({
         slot: i + 1,
         uid: "loopn" + String(i + 1).padStart(2, "0"),
+        name,
+        ride,
+        pet,
         role: proto.ROLE.STUDENT,
         st: proto.STATE.TOWN,
         d: 0,
@@ -203,7 +213,16 @@
     function metaFor(slot) {
       const a = agents.find((it) => it.slot === slot);
       if (!a) return null;
-      return { grade: a.grade, capsule: a.capsule, seated: a.seated, reindeer: a.reindeer, riding: a.riding };
+      return {
+        name: a.name,
+        ride: a.ride,
+        pet: a.pet,
+        grade: a.grade,
+        capsule: a.capsule,
+        seated: a.seated,
+        reindeer: a.reindeer,
+        riding: a.riding
+      };
     }
 
     function step(dtMs) {
@@ -452,6 +471,9 @@
       const rec = existing || {
         slot: p.slot,
         uid: p.uid,
+        name: (loopMeta && loopMeta.name) || p.name || "",
+        ride: (loopMeta && loopMeta.ride) || p.ride || "boots",
+        pet: (loopMeta && loopMeta.pet) || p.pet || "none",
         role: p.role,
         state: p.st,
         detail: p.d,
@@ -473,6 +495,12 @@
         hasRendered: false
       };
       rec.uid = p.uid;
+      if (loopMeta && loopMeta.name) rec.name = loopMeta.name;
+      else if (p.name) rec.name = p.name;
+      if (loopMeta && loopMeta.ride) rec.ride = loopMeta.ride;
+      else if (p.ride) rec.ride = p.ride;
+      if (loopMeta && loopMeta.pet) rec.pet = loopMeta.pet;
+      else if (p.pet) rec.pet = p.pet;
       rec.role = p.role;
       rec.state = p.st;
       rec.detail = p.d;
@@ -796,6 +824,9 @@
         out.push({
           slot: r.slot,
           uid: r.uid,
+          name: r.name || "",
+          ride: r.ride || "boots",
+          pet: r.pet || "none",
           role: r.role,
           state: r.state,
           detail: r.detail,
@@ -1293,7 +1324,20 @@
     function sendAct(action, target, arg) {
       if (state !== "live" || !proto) return false;
       markActivity();
-      if (transport === "loop") return true;
+      if (transport === "loop") {
+        // Gentle loopback reciprocity for Wave / High-Five so ?rt=loop exercises mutual bursts.
+        const actCode = Number(action) || 0;
+        const tgt = Number(target) || 0;
+        if ((actCode === proto.ACT.WAVE || actCode === proto.ACT.HIGH_FIVE) && roster.has(tgt)) {
+          setT(() => {
+            if (state !== "live" || transport !== "loop" || !roster.has(tgt)) return;
+            const emoteIdx = actCode === proto.ACT.HIGH_FIVE ? 1 : 0;
+            emit("emote", { slot: tgt, emote: emoteIdx, tick: 0 });
+            emit("act", { slot: tgt, action: actCode, target: selfSlot >= 0 ? selfSlot : 0, arg: 0 });
+          }, 360);
+        }
+        return true;
+      }
       return sendRaw(proto.encode("ACT", { action, target: target || 0, arg: arg || 0 }));
     }
 

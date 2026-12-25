@@ -177,6 +177,7 @@
     "js/net/live.js",
     "js/net/arena_doors.js",
     "js/net/session.js",
+    "js/net/social_town.js",
     "js/net/neighborhood_ui.js"
   ];
   let netLoad = null, netLiveUpd = null, netBound = false, netPeople = new Map(), netPeopleAt = 0, netPeopleBusy = false, netMounted = new Set(), netPrevPos = null, netTeacherMod = null;
@@ -279,7 +280,12 @@
       }
       SD.Town.updateRemote("rt-" + ev.slot, r ? r.x : null, r ? r.z : null, r ? r.yaw : null, emoteName);
     });
-    L.on("event", (ev) => { if (SD.Town.applyLiveEvent) SD.Town.applyLiveEvent(ev); });
+    L.on("event", (ev) => {
+      const handled = SD.NeighborhoodUI && typeof SD.NeighborhoodUI.triggerStreetEvent === "function"
+        ? SD.NeighborhoodUI.triggerStreetEvent(ev)
+        : false;
+      if (!handled && SD.Town.applyLiveEvent) SD.Town.applyLiveEvent(ev);
+    });
     if (typeof L.sendEmote === "function") {
       const prevOnEmote = SD.Town.onEmote;
       SD.Town.onEmote = (name) => {

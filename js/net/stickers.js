@@ -284,4 +284,66 @@
     }
     return root;
   };
+
+  /** Compact 8-icon positive preset tray for on-porch quick stickers (M-19: strict closed set, zero free text, >=44px). */
+  S.renderStickerTray = function (container, house, opts) {
+    opts = opts || {};
+    const reduce = prefersReducedMotion();
+    const readOnly = Boolean(opts.readOnly);
+    const tray = document.createElement("div");
+    tray.className = "sd-sticker-tray";
+    tray.setAttribute("role", "group");
+    tray.setAttribute("aria-label", "Choose a porch sticker");
+    tray.dataset.reduceMotion = reduce ? "1" : "0";
+
+    const alreadySent = house ? S.hasSentToday(house.house_id) : false;
+    const status = document.createElement("p");
+    status.className = "sd-sticker-tray-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    status.textContent = readOnly
+      ? "Back online to leave a sticker."
+      : (alreadySent ? "You left a sticker on this porch today!" : "Pick a cheerful sticker for this porch:");
+    tray.appendChild(status);
+
+    const grid = document.createElement("div");
+    grid.className = "sd-sticker-tray-grid";
+    const buttons = [];
+    for (let i = 0; i < CATALOG.length; i++) {
+      const item = CATALOG[i];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sd-sticker-btn sd-sticker-tray-btn";
+      btn.dataset.sticker = item.id;
+      btn.setAttribute("aria-label", "Leave " + item.label + " sticker");
+      btn.style.minWidth = MIN_TAP_PX + "px";
+      btn.style.minHeight = MIN_TAP_PX + "px";
+      btn.textContent = item.emoji + " " + item.label;
+      if (readOnly || alreadySent) {
+        btn.disabled = true;
+        btn.setAttribute("aria-disabled", "true");
+      }
+      btn.addEventListener("click", async function () {
+        if (readOnly || btn.disabled || !house) return;
+        const result = await S.send(house.house_id, item.id);
+        status.textContent = result.message;
+        if (result.ok || result.code === "sticker_limit") {
+          for (let j = 0; j < buttons.length; j++) {
+            buttons[j].disabled = true;
+            buttons[j].setAttribute("aria-disabled", "true");
+          }
+        }
+        if (typeof opts.onResult === "function") opts.onResult(result);
+      });
+      buttons.push(btn);
+      grid.appendChild(btn);
+    }
+    tray.appendChild(grid);
+
+    if (container) {
+      container.innerHTML = "";
+      container.appendChild(tray);
+    }
+    return tray;
+  };
 })(window.SD = window.SD || {});

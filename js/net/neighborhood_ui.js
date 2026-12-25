@@ -22,9 +22,9 @@
   ];
   var LOOP_ROOFS = ["plain", "woolhat", "candy", "star", "aurora"];
   var LOOP_JINGLES = [
-    [{ n: 60, t: 0, d: 0.25 }, { n: 64, t: 0.25, d: 0.25 }, { n: 67, t: 0.5, d: 0.35 }],
-    [{ n: 64, t: 0, d: 0.22 }, { n: 67, t: 0.22, d: 0.22 }, { n: 72, t: 0.44, d: 0.38 }],
-    [{ n: 62, t: 0, d: 0.24 }, { n: 66, t: 0.24, d: 0.24 }, { n: 69, t: 0.48, d: 0.34 }]
+    { bpm: 120, inst: "celesta", root: 60, steps: [0, 4, 7, 12, null, 7, 4, null] },
+    { bpm: 128, inst: "glockenspiel", root: 64, steps: [0, 3, 7, null, 12, 7, null, null] },
+    { bpm: 116, inst: "musicbox", root: 62, steps: [0, 4, 7, 9, 12, null, 7, null] }
   ];
   var LOOP_NAMES = ["Maple", "Pine", "Birch", "Clover", "Frosty", "Sunny"];
 
@@ -299,6 +299,7 @@
       street: null,
       streets: [],
       peopleById: {},
+      peopleMeta: {},
       nearest: null,
       drawerOpen: null, // null | "switcher" | "porch" | "doors"
       activeSession: null,
@@ -310,7 +311,20 @@
       pillKey: ""
     };
 
-    var rootEl = null, pillEl = null, promptEl = null, modalEl = null, doorsCtrl = null;
+    var rootEl = null, pillEl = null, promptEl = null, modalEl = null, doorsCtrl = null, socialCtrl = null;
+    if (SD.SocialTown && typeof SD.SocialTown.mount === "function") {
+      socialCtrl = SD.SocialTown.mount({
+        document: doc,
+        town: town,
+        live: live,
+        loop: loop,
+        readOnly: savedMode,
+        peopleById: state.peopleMeta,
+        onTreeCelebrate: function () {
+          advanceTreeProgress(2);
+        }
+      });
+    }
     if (doc && doc.body) {
       ensureStyle(doc);
       rootEl = doc.createElement("div");
@@ -358,7 +372,9 @@
         for (var i = 0; i < data.people.length; i++) {
           var p = data.people[i];
           if (p && p.id && p.display_name) state.peopleById[String(p.id)] = String(p.display_name);
+          if (p && p.id) state.peopleMeta[String(p.id)] = p;
         }
+        if (socialCtrl && typeof socialCtrl.setPeople === "function") socialCtrl.setPeople(state.peopleMeta);
         if (state.street && hydrateOwnerNames(state.street)) {
           applyStreetToTown(state.street);
           syncPill();
@@ -397,7 +413,9 @@
     }
 
     function applyStreetToTown(street) {
-      if (!street || !town) return;
+      if (!street) return;
+      if (socialCtrl && typeof socialCtrl.setStreet === "function") socialCtrl.setStreet(street);
+      if (!town) return;
       var layoutIdx = street.layout_idx || 0;
       var pl = currentPlayer();
       applyPlayerPorchToMine(street);
@@ -694,7 +712,11 @@
     }
 
     function update(dt, localPos) {
-      if (!state.mounted || !promptEl) return;
+      if (!state.mounted) return;
+      if (socialCtrl && typeof socialCtrl.update === "function") {
+        socialCtrl.update(dt, localPos);
+      }
+      if (!promptEl) return;
       if (!state.street || !SD.TownLayouts || !localPos) {
         if (!promptEl.hidden) promptEl.hidden = true;
         return;
@@ -716,10 +738,12 @@
         }
       }
       state.nearest = best;
-      var key = best ? (best.kind + ":" + best.lot) : "";
+      // Avoid duplicate prompt when SD.SocialTown renders the M-19 Ring Doorbell / Leave Sticker bar on an occupied neighbor porch.
+      var socialPorchHandles = !!(best && best.kind === "visit" && socialCtrl && typeof socialCtrl.hasActivePorchBar === "function" && socialCtrl.hasActivePorchBar());
+      var key = (best && !socialPorchHandles) ? (best.kind + ":" + best.lot) : "";
       if (key === state.promptKey) return;
       state.promptKey = key;
-      if (!best) { promptEl.hidden = true; return; }
+      if (!best || socialPorchHandles) { promptEl.hidden = true; return; }
       promptEl.hidden = false;
       if (best.kind === "free") {
         promptEl.className = "sd-nbhd-prompt is-claim";
@@ -855,6 +879,10 @@
     function teardown(tOpts) {
       closeModal();
       state.mounted = false;
+      if (socialCtrl && typeof socialCtrl.unmount === "function") {
+        try { socialCtrl.unmount(); } catch (e) { /* ignore */ }
+      }
+      socialCtrl = null;
       var keepSession = !!(tOpts && tOpts.keepSession);
       if (!keepSession && state.activeSession && typeof state.activeSession.destroy === "function") {
         try { state.activeSession.destroy(); } catch (e) { /* ignore */ }
@@ -899,9 +927,23 @@
       getActiveSession: function () { return state.activeSession; },
       takeSnowballLaunch: takeSnowballLaunch,
       triggerStreetEvent: function (ev) {
+        if (!ev) return false;
+        var SE = SD.StreetEvents;
+        var kind = ev.kind || (SE && SE.KIND_NAMES && SE.KIND_NAMES[ev.k]) || ev.k;
+        if (kind === "class_blizzard" && socialCtrl && typeof socialCtrl.startClassBlizzard === "function") {
+          return socialCtrl.startClassBlizzard(ev);
+        }
         if (town && typeof town.applyLiveEvent === "function") return town.applyLiveEvent(ev);
         return false;
       },
+      startClassBlizzard: function (evOpts) {
+        if (socialCtrl && typeof socialCtrl.startClassBlizzard === "function") {
+          return socialCtrl.startClassBlizzard(evOpts);
+        }
+        return false;
+      },
+      getSocial: function () { return socialCtrl; },
+      getSocialState: function () { return socialCtrl ? socialCtrl.getState() : { mounted: false }; },
       unmount: teardown
     };
 
@@ -938,6 +980,10 @@
     openSnowballDoors: function (opts) { return active ? active.openSnowballDoors(opts) : null; },
     getActiveSession: function () { return active ? active.getActiveSession() : null; },
     takeSnowballLaunch: function () { return active ? active.takeSnowballLaunch() : null; },
+    triggerStreetEvent: function (ev) { return active ? active.triggerStreetEvent(ev) : false; },
+    startClassBlizzard: function (opts) { return active ? active.startClassBlizzard(opts) : false; },
+    getSocial: function () { return active ? active.getSocial() : null; },
+    getSocialState: function () { return active ? active.getSocialState() : { mounted: false }; },
     getState: function () { return active ? active.state() : { mounted: false }; },
     createLoopMock: createLoopMock,
     layoutLabel: layoutLabel
