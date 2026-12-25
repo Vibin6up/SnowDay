@@ -7,7 +7,7 @@ import numpy as np
 from clay import *
 from _house import *
 
-ASSET = dict(id="home_body", cls="house_part", version=1, title="Home body", variants=["s1", "s2"])
+ASSET = dict(id="home_body", cls="house_part", version=2, title="Home body", variants=["s1", "s2"])
 WIN_X, WIN_Y, WIN_W, WIN_H = 3.3, 2.25, 1.4, 1.5
 UP_Y = 5.45
 
@@ -24,9 +24,9 @@ def build(lod, variant):
     H = K.HOUSE_WALL_TOP[variant]
     parts = []
     parts.append(paint(box((0, 0.27, 0), (HX + 0.17, 0.27, HZ + 0.17), 0.09, "y-"), "stone"))
-    if lod == 0:                                                 # a few stones that stand proud of the footing
-        for i, (x, w) in enumerate(((-4.2, 0.55), (-2.9, 0.42), (-1.5, 0.5), (1.7, 0.46), (3.0, 0.6), (4.3, 0.4))):
-            parts.append(paint(bbox((x, 0.20 + 0.08 * (i % 2), HZ + 0.19), (w, 0.15, 0.05), 0.04, "z- y-"), mixrole("stone", "snow_shade", 0.25 + 0.2 * (i % 3) / 2)))
+    if lod == 0:                                                 # cozy varied cobblestone rhythm along the front footing
+        for i, (x, w, hh) in enumerate(((-4.2, 0.58, 0.16), (-2.9, 0.45, 0.14), (-1.55, 0.52, 0.17), (1.7, 0.48, 0.15), (3.0, 0.62, 0.17), (4.3, 0.42, 0.14))):
+            parts.append(paint(bbox((x, 0.21 + 0.09 * (i % 2), HZ + 0.195), (w, hh, 0.06), 0.045, "z- y-"), mixrole("stone", "snow_shade", 0.22 + 0.24 * (i % 3) / 2)))
     core = bbox((0, (0.5 + H) / 2, 0), (HX, (H - 0.5) / 2, HZ), 0.0, "y- y+")
     core["ao"] *= 0.84
     parts.append(wall_paint(core, 3))
@@ -60,10 +60,10 @@ def build(lod, variant):
         else:
             w = join(flat(window(WIN_W, 1.35 if up else WIN_H, shutters=front, snow=not (up and lod == 1), seed=i + 1, rich=front)))
         parts.append(turn(w, ry, (x + (0.012 if ry > 0 else -0.012 if ry < 0 else 0), y, z + (0.012 if front else 0))))
-    if lod < 2:                                                  # snow drifted against the foot of the walls: the house sits IN the snow
-        dr = ((-4.3, HZ + 0.15, 1.5, 0.55, 0.75), (4.5, HZ + 0.1, 1.2, 0.45, 0.7), (HX + 0.1, -2.0, 0.7, 0.5, 1.0), (-HX - 0.1, -2.1, 0.75, 0.6, 1.0), (0.5, -HZ - 0.1, 3.4, 0.5, 0.7))
+    if lod < 2:                                                  # plump snow drifted against the foot of the walls: the house sits IN the snow
+        dr = ((-4.3, HZ + 0.18, 1.62, 0.62, 0.84), (4.5, HZ + 0.14, 1.32, 0.50, 0.78), (HX + 0.12, -2.0, 0.76, 0.54, 1.08), (-HX - 0.12, -2.1, 0.82, 0.64, 1.08), (0.5, -HZ - 0.14, 3.55, 0.55, 0.76))
         for i, (x, z, rx, ry, rz) in enumerate(dr if lod == 0 else dr[:4]):
-            parts.append(mound((x, -0.02, z), (rx, ry, rz), Q(8, 5), Q(2, 1), 50 + i, 0.05))
+            parts.append(mound((x, -0.02, z), (rx, ry, rz), Q(8, 5), Q(2, 1), 50 + i, 0.055))
     parts += loved(lod)
     if variant == "s2":
         parts += balcony(lod)

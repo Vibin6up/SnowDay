@@ -8,7 +8,7 @@ import clay
 from clay import *
 from _house import *
 
-ASSET = dict(id="home_castle", cls="house_part", version=1, title="Snow Castle Trim", variants=["s1", "s2"])
+ASSET = dict(id="home_castle", cls="house_part", version=2, title="Snow Castle Trim", variants=["s1", "s2"])
 TX, TZ, TR = 5.50, 2.78, 1.10
 TOP, CAP = 3.0, 2.6                                               # how far the towers stand above the wall top, and their caps above that: both caps clear the ridge
 
@@ -40,18 +40,18 @@ def tower(sx, H, variant):
             rr = TR * (1.03 - 0.06 * y / top) + 0.035
             band = lathe([(rr - 0.03, y - 0.08), (rr, y), (rr - 0.03, y + 0.08)], seg, (sx * TX, 0, TZ))
             parts.append(paint(band, mixrole("snow_shade", "ice", 0.4), fam="snow"))
-    # the pointed cap
+    # the pointed cap with gentle storybook concave flare
     cap_h = CAP
-    cp = lathe([(TR * 1.22, top + 0.10), (TR * 1.30, top + 0.20), (TR * 0.62, top + 0.2 + cap_h * 0.45), (0.0, top + 0.2 + cap_h)] if lod == 0 else
-               [(TR * 1.28, top + 0.12), (0.0, top + 0.2 + cap_h)], seg, (sx * TX, 0, TZ))
+    cp = lathe([(TR * 1.24, top + 0.10), (TR * 1.38, top + 0.20), (TR * 0.52, top + 0.2 + cap_h * 0.46), (0.0, top + 0.2 + cap_h)] if lod == 0 else
+               [(TR * 1.34, top + 0.12), (0.0, top + 0.2 + cap_h)], seg, (sx * TX, 0, TZ))
     parts.append(paint(cp, slot="legs", slot2="fluff", mix=0.05 + 0.15 * noise(cp["v"], 0.7, 4)))
     if lod < 2:
         if lod == 0:
-            und = lathe([(TR * 0.80, top + 0.02), (TR * 1.22, top + 0.10)], seg, (sx * TX, 0, TZ))
+            und = lathe([(TR * 0.80, top + 0.02), (TR * 1.24, top + 0.10)], seg, (sx * TX, 0, TZ))
             und["n"][:] = A(0, -1, 0)
             parts.append(paint(fix_winding(und), slot="trim"))
-        sn = lathe([(TR * 0.80, top + 0.2 + cap_h * 0.36), (TR * 0.70, top + 0.2 + cap_h * 0.44), (TR * 0.36, top + 0.2 + cap_h * 0.78), (0.0, top + 0.2 + cap_h + 0.06)] if lod == 0 else
-                   [(TR * 0.86, top + 0.2 + cap_h * 0.34), (TR * 0.40, top + 0.2 + cap_h * 0.76), (0.0, top + 0.2 + cap_h + 0.06)], Q(8, 6), (sx * TX + 0.03, 0, TZ))
+        sn = lathe([(TR * 0.86, top + 0.2 + cap_h * 0.34), (TR * 0.72, top + 0.2 + cap_h * 0.45), (TR * 0.34, top + 0.2 + cap_h * 0.79), (0.0, top + 0.2 + cap_h + 0.07)] if lod == 0 else
+                   [(TR * 0.88, top + 0.2 + cap_h * 0.33), (TR * 0.38, top + 0.2 + cap_h * 0.76), (0.0, top + 0.2 + cap_h + 0.07)], Q(8, 6), (sx * TX + 0.03, 0, TZ))
         wobble(sn, 0.03, 0.4, 3)
         sn["v"][:, 1] -= (noise(sn["v"], 0.5, 2) * 0.22) * (sn["v"][:, 1] < top + 0.2 + cap_h * 0.5)     # the snow's lower edge wanders
         parts.append(paint(sn, "snow_lit", fam="snow"))

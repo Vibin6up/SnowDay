@@ -13,7 +13,7 @@ import clay
 from clay import *
 from _house import *
 
-ASSET = dict(id="home_porch", cls="house_part", version=1, title="Home porch", variants=["stoop", "lit", "big"])
+ASSET = dict(id="home_porch", cls="house_part", version=2, title="Home porch", variants=["stoop", "lit", "big"])
 Z0, Z1 = K.HOUSE_FOOTPRINT["deck_z"]
 DX = K.HOUSE_FOOTPRINT["deck_half_x"]
 POST_X, POST_Z = 2.95, 5.36
@@ -33,15 +33,15 @@ def glow_block(c, h, lo="flame", hi="ember"):
 
 
 def lamp(c, s=1.0, hang=False):
-    """A porch lamp with its lit body centred at c: iron cap and foot, snow on the cap."""
+    """A porch lamp with its lit body centred at c: flared iron cap and foot, cozy warm core, snow pillow."""
     x, y, z = c
-    out = [glow_block(c, (0.13 * s, 0.19 * s, 0.13 * s))]
+    out = [glow_block(c, (0.135 * s, 0.195 * s, 0.135 * s))]
     if clay.LOD == 0:
-        out.append(paint(cyl((x, y + 0.19 * s, z), 0.24 * s, 0.15 * s, 6, 0.05 * s), "iron", fam="metal"))
-        out.append(paint(sbox((x, y - 0.22 * s, z), (0.15 * s, 0.04 * s, 0.15 * s)), "iron", fam="metal"))
-        out.append(mound((x + 0.01, y + 0.30 * s, z), (0.20 * s, 0.11 * s, 0.20 * s), 5, 1, 3, 0.01))
+        out.append(paint(lathe([(0.06 * s, 0.15 * s), (0.28 * s, 0.0), (0.21 * s, 0.08 * s), (0.05 * s, 0.17 * s)], 6, (x, y + 0.18 * s, z)), "iron", fam="metal"))
+        out.append(paint(sbox((x, y - 0.22 * s, z), (0.16 * s, 0.045 * s, 0.16 * s)), "iron", fam="metal"))
+        out.append(mound((x + 0.015, y + 0.29 * s, z), (0.22 * s, 0.125 * s, 0.22 * s), 5, 1, 3, 0.012))
     elif clay.LOD == 1:
-        out.append(paint(sbox((x, y + 0.25 * s, z), (0.19 * s, 0.07 * s, 0.19 * s), "y-"), "iron", fam="metal"))
+        out.append(paint(sbox((x, y + 0.25 * s, z), (0.20 * s, 0.075 * s, 0.20 * s), "y-"), "iron", fam="metal"))
     return out
 
 
@@ -71,9 +71,12 @@ def deck(half_x):
         parts.append(paint(quadpart([(-RAMP_HALF, DECK_Y, Z1), (RAMP_HALF, DECK_Y, Z1), (RAMP_HALF, 0.0, RAMP_END), (-RAMP_HALF, 0.0, RAMP_END)], (0, 1, 0.12)), "timber_light", fam="wood"))
     for sx in (-1, 1):
         if lod < 2:
-            parts.append(paint(span((sx * (RAMP_HALF + 0.07), DECK_Y + 0.03, Z1), (sx * (RAMP_HALF + 0.07), 0.04, RAMP_END), 0.14, 0.20, 0.04, "z-"), "timber", fam="wood"))
+            parts.append(paint(span((sx * (RAMP_HALF + 0.07), DECK_Y + 0.03, Z1), (sx * (RAMP_HALF + 0.07), 0.04, RAMP_END), 0.145, 0.21, 0.04, "z-"), "timber", fam="wood"))
             tri = part([(sx * RAMP_HALF, DECK_Y - 0.05, Z1), (sx * RAMP_HALF, -0.0, RAMP_END), (sx * RAMP_HALF, 0.0, Z1)], [(sx, 0, 0)] * 3, [(0, 1, 2)])
             parts.append(paint(fix_winding(tri), "timber_dark", fam="wood"))
+        if lod == 0:                                             # welcoming low end-bollards outside the accessible ramp edges
+            parts.append(paint(sbox((sx * (RAMP_HALF + 0.10), 0.21, RAMP_END + 0.02), (0.11, 0.21, 0.11), "y-"), slot="trim"))
+            parts.append(mound((sx * (RAMP_HALF + 0.10), 0.42, RAMP_END + 0.02), (0.15, 0.10, 0.15), 5, 1, 8 + sx, 0.01))
     return parts
 
 
@@ -138,11 +141,14 @@ def gable_roof(big):
 
 
 def post(x, z=POST_Z, top=2.76, lamp_y=2.05):
+    """Welcoming craftsman porch post: flared plinth base, gently tapered shaft, bracket capital, knee braces at near."""
     lod = clay.LOD
-    parts = [paint(box((x, (DECK_Y + top) / 2, z), (0.13, (top - DECK_Y) / 2, 0.13), 0.04, "y- y+"), slot="trim")]
+    parts = [paint(box((x, (DECK_Y + top) / 2, z), (0.135, (top - DECK_Y) / 2, 0.135), 0.04, "y- y+"), slot="trim")]
     if lod == 0:
-        parts.append(paint(box((x, DECK_Y + 0.22, z), (0.19, 0.22, 0.19), 0.04, "y-"), slot="trim"))
-        parts.append(paint(box((x, top - 0.10, z), (0.20, 0.08, 0.20), 0.03), slot="trim"))
+        parts.append(paint(box((x, DECK_Y + 0.24, z), (0.21, 0.24, 0.21), 0.05, "y-"), slot="trim"))
+        parts.append(paint(box((x, top - 0.11, z), (0.22, 0.09, 0.22), 0.035), slot="trim"))
+        sx = 1 if x > 0 else -1
+        parts.append(paint(span((x - sx * 0.08, top - 0.54, z), (x - sx * 0.50, top - 0.04, z), 0.09, 0.10, 0.0, "z- z+"), slot="trim"))
     parts += lamp((x, lamp_y, z + 0.30), 1.0)
     if lod == 0:
         parts.append(paint(bbox((x, lamp_y + 0.36, z + 0.20), (0.03, 0.03, 0.12), 0.0, "z-"), "iron", fam="metal"))
@@ -151,27 +157,30 @@ def post(x, z=POST_Z, top=2.76, lamp_y=2.05):
 
 def stoop(lod):
     parts = deck(DX)
-    for sx in (-1, 1):                                           # newel posts with a round snow cap
-        parts.append(paint(box((sx * POST_X, DECK_Y + 0.55, POST_Z), (0.15, 0.55, 0.15), 0.05, "y-"), slot="trim"))
+    for sx in (-1, 1):                                           # welcoming flared newel posts with plush snow caps
+        parts.append(paint(box((sx * POST_X, DECK_Y + 0.56, POST_Z), (0.155, 0.56, 0.155), 0.05, "y-"), slot="trim"))
         if lod < 2:
-            parts.append(mound((sx * POST_X, DECK_Y + 1.08, POST_Z), (0.24, 0.20, 0.24), Q(8, 6), Q(3, 2), 2 + sx, 0.015))
-            parts.append(paint(span((sx * POST_X, DECK_Y + 0.80, POST_Z), (sx * POST_X, DECK_Y + 0.80, Z0 + 0.05), 0.09, 0.12, 0.03, "z- z+"), slot="trim"))
-            parts.append(paint(span((sx * POST_X, DECK_Y + 0.38, POST_Z), (sx * POST_X, DECK_Y + 0.38, Z0 + 0.05), 0.07, 0.10, 0.0, "z- z+"), slot="trim"))
-    # the door hood: a little shingled shelf on two brackets, with its own snow
-    hy, hz, hw = 3.22, 3.55, 1.25
-    top = quadpart([(-hw, hy + 0.34, Z0 + 0.05), (hw, hy + 0.34, Z0 + 0.05), (hw + 0.08, hy, hz), (-hw - 0.08, hy, hz)], (0, 0.95, 0.3))
+            if lod == 0:
+                parts.append(paint(box((sx * POST_X, DECK_Y + 0.16, POST_Z), (0.20, 0.16, 0.20), 0.04, "y-"), slot="trim"))
+                parts.append(paint(box((sx * POST_X, DECK_Y + 1.02, POST_Z), (0.20, 0.07, 0.20), 0.03), slot="trim"))
+            parts.append(mound((sx * POST_X, DECK_Y + 1.10, POST_Z), (0.26, 0.22, 0.26), Q(8, 6), Q(3, 2), 2 + sx, 0.018))
+            parts.append(paint(span((sx * POST_X, DECK_Y + 0.80, POST_Z), (sx * POST_X, DECK_Y + 0.80, Z0 + 0.05), 0.095, 0.125, 0.03, "z- z+"), slot="trim"))
+            parts.append(paint(span((sx * POST_X, DECK_Y + 0.38, POST_Z), (sx * POST_X, DECK_Y + 0.38, Z0 + 0.05), 0.075, 0.105, 0.0, "z- z+"), slot="trim"))
+    # the door hood: a cozy flared hood on two brackets, with plush overhanging snow
+    hy, hz, hw = 3.22, 3.58, 1.28
+    top = quadpart([(-hw, hy + 0.36, Z0 + 0.05), (hw, hy + 0.36, Z0 + 0.05), (hw + 0.12, hy, hz), (-hw - 0.12, hy, hz)], (0, 0.95, 0.3))
     parts.append(paint(top, slot="legs", slot2="fluff", mix=0.1))
-    und = quadpart([(-hw, hy + 0.22, Z0 + 0.05), (-hw - 0.08, hy - 0.10, hz), (hw + 0.08, hy - 0.10, hz), (hw, hy + 0.22, Z0 + 0.05)], (0, -0.95, -0.3))
+    und = quadpart([(-hw, hy + 0.22, Z0 + 0.05), (-hw - 0.12, hy - 0.10, hz), (hw + 0.12, hy - 0.10, hz), (hw, hy + 0.22, Z0 + 0.05)], (0, -0.95, -0.3))
     und["ao"] *= 0.7
     parts.append(paint(und, slot="trim"))
-    parts.append(paint(box((0, hy - 0.05, hz), (hw + 0.10, 0.07, 0.05), 0.02), slot="trim"))
+    parts.append(paint(box((0, hy - 0.05, hz), (hw + 0.14, 0.075, 0.055), 0.02), slot="trim"))
     if lod < 2:
         for sx in (-1, 1):
-            parts.append(paint(span((sx * (hw - 0.12), hy - 0.85, Z0 + 0.08), (sx * (hw - 0.12), hy - 0.02, hz - 0.15), 0.09, 0.10, 0.03), slot="trim"))
-            tri = part([(sx * (hw + 0.08), hy - 0.10, hz), (sx * hw, hy + 0.22, Z0 + 0.05), (sx * hw, hy + 0.34, Z0 + 0.05), (sx * (hw + 0.08), hy, hz)], [(sx, 0, 0)] * 4, [(0, 1, 2), (0, 2, 3)])
+            parts.append(paint(span((sx * (hw - 0.12), hy - 0.85, Z0 + 0.08), (sx * (hw - 0.12), hy - 0.02, hz - 0.15), 0.095, 0.105, 0.03), slot="trim"))
+            tri = part([(sx * (hw + 0.12), hy - 0.10, hz), (sx * hw, hy + 0.22, Z0 + 0.05), (sx * hw, hy + 0.36, Z0 + 0.05), (sx * (hw + 0.12), hy, hz)], [(sx, 0, 0)] * 4, [(0, 1, 2), (0, 2, 3)])
             parts.append(paint(fix_winding(tri), slot="trim"))
-        parts.append(mound((0.05, hy + 0.14, (Z0 + hz) / 2 + 0.12), (hw + 0.02, 0.26, 0.58), Q(8, 6), Q(3, 2), 7, 0.03))
-        parts += icicles([(x, hy - 0.10, hz) for x in (-0.9, -0.3, 0.45, 1.0)], 7, 0.15, 0.35, 0.05)
+        parts.append(mound((0.05, hy + 0.16, (Z0 + hz) / 2 + 0.14), (hw + 0.08, 0.30, 0.64), Q(8, 6), Q(3, 2), 7, 0.032))
+        parts += icicles([(x, hy - 0.10, hz) for x in (-0.95, -0.32, 0.45, 1.04)], 7, 0.16, 0.38, 0.052)
     else:
         parts.append(paint(quadpart([(-hw, hy + 0.5, Z0 + 0.1), (hw, hy + 0.5, Z0 + 0.1), (hw, hy + 0.2, hz), (-hw, hy + 0.2, hz)], (0, 0.95, 0.3)), "snow_lit", fam="snow"))
     return parts
@@ -203,9 +212,9 @@ def mast(x, y0=0.0):
     g = ball((x, h, z), (0.50, 0.54, 0.50), Q(8, 6, 5), Q(5, 4, 3))
     g["ao"][:] = 1.0
     parts.append(paint(g, lambda v: lerp(A(*P.ROLE_RGB["flame"]), A(*P.ROLE_RGB["ember"]), np.clip((h - v[:, 1]) / 0.5 * 0.5 + 0.2, 0, 1)[:, None]), fam="glow"))
-    parts.append(paint(lathe([(0.66, h + 0.34), (0.0, h + 0.95)], Q(6, 5, 4), (x, 0, z)), slot="legs", slot2="fluff", mix=0.1))      # a pointed hat in the roof colour
+    parts.append(paint(lathe([(0.70, h + 0.32), (0.50, h + 0.58), (0.0, h + 0.98)] if lod == 0 else [(0.68, h + 0.34), (0.0, h + 0.96)], Q(6, 5, 4), (x, 0, z)), slot="legs", slot2="fluff", mix=0.1))      # a gently flared storybook cap in the roof colour
     if lod == 0:
-        parts.append(mound((x + 0.02, h + 0.62, z), (0.34, 0.26, 0.34), 6, 2, 3, 0.012))
+        parts.append(mound((x + 0.02, h + 0.60, z), (0.37, 0.28, 0.37), 6, 2, 3, 0.015))
     return parts
 
 

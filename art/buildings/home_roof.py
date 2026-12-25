@@ -17,7 +17,7 @@ import clay
 from clay import *
 from _house import *
 
-ASSET = dict(id="home_roof", cls="house_part", version=1, title="Home roof",
+ASSET = dict(id="home_roof", cls="house_part", version=2, title="Home roof",
              variants=["plain", "star", "candy", "rainbow", "toadstool", "aurora", "icecrown", "woolhat"])
 RIDGE = ROOF_RISE + ROOF_EAVE
 STAR_Y = RIDGE + 1.55 + 2.15 + 1.25                               # the middle of the Star Roof's big star
@@ -67,7 +67,7 @@ def slopes(courses, colour_fn=None, slot="legs", nx=None, fam="clay", lip=0.07):
 
 
 def ridge_cap(slot="legs", colour=None):
-    r = span((-ROOF_OVER_X - 0.04, RIDGE + 0.02, 0), (ROOF_OVER_X + 0.04, RIDGE + 0.02, 0), 0.34, 0.20, 0.07)
+    r = span((-ROOF_OVER_X - 0.08, RIDGE + 0.03, 0), (ROOF_OVER_X + 0.08, RIDGE + 0.03, 0), 0.38, 0.23, 0.085)
     return paint(r, colour, fam="clay") if colour else paint(r, slot=slot, slot2="fluff", mix=0.22)
 
 
@@ -124,7 +124,7 @@ def plain(lod):
 
 
 def star(lod):
-    parts, top = base_roof(Q(7, 4, 2), Q(400, 170, 0), cover=0.30, rolls=((-4.1, 0.9), (4.3, 0.9)))
+    parts, top = base_roof(Q(7, 4, 2), Q(400, 145, 0), cover=0.30, rolls=((-4.1, 0.9), (4.3, 0.9)))
     # the dormer: a little house on the front slope with a lit star for a window
     dz0, dy0 = 1.15, float(roof_y(2.3)) - 0.1
     dw, dh, zf = 1.05, 1.25, 2.55
@@ -157,7 +157,7 @@ def star(lod):
                 parts.append(paint(sbox((sx * th, (RIDGE + ty) / 2 - 0.2, sz * th), (0.10, (ty - RIDGE) / 2 + 0.3, 0.10), "y- y+"), slot="trim"))
     parts.append(paint(box((0, ty + 0.05, 0), (th + 0.22, 0.09, th + 0.22), 0.03), slot="trim"))
     cap_h = 2.15
-    cp = lathe([(th * 1.62, ty + 0.12), (th * 1.05, ty + 0.55), (th * 0.50, ty + cap_h * 0.62), (0.0, ty + cap_h)] if lod < 2 else [(th * 1.6, ty + 0.12), (0.0, ty + cap_h)], 4, (0, 0, 0))
+    cp = lathe([(th * 1.72, ty + 0.11), (th * 1.00, ty + 0.50), (th * 0.44, ty + cap_h * 0.62), (0.0, ty + cap_h)] if lod < 2 else [(th * 1.66, ty + 0.12), (0.0, ty + cap_h)], 4, (0, 0, 0))
     cp = turn(cp, math.pi / 4)
     parts.append(paint(cp, slot="legs", slot2="fluff", mix=0.10 + 0.12 * noise(cp["v"], 0.6, 3)))
     if lod < 2:
@@ -197,12 +197,12 @@ def candy(lod):
     # a twisted peppermint chimney
     cx, cz, h0, h1 = 2.9, -0.55, float(roof_y(1.0)) - 0.3, RIDGE + 1.3
     seg = Q(10, 7, 5)
-    ch = lathe([(0.50, h0), (0.47, h1 - 0.1), (0.56, h1), (0.40, h1 + 0.08)], seg, (cx, 0, cz))
+    ch = lathe([(0.50, h0), (0.47, h1 - 0.1), (0.58, h1), (0.42, h1 + 0.09)], seg, (cx, 0, cz))
     ang = np.arctan2(ch["v"][:, 0] - cx, ch["v"][:, 2] - cz) + ch["v"][:, 1] * 1.6
     kk = (np.sin(ang * 3) > 0)[:, None]
     parts.append(paint(ch, lambda v: np.where(kk, red, cream), fam="gloss"))
     if lod < 2:
-        parts.append(mound((cx, h1 + 0.04, cz), (0.46, 0.2, 0.46), Q(8, 6), Q(3, 2), 4, 0.03))
+        parts.append(mound((cx, h1 + 0.06, cz), (0.50, 0.23, 0.50), Q(8, 6), Q(3, 2), 4, 0.032))
     # the lolly on the ridge: a flat swirl disc on a stick
     lx = -2.3
     parts.append(paint(cyl((lx, RIDGE - 0.05, 0), 0.065, 1.2, Q(6, 4, 3)), "cream", fam="gloss"))
