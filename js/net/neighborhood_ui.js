@@ -256,6 +256,9 @@
       }
     } catch (e) { /* ignore */ }
     var SD = getSD();
+    if (SD.Account && SD.Account.flags && SD.Account.flags.mp_snowball != null) {
+      return String(SD.Account.flags.mp_snowball);
+    }
     if (SD.Account && SD.Account.config && SD.Account.config.flags && SD.Account.config.flags.mp_snowball != null) {
       return String(SD.Account.config.flags.mp_snowball);
     }
@@ -294,6 +297,7 @@
       mpSnowball: readMpSnowballFlag(o),
       street: null,
       streets: [],
+      peopleById: {},
       nearest: null,
       drawerOpen: null, // null | "switcher" | "porch" | "doors"
       activeSession: null,
@@ -326,11 +330,45 @@
       doc.body.appendChild(rootEl);
     }
 
+    function hydrateOwnerNames(street) {
+      if (!street || !Array.isArray(street.lots)) return false;
+      var changed = false;
+      for (var i = 0; i < street.lots.length; i++) {
+        var e = street.lots[i];
+        if (!e || !e.occupied || !e.house) continue;
+        if (e.house.is_mine) {
+          if (e.house.owner_name !== "You") { e.house.owner_name = "You"; changed = true; }
+          continue;
+        }
+        var oid = e.house.owner_id ? String(e.house.owner_id) : "";
+        var name = oid && state.peopleById[oid];
+        if (name && e.house.owner_name !== name) { e.house.owner_name = name; changed = true; }
+      }
+      return changed;
+    }
+
+    function fetchPeopleNames() {
+      if (state.loop) return;
+      api.send("GET", "/me/class/people").then(function (data) {
+        if (!state.mounted || !data || !Array.isArray(data.people)) return;
+        for (var i = 0; i < data.people.length; i++) {
+          var p = data.people[i];
+          if (p && p.id && p.display_name) state.peopleById[String(p.id)] = String(p.display_name);
+        }
+        if (state.street && hydrateOwnerNames(state.street)) {
+          applyStreetToTown(state.street);
+          syncPill();
+          if (state.drawerOpen === "switcher") renderSwitcherModal();
+        }
+      }).catch(function () { /* optional name hydration */ });
+    }
+
     function syncAfterHouseChange(hs) {
       if (!state.mounted || !hs || !hs.street) return;
       state.street = hs.street;
       state.streets = hs.streets || state.streets;
-      applyStreetToTown(hs.street);
+      hydrateOwnerNames(state.street);
+      applyStreetToTown(state.street);
       syncPill();
       if (state.drawerOpen === "switcher") renderSwitcherModal();
     }
@@ -491,6 +529,21 @@
               onClaim: function (lotNo) { doClaimLot(lotNo); },
               onVisit: function () { openPorch(entry.lot); }
             });
+            if (SD.TownLayouts && town && typeof town.walkToPoint === "function") {
+              var wBtn = doc.createElement("button");
+              wBtn.type = "button";
+              wBtn.className = "sd-lot-visit-btn";
+              wBtn.style.minHeight = MIN_TAP + "px";
+              wBtn.style.minWidth = MIN_TAP + "px";
+              wBtn.style.background = "#fdf6dd";
+              wBtn.textContent = "Walk here";
+              wBtn.addEventListener("click", function () {
+                var geom = SD.TownLayouts.getLot(state.street.layout_idx || 0, entry.lot);
+                closeModal();
+                town.walkToPoint(geom.ent[0], geom.ent[1]);
+              });
+              c.appendChild(wBtn);
+            }
             grid.appendChild(c);
           })(state.street.lots[i]);
         }
@@ -551,6 +604,7 @@
       var res = await SD.Houses.switchStreet(nid, { saved: state.savedMode, readOnly: state.savedMode });
       if (res && res.street) {
         state.street = res.street;
+        hydrateOwnerNames(state.street);
         applyStreetToTown(res.street);
         syncPill();
         if (state.drawerOpen === "switcher") renderSwitcherModal();
@@ -648,6 +702,7 @@
 
     async function loadInitial() {
       if (!SD.Houses) return;
+      fetchPeopleNames();
       try {
         var listRes = await api.send("GET", "/neighborhoods");
         var list = (listRes && Array.isArray(listRes.streets)) ? listRes.streets : [];

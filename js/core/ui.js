@@ -232,52 +232,6 @@
       sVol.setAttribute("aria-valuetext", st.sfxOn ? `${sVal}%` : `Muted (${sVal}%)`);
     }
     if (sPct) sPct.textContent = sVal + "%";
-    syncVoicePicker();
-  }
-  /* ---------- Voice picker in the sound popover: ◀ name ▶, each pick says hello in that voice ----------
-     Same setting as the teacher's voice dropdown (settings.voiceName; "" = Auto / best voice). */
-  function voiceChoices() {
-    const list = A.voices ? A.voices() : [], out = [];
-    out.push({ value: "", label: "Best voice" });
-    const seen = {};
-    list.forEach((v) => {
-      let label = A.voiceLabel(v);
-      if (seen[label]) label += " " + (++seen[label]); else seen[label] = 1;
-      out.push({ value: v.name, label });
-    });
-    return out;
-  }
-  function currentVoiceIndex(ch) {
-    const pick = A.voicePick ? A.voicePick() : (SD.save.settings.voiceName || "");
-    const i = ch.findIndex((c) => c.value === pick);
-    return i < 0 ? ch.findIndex((c) => c.value === "") : i;
-  }
-  function syncVoicePicker() {
-    const name = $("mixVoiceName"); if (!name) return;
-    const ch = voiceChoices(), c = ch[currentVoiceIndex(ch)] || ch[0];
-    name.textContent = c ? c.label : "Best voice";
-    name.title = c && c.value ? c.value : "";
-    const one = ch.length < 2;
-    $("mixVoicePrev").disabled = one; $("mixVoiceNext").disabled = one;
-  }
-  function sayVoiceHello() {
-    A.unlock();
-    const ch = voiceChoices(), c = ch[currentVoiceIndex(ch)];
-    A.say(c && c.value ? `Hi! I'm ${c.label.replace(/\s*\(offline\)$/, "")}. I will read to you.` : "Hi! I will read the questions to you.", { force: true, noClipMatch: true });
-  }
-  function stepVoice(d) {
-    const ch = voiceChoices(); if (ch.length < 2) return;
-    const i = (currentVoiceIndex(ch) + d + ch.length) % ch.length;
-    SD.save.settings.voiceName = ch[i].value; SD.save.persist();
-    syncVoicePicker();
-    if (!$("settings").hidden) renderVoices();
-    sayVoiceHello();
-  }
-  if ($("mixVoicePrev")) {
-    $("mixVoicePrev").onclick = () => stepVoice(-1);
-    $("mixVoiceNext").onclick = () => stepVoice(1);
-    $("mixVoiceTest").onclick = sayVoiceHello;
-    A.onVoices(() => { if (!$("audioMixer").hidden) syncVoicePicker(); });
   }
   function closeMixer() {
     const mixer = $("audioMixer"), b = $("soundBtn");
@@ -2494,23 +2448,6 @@
     });
   }
 
-  function renderVoices() {
-    const S = SD.save.settings, sel = $("voiceSel"), list = A.voices();
-    if (!sel) return;
-    sel.innerHTML = "";
-    const add = (v, label) => { const o = document.createElement("option"); o.value = v; o.textContent = label; sel.appendChild(o); };
-    add("", list[0] ? `Auto (best: ${list[0].name})` : "Auto (best voice)");
-    list.forEach((v) => add(v.name, v.name));
-    const pick = A.voicePick();   // an old save's removed built-in voice reads as "" (Auto)
-    if (pick && !list.some((v) => v.name === pick)) {
-      add(pick, pick + " (not on this computer)");
-    }
-    sel.value = pick || "";
-  }
-  A.onVoices(() => { if (!$("settings").hidden) renderVoices(); });
-  $("voiceSel").onchange = (e) => { SD.save.settings.voiceName = e.target.value; SD.save.persist(); syncVoicePicker(); A.say("Hi! I will read the questions to you.", true); };
-  $("voiceTest").onclick = () => { A.unlock(); A.say("Hi! I will read the questions to you. What is 6 times 7?", true); };
-
   const ACCESS_OPTIONS = [
     { key: "blind", label: "Audio Village / Blind Assist", desc: "Opens the spoken Audio Village menu with keyboard 1–9, voice, and switch scanning." },
     { key: "voice", label: "Voice Answers", desc: "Speak answers aloud with the microphone during questions and menus." },
@@ -2922,7 +2859,6 @@
     optRow("optRate", [[0.8, "Slow"], [0.93, "Normal"], [1.05, "Brisk"]], (k) => S.speechRate === k, (k) => { S.speechRate = k; A.say("This is how fast I will read.", true); });
     optRow("optQuality", [["auto", "Automatic"], ["low", "Fastest (older Chromebooks)"], ["high", "Sharpest"], ["ultra", "Ultra (fast computers)"]], (k) => S.quality === k, (k) => { S.quality = k; SD.E.applyQuality(k); });
     U.speed($("optQuality"));   // F-09 hook: speed numbers and speed lap
-    renderVoices();
     renderPlayers();
   }
   $("settingsDone").onclick = $("settingsClose").onclick = () => { A.sfx.tap(); $("settings").hidden = true; if (SD.save.player) UI.setCoins(SD.save.player.coins); if (UI.onPlayersChanged) UI.onPlayersChanged(); };

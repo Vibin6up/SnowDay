@@ -102,8 +102,11 @@
 
   function readFlag(opts) {
     if (opts && opts.flag !== undefined) return String(opts.flag);
-    const cfg = SD.Account && SD.Account.config;
+    const a = SD.Account;
+    if (a && a.flags && a.flags.neighborhoods) return String(a.flags.neighborhoods);
+    const cfg = a && a.config;
     if (cfg && cfg.flags && cfg.flags.neighborhoods) return String(cfg.flags.neighborhoods);
+    if (a && a.boot && a.boot.flags && a.boot.flags.neighborhoods) return String(a.boot.flags.neighborhoods);
     if (SD.Flags && SD.Flags.neighborhoods) return String(SD.Flags.neighborhoods);
     return "off";
   }

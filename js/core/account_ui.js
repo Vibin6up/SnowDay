@@ -76,7 +76,7 @@
       if (/^(H2|P|BUTTON|A|LABEL)$/.test(n.tagName)) { const t = (n.dataset.say || n.getAttribute("aria-label") || n.textContent).replace(/\s+/g, " ").trim(); if (t) out.push(/[.!?…]$/.test(t) ? t : t + "."); return; }
       [...n.children].forEach(walk);
     })(box);
-    return out.join(" ");
+    return out;
   }
   function earButton(box) {
     const b = button("", "icon-btn acct-ear", () => { if (A.on) A.say(textOf(box), true); else UI.toast("The sound is off."); }, { html: EAR, aria: "Read it to me" });
@@ -511,6 +511,7 @@
       rows: () => [...root.querySelectorAll(".acct-picrow")].map((x) => [...x.children]).concat([[undo], [go], [root.querySelector(".acct-ear")], [root.querySelector(".acct-back")]]),
       build(body, foot) {
         const mine = badgeOf(who.badge); if (mine) $("acctHead").insertAdjacentHTML("afterbegin", mine.svg);      // a wrong tap shows at once
+        $("acctHead").dataset.say = "Tap your pictures in order.";
         const line = el("div", "acct-slots"); line.setAttribute("role", "img"); slots = Array.from({ length: most }, () => el("i")); add(line, ...slots);
         body.appendChild(line); tell = message(body);
         const grid = el("div", "acct-pics"); grid.dataset.quiet = "";

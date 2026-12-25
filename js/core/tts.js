@@ -244,6 +244,9 @@
     if (cat === "snowball") {
       return { path: `assets/audio/voices/snowball/${g === "boy" ? "boy" : "girl"}_${name}.mp3`, text: "" };
     }
+    if (cat === "q" && /^[a-z0-9_-]+\.mp3$/i.test(name)) {
+      return { path: "assets/audio/q/" + name, text: "" };
+    }
     if (cat === "narrator" || cat === "ui" || cat === "town" || cat === "games" || cat === "npc") {
       return { path: `assets/audio/voices/${cat}/${name}.mp3`, text: "" };
     }

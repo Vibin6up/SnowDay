@@ -317,6 +317,26 @@ $db->run(
 );
 SnowDay\Rt\Neighborhoods::ensureDefaultStreet($db, $cid, $now);
 
+// Ensure all 3 rotating street layouts exist so families can try Pine Loop, Aurora Lane, and Maple Crescent right away.
+$streetDefs = [
+    [1, 1, 'street_1', 8],
+    [2, 2, 'street_2', 6],
+    [3, 0, 'street_3', 4],
+];
+foreach ($streetDefs as [$seq, $layoutIdx, $nameKey, $defaultLights]) {
+    $st = $db->one("SELECT id, tree_lights FROM neighborhoods WHERE class_id = ? AND seq = ?", [$cid, $seq]);
+    if (!$st) {
+        $db->run(
+            "INSERT INTO neighborhoods (class_id, seq, layout_idx, name_key, tree_lights, tree_goal, created_at)
+             VALUES (?, ?, ?, ?, ?, 20, ?)",
+            [$cid, $seq, $layoutIdx, $nameKey, $defaultLights, $now]
+        );
+    } elseif ((int) $st['tree_lights'] === 0) {
+        $db->run("UPDATE neighborhoods SET tree_lights = ? WHERE id = ?", [$defaultLights, (int) $st['id']]);
+    }
+}
+
+$uidByPublic = [];
 foreach ($kids as $k) {
     $u = $db->one("SELECT id FROM users WHERE public_id = ?", [$k['public_id']]);
     if (!$u) {
@@ -328,6 +348,7 @@ foreach ($kids as $k) {
         $u = $db->one("SELECT id FROM users WHERE public_id = ?", [$k['public_id']]);
     }
     $uid = (int) $u['id'];
+    $uidByPublic[$k['public_id']] = $uid;
     $db->run("INSERT INTO wallets (user_id, balance, updated_at) VALUES (?, 0, ?) ON DUPLICATE KEY UPDATE updated_at = updated_at", [$uid, $now]);
     $enr = $db->one("SELECT class_id FROM enrollments WHERE class_id = ? AND user_id = ?", [$cid, $uid]);
     if (!$enr) {
@@ -343,6 +364,29 @@ foreach ($kids as $k) {
         [$uid, $sealed, $now]
     );
     SnowDay\Auth\Badges::give($db, $cid, $uid);
+}
+
+// Pre-claim 3 welcoming starter houses on Street 1 (Pine Loop) if Street 1 is completely empty.
+// Milo stays unclaimed so a live playtest can claim a free lot immediately!
+$s1 = $db->one("SELECT id FROM neighborhoods WHERE class_id = ? AND seq = 1", [$cid]);
+if ($s1) {
+    $s1Id = (int) $s1['id'];
+    $hCount = (int) ($db->one("SELECT COUNT(*) AS n FROM houses WHERE neighborhood_id = ?", [$s1Id])['n'] ?? 0);
+    if ($hCount === 0) {
+        $starters = [
+            ['lanfrost0001', 8, 2, '#d95b5b', 'woolhat', 'warm', '[{"n":60,"t":0,"d":0.25},{"n":64,"t":0.25,"d":0.25},{"n":67,"t":0.5,"d":0.35}]'],
+            ['lanpip000002', 9, 2, '#4e8cd9', 'candy',   'frost', '[{"n":64,"t":0,"d":0.22},{"n":67,"t":0.22,"d":0.22},{"n":72,"t":0.44,"d":0.38}]'],
+            ['lanclover003', 3, 3, '#3c9a68', 'star',    'warm', '[{"n":62,"t":0,"d":0.24},{"n":66,"t":0.24,"d":0.24},{"n":69,"t":0.48,"d":0.34}]'],
+        ];
+        foreach ($starters as [$pubId, $lotNo, $tier, $colour, $roof, $theme, $jingle]) {
+            if (!isset($uidByPublic[$pubId])) continue;
+            $db->run(
+                "INSERT IGNORE INTO houses (neighborhood_id, lot_no, user_id, tier, colour, roof, theme, porch_json, jingle_json, moved_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, '{\"lights\":true,\"wreath\":true}', ?, ?, ?)",
+                [$s1Id, $lotNo, $uidByPublic[$pubId], $tier, $colour, $roof, $theme, $jingle, $now, $now]
+            );
+        }
+    }
 }
 '''
     r = subprocess.run(["php", "-r", php_code, "--", ROOT, FAMILY_CODE],

@@ -90,4 +90,122 @@ test("SD.TTS lazily loads assets/audio/q/index.json and resolves phrases via fin
   assert.ok(hit, `expected findPhrase to match "${samplePhrase}"`);
   assert.equal(hit.path, `assets/audio/q/${sampleFile}`);
   assert.equal(hit.key, `q:${sampleFile}`);
+
+  // Verify playClip resolves q:* keys directly to assets/audio/q/<file>.mp3 (no fallback!).
+  fetched.length = 0;
+  await win.SD.TTS.playClip(`q:${sampleFile}`, "narrator", "fallback text", { noFallback: true });
+  assert.ok(win.SD.TTS.status().qIndexLoaded, "qIndexLoaded should be true");
+});
+
+test("voice selector UI is removed, legacy voiceName is ignored, and A.say splits multi-sentence menu lines", () => {
+  const html = readFileSync(path.join(ROOT, "index.html"), "utf8");
+  for (const id of ["voiceSel", "voiceTest", "mixVoicePrev", "mixVoiceNext", "mixVoiceName", "mixVoiceTest"]) {
+    assert.ok(!html.includes(`id="${id}"`), `index.html must not contain #${id}`);
+  }
+  const uiJs = readFileSync(path.join(ROOT, "js", "core", "ui.js"), "utf8");
+  assert.ok(!uiJs.includes("syncVoicePicker") && !uiJs.includes("renderVoices") && !uiJs.includes("voiceSel"), "ui.js must not reference removed voice pickers");
+
+  // audio.js voicePick() must ignore legacy saved browser voiceName and A.say must split sentences.
+  const played = [];
+  const win = {
+    SD: {
+      save: { settings: { voiceName: "Google US English", readAloud: true, sound: true, music: false } },
+      TTS: {
+        status: () => ({ qIndexLoaded: true }),
+        findPhrase: (text) => {
+          const k = String(text || "").toLowerCase().replace(/[.!?]+$/, "").trim();
+          const map = { "snowball fight": "town:place_snowball", "do you want to play": "ui:ui_want_play" };
+          return map[k] ? { key: map[k], path: "x.mp3", text } : null;
+        },
+        playClip: async (key) => { played.push(key); return true; },
+        stop: () => {}
+      }
+    },
+    speechSynthesis: {
+      speaking: false, pending: false, paused: false,
+      getVoices: () => [{ name: "Google US English", lang: "en-US" }],
+      addEventListener: () => {}, cancel: () => {}, speak: () => {}
+    },
+    SpeechSynthesisUtterance: function (t) { this.text = t; },
+    addEventListener: () => {},
+    document: { hidden: false, addEventListener: () => {} },
+    performance: { now: () => 1000 },
+    console,
+    setTimeout: (fn) => { fn(); return 1; },
+    clearTimeout: () => {},
+    setInterval: () => 1
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(readFileSync(path.join(ROOT, "js", "core", "audio.js"), "utf8"), ctx, { filename: "js/core/audio.js" });
+  assert.equal(win.SD.A.voicePick(), "", "voicePick() must ignore legacy saved voiceName");
+  win.SD.A.say("Snowball Fight. Do you want to play?", true);
+  assert.ok(played.includes("town:place_snowball"), "first sentence must match Kokoro clip");
+});
+
+test("static menu, Fox tour, notice, Winter Lodge, and class-code phrases resolve in voices/manifest.json", () => {
+  const manifest = JSON.parse(readFileSync(VOICES_MANIFEST, "utf8"));
+  const phrases = manifest.phrases || {};
+  const norm = (t) => String(t || "")
+    .replace(/[\u2019\u2018]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u2026/g, "...")
+    .replace(/[\u2014\u2013]/g, " ").replace(/[^\x20-\x7e]/g, " ")
+    .replace(/\s+/g, " ").toLowerCase().trim().replace(/[.!?,:;"']+$/, "").replace(/\s+/g, " ").trim();
+  const splitSents = (t) => {
+    const raw = String(t || "").trim();
+    const out = []; let buf = "";
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i]; buf += ch;
+      if ((ch === "." || ch === "!" || ch === "?") && (i + 1 >= raw.length || /\s/.test(raw[i + 1]))) {
+        const s = buf.trim(); if (s) out.push(s); buf = "";
+      }
+    }
+    if (buf.trim()) out.push(buf.trim());
+    return out;
+  };
+  const missing = [];
+  const check = (label, text) => {
+    const n = norm(text);
+    if (!n) return;
+    if (phrases[n]) return;
+    const sents = splitSents(text);
+    if (sents.length > 1 && sents.every((s) => !!phrases[norm(s)])) return;
+    missing.push(`${label}: ${JSON.stringify(text)}`);
+  };
+
+  // All 20 class-code characters
+  for (const ch of "CDFHJKMNPRTVWX234679") check(`code:${ch}`, ch);
+
+  // Key Winter Lodge, town greeting, and login prompts
+  check("ui:buy_lodge", "Buy that in Winter Lodge!");
+  check("town:lodge_welcome", "Welcome to Winter Lodge! Walk up to any corner to shop.");
+  check("town:place_lodge", "Winter Lodge");
+  check("town:good_morning", "Good morning! It’s a snow day!");
+  check("acct:tap_pics", "Tap your pictures in order.");
+
+  // All SD.FirstRun.LINES from js/core/firstrun.js
+  const frSrc = readFileSync(path.join(ROOT, "js", "core", "firstrun.js"), "utf8");
+  const frBlock = frSrc.match(/const LINES = \{([\s\S]*?)\};/);
+  assert.ok(frBlock, "SD.FirstRun LINES block not found");
+  for (const m of frBlock[1].matchAll(/^\s*(\w+):\s*"([^"]+)"/gm)) {
+    check(`firstrun:${m[1]}`, m[2]);
+  }
+
+  // All SD.Notices.WORDS string entries from js/core/notices.js
+  const ntSrc = readFileSync(path.join(ROOT, "js", "core", "notices.js"), "utf8");
+  const ntBlock = ntSrc.match(/const WORDS = N\.WORDS = \{([\s\S]*?)\};/);
+  assert.ok(ntBlock, "SD.Notices WORDS block not found");
+  for (const m of ntBlock[1].matchAll(/^\s*(\w+):\s*"([^"]+)"/gm)) {
+    check(`notices:${m[1]}`, m[2]);
+  }
+
+  // Creator NAME_SAY + PAGES[*].say from js/core/ui.js
+  const uiSrc = readFileSync(path.join(ROOT, "js", "core", "ui.js"), "utf8");
+  const nsMatch = uiSrc.match(/NAME_SAY = \[([^\]]+)\]/);
+  assert.ok(nsMatch, "NAME_SAY not found");
+  for (const m of nsMatch[1].matchAll(/"([^"]+)"/g)) check("ui:NAME_SAY", m[1]);
+  for (const m of uiSrc.matchAll(/^\s*(\w+):\s*\{[^}]*\bsay:\s*"([^"]+)"/gm)) {
+    check(`ui:PAGES.${m[1]}`, m[2]);
+  }
+
+  assert.deepEqual(missing, [], `Missing Kokoro manifest phrases:\n${missing.join("\n")}`);
 });

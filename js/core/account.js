@@ -20,6 +20,7 @@
     klass: null,         // {id, name}
     notice: null,        // the server's sentence for this person
     config: null,        // {version, settings, skills} of GET /me/config: students only. No question grade is in it (D73)
+    flags: null,         // feature flags from /me (per-class override aware) or /bootstrap
     site: false,         // this site has our server, also when it has no accounts
     resting: false,      // the server did not answer at the start: guests only, and it is asked again (js/core/notices.js says so)
     back: false,         // it answers again while a guest plays
@@ -126,6 +127,8 @@
   function take(me) {
     const u = me.user;
     csrf = me.csrf; etag = "";
+    A.flags = me.flags || (A.boot && A.boot.flags) || null;
+    if (SD.Net && me.csrf) SD.Net.csrf = me.csrf;
     A.user = { id: u.id, role: u.role, approval: u.approval, name: String(u.display_name || "Player"), needsCode: !!u.needs_code };
     A.klass = me.class ? { id: me.class.id, name: me.class.name } : null;
     A.notice = me.notice || null;
@@ -329,7 +332,7 @@
   A.rosterSignIn = (code, handle, pictures) => before(async () => enter(await send("POST", "/auth/roster/sign-in", { code, handle, pictures })));
 
   const nobody = () => {
-    csrf = etag = ""; setHere(0); A.user = A.klass = A.config = A.notice = null; A.expired = A.waiting = false; A.connected = true;
+    csrf = etag = ""; setHere(0); A.user = A.klass = A.config = A.flags = A.notice = null; A.expired = A.waiting = false; A.connected = true;
     A.state = A.boot ? "out" : "off";
   };
   /** The account's save leaves this computer; what the server does not have yet stays sealed (sync.js). At once with {send: false}. */

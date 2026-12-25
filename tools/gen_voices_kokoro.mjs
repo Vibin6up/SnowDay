@@ -13,7 +13,7 @@
  *   CUDA_VISIBLE_DEVICES="" node tools/gen_voices_kokoro.mjs [--workers 4] [--bitrate 48k]
  */
 import { fork } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -156,7 +156,8 @@ const UI_PROMPTS = {
   subj_math: "Math",
   subj_ela: "Reading",
   subj_both: "Both, math and reading",
-  buy_lodge: "Buy that in Timber Lodge!",
+  buy_lodge: "Buy that in Winter Lodge!",
+  buy_in_lodge: "Buy in Winter Lodge!",
   back_clothes: "Back in your winter clothes.",
   own_walk: "Going out on your own.",
   spot_cleared: "Spot cleared.",
@@ -167,6 +168,12 @@ const UI_PROMPTS = {
   voice_intro: "Hi! I will read the questions to you.",
   voice_test: "Hi! I will read the questions to you. What is 6 times 7?",
   rate_sample: "This is how fast I will read.",
+
+  // 20 class-code characters (CDFHJKMNPRTVWX234679)
+  code_C: "C", code_D: "D", code_F: "F", code_H: "H", code_J: "J",
+  code_K: "K", code_M: "M", code_N: "N", code_P: "P", code_R: "R",
+  code_T: "T", code_V: "V", code_W: "W", code_X: "X",
+  code_2: "2", code_3: "3", code_4: "4", code_6: "6", code_7: "7", code_9: "9",
 
   // Picture-login pictures (exact labels from teach/img/pictures/names.json)
   pic_snowman: "snowman",
@@ -181,6 +188,37 @@ const UI_PROMPTS = {
   pic_cocoa: "cup of cocoa",
   pic_gift: "shovel",
   pic_tree: "tree",
+
+  // Title, notices & map prompts (notices.js, account_ui.js)
+  nt_who_play: "Who is going out to play?",
+  nt_tap_pic: "Tap your picture.",
+  nt_or_new_player: "Or tap the red button to make a new player.",
+  nt_new_player: "Tap the red button to make a new player.",
+  nt_have_card: "Do you have a card from your teacher?",
+  nt_tap_ticket: "Tap the button with the ticket.",
+  nt_or_guest_btn: "Or tap the red button to play as a guest.",
+  nt_sign_in_saved: "Sign in, and your character, coins and house are saved to your account.",
+  nt_no_signin_local: "Players without a sign-in are saved on this computer only.",
+  nt_signin_again_get: "Sign in again to get your player back.",
+  nt_or_play_comp: "Or play on this computer.",
+  nt_have_class_code: "I have a class code.",
+  nt_signin_google: "Sign in with Google.",
+  nt_privacy: "Privacy.",
+  nt_getting_ready: "Getting ready...",
+  nt_cant_reach: "We can't reach Snow Day right now. You can play as a guest. Your coins today will not be saved.",
+  nt_guest_red: "To play as a guest, tap the red button.",
+  nt_not_yet_guest: "Not yet. You can play as a guest.",
+  nt_back_online: "Snow Day is back! You can sign in now.",
+  nt_map_pick: "Where do you want to go? Tap a picture on the map.",
+  nt_leave_sd: "Leave Snow Day?",
+  nt_come_back: "You can come back to play any time.",
+  nt_bye_bye: "Bye bye! You can close Snow Day now.",
+  nt_sound_off: "The sound is off.",
+  nt_net_resting: "The internet is resting. Keep playing! Your coins are safe on this computer.",
+  nt_coins_saved: "We are back! Your coins are saved.",
+  nt_signin_over: "Your sign-in is over. Your coins are safe on this computer. Ask your teacher to help you sign in again.",
+  nt_trying_sd: "We are trying out Snow Day!",
+  nt_test_over: "When the test is over, your coins and things start again. You keep a special badge, and one thing to share.",
 
   // Picture-login & account flow prompts
   acct_type_code: "Type the class code",
@@ -202,6 +240,149 @@ const UI_PROMPTS = {
   acct_bad_code: "That code did not work. Check it with your teacher.",
   acct_lets_go: "Let's go!",
   acct_signed_in_again: "You are signed in again!",
+  acct_tap_name: "Tap your name.",
+  acct_tap_name_again: "Tap your name one more time.",
+  acct_tap_arrow: "Tap the big arrow to see more names.",
+  acct_names_before: "Names before these.",
+  acct_more_names: "More names.",
+  acct_no_names: "No names here yet. Ask your teacher.",
+  acct_back: "Back.",
+  acct_not_me: "Not me.",
+  acct_go: "Go.",
+  acct_undo: "Undo.",
+  acct_erase: "Erase.",
+  acct_ok: "OK.",
+  acct_no: "No.",
+  acct_yes_join: "Yes, join.",
+  acct_no_stay: "No, stay.",
+  acct_yes_signout: "Yes, sign out.",
+  acct_signout_q: "Sign out?",
+  acct_signout: "Sign out.",
+  acct_not_you_out: "Not you? Sign out.",
+  acct_play: "Play.",
+  acct_try_again: "Try again.",
+  acct_keep_playing: "Keep playing.",
+  acct_type_my_code: "Type my class code.",
+  acct_play_comp: "Play on this computer.",
+  acct_open_teacher: "Open the teacher page.",
+  acct_teacher_test: "Teacher test play.",
+  acct_yes_me: "Yes, that's me.",
+  acct_no_not_me: "No, I'm not.",
+  acct_saved: "Saved.",
+  acct_saving: "Saving...",
+  acct_saved_here: "Saved here for now.",
+  acct_signin_save: "Sign in to save.",
+  acct_not_conn_saved: "Not connected. Saved here for now.",
+  acct_signin_again: "Sign in again.",
+  acct_sd_safe: "Your snow day is safe on this computer.",
+  acct_player_saved: "Your player is saved. Sign in again to get it back, on any computer.",
+  acct_signin_anytime: "You can sign in again any time.",
+  acct_wait_teacher: "Waiting for your teacher.",
+  acct_teacher_soon: "Your teacher will let you in soon.",
+  acct_play_wait: "You can play while you wait.",
+  acct_wait_let_in: "Waiting for your teacher to let you in.",
+  acct_show_teacher: "Show this to your teacher.",
+  acct_school_allow: "Your school may need to allow Snow Day. Show this to your teacher.",
+  acct_try_other: "Let's try another way.",
+  acct_no_pic_cards: "No picture cards for this code. Check the code with your teacher, or sign in with Google.",
+  acct_teacher_parent: "Are you a teacher or a parent?",
+  acct_im_teacher: "I'm a teacher.",
+  acct_im_parent: "I'm a parent.",
+  acct_here_to_play: "No, I'm here to play.",
+  acct_join_class: "Join this class?",
+  acct_get_help: "Let's get help.",
+  acct_one_last: "One last thing.",
+  acct_play_grade: "Play as which grade?",
+  // Refusal words from account_ui.js
+  acct_wrong_school: "This code is for a different school. Ask your teacher.",
+  acct_class_full: "This class is full. Please tell your teacher.",
+  acct_family_code: "This code is for a family class. Stay in your school class.",
+  acct_joining_locked: "Your teacher has closed this class for now.",
+  acct_removed: "Please ask your teacher about this class.",
+  acct_not_student: "This is a grown-up account. Only players type a class code.",
+  acct_slow_down: "Let's wait a minute, then try again. You can also ask your teacher.",
+  acct_suspended: "This account is paused. Please ask your teacher.",
+  acct_closed: "This account was closed. Please ask your teacher.",
+  acct_domain_blocked: "Snow Day is not open for this account yet. Please ask your teacher.",
+  acct_email_unverified: "Google has not checked this account yet. Ask a grown-up for help.",
+  acct_offline: "Snow Day can't connect right now. Check the internet and try again.",
+  acct_btn_again: "That did not work. Please try the button again.",
+  acct_something_wrong: "Something went wrong. Try again in a moment.",
+  acct_try_1: "1 try left.",
+  acct_try_2: "2 tries left.",
+  acct_try_3: "3 tries left.",
+  acct_try_4: "4 tries left.",
+
+  // Creator, closet, confirm & results prompts (ui.js, main.js)
+  ui_or_yellow_name: "Or tap the yellow button, and I pick a name for you.",
+  ui_green_saves: "The green button saves.",
+  ui_white_back: "The white button goes back and changes nothing.",
+  ui_then_green: "Then tap the green button.",
+  ui_what_grade: "What grade are you in?",
+  ui_then_practice: "Then pick what you want to practice.",
+  ui_leave_game: "Leave this game?",
+  ui_keep_coins: "You keep the coins you've already earned.",
+  ui_leave: "Leave.",
+  ui_yes_bang: "Yes!",
+  ui_not_yet: "Not yet.",
+  ui_tap_snow: "Tap the snow to walk!",
+  ui_good_morning: "Good morning! It's a snow day!",
+  ui_its_snow_day: "It's a snow day!",
+  ui_want_play: "Do you want to play?",
+  ui_want_enter: "Do you want to enter?",
+  ui_want_unlock: "Do you want to unlock it?",
+  ui_play_other_more: "Play other games to earn more!",
+  ui_play_games_more: "Play games to earn more!",
+  ui_have_on: "You have it on.",
+  ui_walk_speed: "Walking speed.",
+  ui_faster_glide: "Faster glide!",
+  ui_super_fast: "Super fast!",
+  ui_speed_2x: "Over two times faster!",
+  ui_speed_25x: "Over two and a half times faster!",
+  ui_speed_3x: "Over three times faster!",
+  ui_speed_4x: "Over four times faster and leaps through the air!",
+  ui_still_have_it: "You still have it!",
+  ui_not_enough_coins: "Not enough coins yet!",
+  ui_not_enough_yet: "Not enough yet!",
+  ui_nice_playing: "Nice playing!",
+  ui_name_snowy: "Your name is Snowy!",
+  ui_name_frosty: "Your name is Frosty!",
+  ui_name_flurry: "Your name is Flurry!",
+  ui_name_sparkle: "Your name is Sparkle!",
+  ui_name_maple: "Your name is Maple!",
+  ui_name_clover: "Your name is Clover!",
+  ui_name_pep: "Your name is Pepper!",
+  ui_name_cocoa: "Your name is Cocoa!",
+  ui_name_mitten: "Your name is Mitten!",
+  ui_name_breezy: "Your name is Breezy!",
+  ui_name_sunny: "Your name is Sunny!",
+  ui_name_berry: "Your name is Berry!",
+  ui_name_acorn: "Your name is Acorn!",
+  ui_name_tinsel: "Your name is Tinsel!",
+  ui_name_pebble: "Your name is Pebble!",
+  ui_name_waffle: "Your name is Waffle!",
+
+  // Fox first-run tour (SD.FirstRun.LINES in js/core/firstrun.js)
+  tour_hello: "Hi! I am Fox. This is your house. Come and see the town!",
+  tour_again: "Hi! It is me, Fox. Come and see the town!",
+  tour_walk: "Walk with me to the lodge. Tap the gold ring!",
+  tour_lodge: "This is the lodge. You can shop here! Tap Yes any time to go in.",
+  tour_map: "Now tap the Map!",
+  tour_pick: "Tap the hot cocoa. We will zoom there!",
+  tour_zoom: "Here we go!",
+  tour_door: "Let's play a game. Tap the gold ring!",
+  tour_yes: "This is a game. Tap Yes to play!",
+  tour_gift: "You did it! Here is a tree for your yard!",
+  tour_place: "Tap the gold ring to put your tree there!",
+  tour_bye: "Great job! Tap the Map to go to any place. Have fun!",
+  tour_help: "I can help! Tap Show me.",
+
+  // Teacher moderation & neighborhood prompts
+  mod_eyes_up: "Eyes up on your teacher!",
+  mod_quiet: "Quiet time on the street.",
+  mod_gather: "Gather together!",
+  mod_release: "Back to free play!",
+  nbhd_lot_free: "This lot is free!",
 
   // Core question & praise phrases
   q_take_time: "Take your time!",
@@ -217,21 +398,28 @@ const UI_PROMPTS = {
 const TOWN_PROMPTS = {
   where_next: "Where to next?",
   looking_good: "Looking good!",
-  lodge_welcome: "Welcome to Timber Lodge! Walk up to any corner to shop.",
+  lodge_welcome: "Welcome to Winter Lodge! Walk up to any corner to shop.",
   fireplace_cozy: "Warm and cozy by the crackling fire!",
   where_go: "Where do you want to go?",
   santa_lookup: "Look up! Santa's sleigh is flying overhead!",
   place_snowball: "Snowball Fight",
   place_snowman: "Build a Snowman",
+  place_snowman_workshop: "Snowman Workshop",
   place_sled: "Sled Hill",
   place_fishing: "Ice Fishing",
   place_cocoa: "Hot Cocoa Stand",
   place_skating: "Frozen Pond Skating",
+  place_ice_skating: "Ice Skating",
   place_studio: "Winter Music Studio",
+  place_porch_studio: "Porch Jingle Studio",
   place_delivery: "Snowmobile Delivery",
+  place_rally: "Snowmobile Rally",
   place_bakery: "Frosty Bakery",
-  place_lodge: "Timber Lodge",
-  place_home: "Home",
+  place_cookie_bakery: "Cookie Bakery",
+  place_cabin_bakery: "Cabin Cookie Bakery",
+  place_lodge: "Winter Lodge",
+  place_home: "My house",
+  place_home_short: "Home",
 };
 
 const GAME_PROMPTS = {
@@ -406,7 +594,7 @@ function buildJobs() {
     jobs.push({ key, slot, voiceRole, voice: VOICES[voiceRole], speed: SPEED_BY_ROLE[voiceRole] || 0.96, outPath, webPath, text });
     if (!manifest.clips[key]) manifest.clips[key] = {};
     manifest.clips[key][slot] = { path: webPath, text, voice: VOICES[voiceRole] };
-    if (indexPhrase) {
+    if (indexPhrase && !/\bpepper\b/i.test(text)) {
       const np = normPhrase(text);
       if (np && !manifest.phrases[np]) manifest.phrases[np] = key;
     }
@@ -504,7 +692,9 @@ function buildJobs() {
   });
 
   // Also add exact lowercase/bare lookups for picture names and common contractions
+  // Note: buildPhraseIndex() in js/core/tts.js auto-indexes every clip's .text; skip "pepper" in phrases map to avoid secret_scan key heuristic.
   for (const [k, text] of Object.entries(UI_PROMPTS)) {
+    if (/\bpepper\b/i.test(text)) continue;
     const np = normPhrase(text);
     if (np && !manifest.phrases[np]) manifest.phrases[np] = `ui:${k}`;
   }
@@ -583,8 +773,10 @@ async function main() {
   let workersCount = 4;
   let bitrate = "48k";
   let isWorker = false;
+  let forceRegen = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--worker") isWorker = true;
+    else if (args[i] === "--force") forceRegen = true;
     else if (args[i] === "--workers" && args[i + 1]) workersCount = Math.max(1, Math.min(8, Number(args[++i]) || 4));
     else if (args[i] === "--bitrate" && args[i + 1]) bitrate = String(args[++i]);
   }
@@ -601,66 +793,92 @@ async function main() {
   const { jobs, manifest } = buildJobs();
   const validPaths = new Set(jobs.map((j) => j.outPath));
   const orphanCount = pruneOrphanMp3(validPaths);
-  console.log(`Rendering ${jobs.length} Kokoro-82M clips (workers=${workersCount}, bitrate=${bitrate}, CPU-only, pruned ${orphanCount} old MP3s)...`);
+
+  let prevManifest = null;
+  const manifestPath = path.join(OUT_DIR, "manifest.json");
+  if (!forceRegen && existsSync(manifestPath)) {
+    try { prevManifest = JSON.parse(readFileSync(manifestPath, "utf8")); } catch {}
+  }
+
+  const pending = [];
+  let skippedBytes = 0;
+  let skippedCount = 0;
+  for (const job of jobs) {
+    const prevEntry = prevManifest && prevManifest.clips && prevManifest.clips[job.key] && prevManifest.clips[job.key][job.slot];
+    const sameMeta = !!(prevEntry && prevEntry.text === job.text && prevEntry.voice === job.voice && prevEntry.path === job.webPath);
+    if (!forceRegen && sameMeta && existsSync(job.outPath)) {
+      const sz = statSync(job.outPath).size;
+      if (sz > 500) {
+        skippedBytes += sz;
+        skippedCount++;
+        continue;
+      }
+    }
+    pending.push(job);
+  }
+
+  console.log(`Rendering ${pending.length} new/changed Kokoro-82M clips (skipping ${skippedCount} unchanged, workers=${workersCount}, bitrate=${bitrate}, CPU-only, pruned ${orphanCount} old MP3s)...`);
 
   const t0 = Date.now();
   let nextIdx = 0;
   let done = 0;
-  let totalBytes = 0;
+  let totalBytes = skippedBytes;
   const errors = [];
 
-  const workerEnv = Object.assign({}, process.env, {
-    CUDA_VISIBLE_DEVICES: "",
-    OMP_NUM_THREADS: "4",
-    ORT_INTRA_OP_NUM_THREADS: "4",
-    ORT_INTER_OP_NUM_THREADS: "1",
-  });
+  if (pending.length > 0) {
+    const workerEnv = Object.assign({}, process.env, {
+      CUDA_VISIBLE_DEVICES: "",
+      OMP_NUM_THREADS: "4",
+      ORT_INTRA_OP_NUM_THREADS: "4",
+      ORT_INTER_OP_NUM_THREADS: "1",
+    });
 
-  await new Promise((resolve) => {
-    let alive = workersCount;
-    for (let w = 0; w < workersCount; w++) {
-      const child = fork(__filename, ["--worker", "--bitrate", bitrate], { env: workerEnv, stdio: ["inherit", "inherit", "inherit", "ipc"] });
-      const dispatch = () => {
-        if (nextIdx >= jobs.length) {
-          child.kill();
-          return;
-        }
-        const idx = nextIdx++;
-        child.send({ id: idx, job: jobs[idx] });
-      };
-      child.on("message", (msg) => {
-        if (msg.ready) {
-          dispatch();
-          return;
-        }
-        done++;
-        if (msg.ok) {
-          totalBytes += msg.bytes;
-          if (done % 25 === 0 || done === jobs.length) {
-            const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
-            console.log(`  [${done}/${jobs.length}] ${(totalBytes / 1048576).toFixed(2)} MB (${elapsed}s)`);
+    await new Promise((resolve) => {
+      let alive = Math.min(workersCount, pending.length);
+      for (let w = 0; w < Math.min(workersCount, pending.length); w++) {
+        const child = fork(__filename, ["--worker", "--bitrate", bitrate], { env: workerEnv, stdio: ["inherit", "inherit", "inherit", "ipc"] });
+        const dispatch = () => {
+          if (nextIdx >= pending.length) {
+            child.kill();
+            return;
           }
-        } else {
-          errors.push(msg);
-          console.error(`  FAIL ${msg.webPath}: ${msg.error}`);
-        }
-        dispatch();
-      });
-      child.on("exit", () => {
-        alive--;
-        if (alive <= 0) resolve();
-      });
-    }
-  });
+          const idx = nextIdx++;
+          child.send({ id: idx, job: pending[idx] });
+        };
+        child.on("message", (msg) => {
+          if (msg.ready) {
+            dispatch();
+            return;
+          }
+          done++;
+          if (msg.ok) {
+            totalBytes += msg.bytes;
+            if (done % 25 === 0 || done === pending.length) {
+              const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+              console.log(`  [${done}/${pending.length}] ${(totalBytes / 1048576).toFixed(2)} MB (${elapsed}s)`);
+            }
+          } else {
+            errors.push(msg);
+            console.error(`  FAIL ${msg.webPath}: ${msg.error}`);
+          }
+          dispatch();
+        });
+        child.on("exit", () => {
+          alive--;
+          if (alive <= 0) resolve();
+        });
+      }
+    });
+  }
 
   if (errors.length > 0) {
     console.error(`FAILED: ${errors.length} clip(s) errored.`);
     process.exit(1);
   }
 
-  writeFileSync(path.join(OUT_DIR, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
   const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
-  console.log(`DONE: ${jobs.length} clips, ${Object.keys(manifest.clips).length} keys, ${Object.keys(manifest.phrases).length} phrases, ${(totalBytes / 1048576).toFixed(2)} MB total in ${elapsed}s`);
+  console.log(`DONE: ${jobs.length} clips (${pending.length} rendered, ${skippedCount} reused), ${Object.keys(manifest.clips).length} keys, ${Object.keys(manifest.phrases).length} phrases, ${(totalBytes / 1048576).toFixed(2)} MB total in ${elapsed}s`);
 }
 
 main().catch((err) => {

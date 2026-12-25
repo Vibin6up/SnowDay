@@ -733,17 +733,6 @@ body:has(#coLayer):has(.banner.show) #gameChips{ visibility:hidden; }
   font-family:var(--display); font-weight:700; font-size:14px; font-variant-numeric:tabular-nums;
   text-align:center; color:var(--ink);
 }
-/* Voice row: mute + ◀ voice name ▶ (kids flip through the voices; each one says hello) */
-.mix-step{ flex:none; width:38px; height:38px; border-width:3px; box-shadow:0 3px 0 var(--ink), var(--hi); }
-.mix-step svg{ width:18px; height:18px; }
-.mix-step:active{ transform:translateY(3px); box-shadow:0 0 0 var(--ink); }
-.mix-voice-name{
-  flex:1 1 auto; min-width:0; padding:7px 8px; border-radius:999px;
-  border:2.5px solid var(--ink); background:#fff;
-  box-shadow:inset 0 -2px 0 rgba(143,190,240,.28);
-  font-family:var(--display); font-weight:700; font-size:15px; line-height:1.1; text-align:center; color:var(--ink);
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-}
 @media (max-height:760px){
   .audio-mixer{ top:calc(env(safe-area-inset-top,0px) + 68px); }
 }
@@ -752,8 +741,6 @@ body:has(#coLayer):has(.banner.show) #gameChips{ visibility:hidden; }
   .mix-lbl{ min-width:54px; font-size:16px; }
   .mix-mute{ width:38px; height:38px; }
   .mix-pct{ min-width:46px; font-size:13px; }
-  .mix-step{ width:34px; height:34px; }
-  .mix-voice-name{ font-size:14px; }
 }
 @media (prefers-reduced-motion:reduce){ .audio-mixer{ animation:none; } }
 

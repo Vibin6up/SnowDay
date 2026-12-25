@@ -104,19 +104,6 @@
     <input type="range" class="mix-range" id="mixSfxVol" min="0" max="100" value="90">
     <span class="mix-pct" id="mixSfxPct">90%</span>
   </div>
-  <div class="mix-row mix-voice">
-    <button type="button" class="icon-btn mix-mute" id="mixVoiceTest" aria-label="Hear this voice">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c0-3.6 2.4-6 5.5-6s5.5 2.4 5.5 6" /><circle cx="10.5" cy="7.5" r="3.6" fill="currentColor"/><path d="M18 6.5a4 4 0 0 1 0 5.5M20.4 4.4a7 7 0 0 1 0 9.6"/></svg>
-    </button>
-    <span class="mix-lbl" id="mixVoiceLbl">Voice</span>
-    <button type="button" class="icon-btn mix-step" id="mixVoicePrev" aria-label="Previous voice">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-8 7 8 7z" fill="currentColor"/></svg>
-    </button>
-    <span class="mix-voice-name" id="mixVoiceName" role="status" aria-live="polite">Best voice</span>
-    <button type="button" class="icon-btn mix-step" id="mixVoiceNext" aria-label="Next voice">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l8 7-8 7z" fill="currentColor"/></svg>
-    </button>
-  </div>
 </div>
 
 <!-- Town: bottom bar (id "dock" is what UI.hideAll hides), Play card, map -->
@@ -250,11 +237,6 @@
     <div class="opt-row" id="optRoam"></div>
     <h3>Sound and reading aloud</h3>
     <div class="opt-row" id="optSound"></div>
-    <h3>Voice</h3>
-    <div class="opt-row">
-      <select class="sel voice-sel" id="voiceSel" aria-label="Read-aloud voice"></select>
-      <button class="opt" id="voiceTest">Test voice</button>
-    </div>
     <h3>Reading speed</h3>
     <div class="opt-row" id="optRate"></div>
     <h3>Graphics</h3>

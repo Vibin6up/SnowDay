@@ -123,4 +123,8 @@ test("main.js keeps neighborhood_ui.js lazy behind flag/loopback and town.js sta
   assert.ok(town.includes("SD.Kit.instance(a)"), "buildOccupiedCabin must use SD.Kit.instance");
   assert.ok(!town.includes("a.scene.clone"), "buildOccupiedCabin must not assume a.scene");
   assert.ok(town.includes("if (kg && kg.parent) kg.parent.remove(kg);"), "unmountNeighborhood must detach shared Kit instances before dispose");
+  assert.ok(town.includes("STATIC.pilotNeighbors.visible = false"), "mountNeighborhood must hide static pilot neighbor cottages");
+  assert.ok(town.includes("STATIC.pilotNeighbors.visible = true"), "unmountNeighborhood must restore static pilot neighbor cottages");
+  assert.ok(town.includes("Town.walkToPoint = function"), "town.js must expose walkToPoint for Map/Street Switcher");
+  assert.ok(ui.includes("/me/class/people"), "neighborhood_ui.js must hydrate neighbor display names");
 });

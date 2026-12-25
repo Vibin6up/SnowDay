@@ -737,7 +737,14 @@
     "ui:buy_lodge": {
       "narrator": {
         "path": "assets/audio/voices/ui/buy_lodge.mp3",
-        "text": "Buy that in Timber Lodge!",
+        "text": "Buy that in Winter Lodge!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:buy_in_lodge": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/buy_in_lodge.mp3",
+        "text": "Buy in Winter Lodge!",
         "voice": "af_heart"
       }
     },
@@ -808,6 +815,146 @@
       "narrator": {
         "path": "assets/audio/voices/ui/rate_sample.mp3",
         "text": "This is how fast I will read.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_C": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_C.mp3",
+        "text": "C",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_D": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_D.mp3",
+        "text": "D",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_F": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_F.mp3",
+        "text": "F",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_H": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_H.mp3",
+        "text": "H",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_J": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_J.mp3",
+        "text": "J",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_K": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_K.mp3",
+        "text": "K",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_M": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_M.mp3",
+        "text": "M",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_N": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_N.mp3",
+        "text": "N",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_P": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_P.mp3",
+        "text": "P",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_R": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_R.mp3",
+        "text": "R",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_T": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_T.mp3",
+        "text": "T",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_V": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_V.mp3",
+        "text": "V",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_W": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_W.mp3",
+        "text": "W",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_X": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_X.mp3",
+        "text": "X",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_2": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_2.mp3",
+        "text": "2",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_3": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_3.mp3",
+        "text": "3",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_4": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_4.mp3",
+        "text": "4",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_6": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_6.mp3",
+        "text": "6",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_7": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_7.mp3",
+        "text": "7",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_9": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_9.mp3",
+        "text": "9",
         "voice": "af_heart"
       }
     },
@@ -892,6 +1039,209 @@
       "narrator": {
         "path": "assets/audio/voices/ui/pic_tree.mp3",
         "text": "tree",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_who_play": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_who_play.mp3",
+        "text": "Who is going out to play?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_tap_pic": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_tap_pic.mp3",
+        "text": "Tap your picture.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_or_new_player": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_or_new_player.mp3",
+        "text": "Or tap the red button to make a new player.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_new_player": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_new_player.mp3",
+        "text": "Tap the red button to make a new player.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_have_card": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_have_card.mp3",
+        "text": "Do you have a card from your teacher?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_tap_ticket": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_tap_ticket.mp3",
+        "text": "Tap the button with the ticket.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_or_guest_btn": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_or_guest_btn.mp3",
+        "text": "Or tap the red button to play as a guest.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_sign_in_saved": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_sign_in_saved.mp3",
+        "text": "Sign in, and your character, coins and house are saved to your account.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_no_signin_local": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_no_signin_local.mp3",
+        "text": "Players without a sign-in are saved on this computer only.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_signin_again_get": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_signin_again_get.mp3",
+        "text": "Sign in again to get your player back.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_or_play_comp": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_or_play_comp.mp3",
+        "text": "Or play on this computer.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_have_class_code": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_have_class_code.mp3",
+        "text": "I have a class code.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_signin_google": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_signin_google.mp3",
+        "text": "Sign in with Google.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_privacy": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_privacy.mp3",
+        "text": "Privacy.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_getting_ready": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_getting_ready.mp3",
+        "text": "Getting ready...",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_cant_reach": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_cant_reach.mp3",
+        "text": "We can't reach Snow Day right now. You can play as a guest. Your coins today will not be saved.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_guest_red": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_guest_red.mp3",
+        "text": "To play as a guest, tap the red button.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_not_yet_guest": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_not_yet_guest.mp3",
+        "text": "Not yet. You can play as a guest.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_back_online": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_back_online.mp3",
+        "text": "Snow Day is back! You can sign in now.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_map_pick": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_map_pick.mp3",
+        "text": "Where do you want to go? Tap a picture on the map.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_leave_sd": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_leave_sd.mp3",
+        "text": "Leave Snow Day?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_come_back": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_come_back.mp3",
+        "text": "You can come back to play any time.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_bye_bye": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_bye_bye.mp3",
+        "text": "Bye bye! You can close Snow Day now.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_sound_off": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_sound_off.mp3",
+        "text": "The sound is off.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_net_resting": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_net_resting.mp3",
+        "text": "The internet is resting. Keep playing! Your coins are safe on this computer.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_coins_saved": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_coins_saved.mp3",
+        "text": "We are back! Your coins are saved.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_signin_over": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_signin_over.mp3",
+        "text": "Your sign-in is over. Your coins are safe on this computer. Ask your teacher to help you sign in again.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_trying_sd": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_trying_sd.mp3",
+        "text": "We are trying out Snow Day!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nt_test_over": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nt_test_over.mp3",
+        "text": "When the test is over, your coins and things start again. You keep a special badge, and one thing to share.",
         "voice": "af_heart"
       }
     },
@@ -1028,6 +1378,958 @@
         "voice": "af_heart"
       }
     },
+    "ui:acct_tap_name": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_tap_name.mp3",
+        "text": "Tap your name.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_tap_name_again": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_tap_name_again.mp3",
+        "text": "Tap your name one more time.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_tap_arrow": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_tap_arrow.mp3",
+        "text": "Tap the big arrow to see more names.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_names_before": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_names_before.mp3",
+        "text": "Names before these.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_more_names": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_more_names.mp3",
+        "text": "More names.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_no_names": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_no_names.mp3",
+        "text": "No names here yet. Ask your teacher.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_back": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_back.mp3",
+        "text": "Back.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_not_me": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_not_me.mp3",
+        "text": "Not me.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_go": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_go.mp3",
+        "text": "Go.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_undo": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_undo.mp3",
+        "text": "Undo.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_erase": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_erase.mp3",
+        "text": "Erase.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_ok": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_ok.mp3",
+        "text": "OK.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_no": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_no.mp3",
+        "text": "No.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_yes_join": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_yes_join.mp3",
+        "text": "Yes, join.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_no_stay": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_no_stay.mp3",
+        "text": "No, stay.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_yes_signout": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_yes_signout.mp3",
+        "text": "Yes, sign out.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_signout_q": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_signout_q.mp3",
+        "text": "Sign out?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_signout": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_signout.mp3",
+        "text": "Sign out.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_not_you_out": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_not_you_out.mp3",
+        "text": "Not you? Sign out.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_play": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_play.mp3",
+        "text": "Play.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_try_again": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_try_again.mp3",
+        "text": "Try again.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_keep_playing": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_keep_playing.mp3",
+        "text": "Keep playing.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_type_my_code": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_type_my_code.mp3",
+        "text": "Type my class code.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_play_comp": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_play_comp.mp3",
+        "text": "Play on this computer.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_open_teacher": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_open_teacher.mp3",
+        "text": "Open the teacher page.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_teacher_test": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_teacher_test.mp3",
+        "text": "Teacher test play.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_yes_me": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_yes_me.mp3",
+        "text": "Yes, that's me.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_no_not_me": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_no_not_me.mp3",
+        "text": "No, I'm not.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_saved": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_saved.mp3",
+        "text": "Saved.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_saving": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_saving.mp3",
+        "text": "Saving...",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_saved_here": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_saved_here.mp3",
+        "text": "Saved here for now.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_signin_save": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_signin_save.mp3",
+        "text": "Sign in to save.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_not_conn_saved": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_not_conn_saved.mp3",
+        "text": "Not connected. Saved here for now.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_signin_again": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_signin_again.mp3",
+        "text": "Sign in again.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_sd_safe": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_sd_safe.mp3",
+        "text": "Your snow day is safe on this computer.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_player_saved": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_player_saved.mp3",
+        "text": "Your player is saved. Sign in again to get it back, on any computer.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_signin_anytime": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_signin_anytime.mp3",
+        "text": "You can sign in again any time.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_wait_teacher": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_wait_teacher.mp3",
+        "text": "Waiting for your teacher.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_teacher_soon": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_teacher_soon.mp3",
+        "text": "Your teacher will let you in soon.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_play_wait": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_play_wait.mp3",
+        "text": "You can play while you wait.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_wait_let_in": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_wait_let_in.mp3",
+        "text": "Waiting for your teacher to let you in.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_show_teacher": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_show_teacher.mp3",
+        "text": "Show this to your teacher.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_school_allow": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_school_allow.mp3",
+        "text": "Your school may need to allow Snow Day. Show this to your teacher.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_try_other": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_try_other.mp3",
+        "text": "Let's try another way.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_no_pic_cards": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_no_pic_cards.mp3",
+        "text": "No picture cards for this code. Check the code with your teacher, or sign in with Google.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_teacher_parent": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_teacher_parent.mp3",
+        "text": "Are you a teacher or a parent?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_im_teacher": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_im_teacher.mp3",
+        "text": "I'm a teacher.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_im_parent": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_im_parent.mp3",
+        "text": "I'm a parent.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_here_to_play": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_here_to_play.mp3",
+        "text": "No, I'm here to play.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_join_class": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_join_class.mp3",
+        "text": "Join this class?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_get_help": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_get_help.mp3",
+        "text": "Let's get help.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_one_last": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_one_last.mp3",
+        "text": "One last thing.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_play_grade": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_play_grade.mp3",
+        "text": "Play as which grade?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_wrong_school": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_wrong_school.mp3",
+        "text": "This code is for a different school. Ask your teacher.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_class_full": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_class_full.mp3",
+        "text": "This class is full. Please tell your teacher.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_family_code": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_family_code.mp3",
+        "text": "This code is for a family class. Stay in your school class.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_joining_locked": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_joining_locked.mp3",
+        "text": "Your teacher has closed this class for now.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_removed": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_removed.mp3",
+        "text": "Please ask your teacher about this class.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_not_student": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_not_student.mp3",
+        "text": "This is a grown-up account. Only players type a class code.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_slow_down": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_slow_down.mp3",
+        "text": "Let's wait a minute, then try again. You can also ask your teacher.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_suspended": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_suspended.mp3",
+        "text": "This account is paused. Please ask your teacher.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_closed": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_closed.mp3",
+        "text": "This account was closed. Please ask your teacher.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_domain_blocked": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_domain_blocked.mp3",
+        "text": "Snow Day is not open for this account yet. Please ask your teacher.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_email_unverified": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_email_unverified.mp3",
+        "text": "Google has not checked this account yet. Ask a grown-up for help.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_offline": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_offline.mp3",
+        "text": "Snow Day can't connect right now. Check the internet and try again.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_btn_again": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_btn_again.mp3",
+        "text": "That did not work. Please try the button again.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_something_wrong": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_something_wrong.mp3",
+        "text": "Something went wrong. Try again in a moment.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_try_1": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_try_1.mp3",
+        "text": "1 try left.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_try_2": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_try_2.mp3",
+        "text": "2 tries left.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_try_3": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_try_3.mp3",
+        "text": "3 tries left.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_try_4": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_try_4.mp3",
+        "text": "4 tries left.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_or_yellow_name": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_or_yellow_name.mp3",
+        "text": "Or tap the yellow button, and I pick a name for you.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_green_saves": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_green_saves.mp3",
+        "text": "The green button saves.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_white_back": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_white_back.mp3",
+        "text": "The white button goes back and changes nothing.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_then_green": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_then_green.mp3",
+        "text": "Then tap the green button.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_what_grade": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_what_grade.mp3",
+        "text": "What grade are you in?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_then_practice": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_then_practice.mp3",
+        "text": "Then pick what you want to practice.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_leave_game": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_leave_game.mp3",
+        "text": "Leave this game?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_keep_coins": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_keep_coins.mp3",
+        "text": "You keep the coins you've already earned.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_leave": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_leave.mp3",
+        "text": "Leave.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_yes_bang": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_yes_bang.mp3",
+        "text": "Yes!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_not_yet": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_not_yet.mp3",
+        "text": "Not yet.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_tap_snow": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_tap_snow.mp3",
+        "text": "Tap the snow to walk!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_good_morning": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_good_morning.mp3",
+        "text": "Good morning! It's a snow day!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_its_snow_day": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_its_snow_day.mp3",
+        "text": "It's a snow day!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_want_play": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_want_play.mp3",
+        "text": "Do you want to play?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_want_enter": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_want_enter.mp3",
+        "text": "Do you want to enter?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_want_unlock": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_want_unlock.mp3",
+        "text": "Do you want to unlock it?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_play_other_more": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_play_other_more.mp3",
+        "text": "Play other games to earn more!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_play_games_more": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_play_games_more.mp3",
+        "text": "Play games to earn more!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_have_on": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_have_on.mp3",
+        "text": "You have it on.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_walk_speed": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_walk_speed.mp3",
+        "text": "Walking speed.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_faster_glide": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_faster_glide.mp3",
+        "text": "Faster glide!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_super_fast": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_super_fast.mp3",
+        "text": "Super fast!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_speed_2x": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_speed_2x.mp3",
+        "text": "Over two times faster!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_speed_25x": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_speed_25x.mp3",
+        "text": "Over two and a half times faster!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_speed_3x": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_speed_3x.mp3",
+        "text": "Over three times faster!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_speed_4x": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_speed_4x.mp3",
+        "text": "Over four times faster and leaps through the air!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_still_have_it": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_still_have_it.mp3",
+        "text": "You still have it!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_not_enough_coins": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_not_enough_coins.mp3",
+        "text": "Not enough coins yet!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_not_enough_yet": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_not_enough_yet.mp3",
+        "text": "Not enough yet!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_nice_playing": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_nice_playing.mp3",
+        "text": "Nice playing!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_snowy": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_snowy.mp3",
+        "text": "Your name is Snowy!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_frosty": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_frosty.mp3",
+        "text": "Your name is Frosty!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_flurry": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_flurry.mp3",
+        "text": "Your name is Flurry!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_sparkle": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_sparkle.mp3",
+        "text": "Your name is Sparkle!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_maple": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_maple.mp3",
+        "text": "Your name is Maple!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_clover": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_clover.mp3",
+        "text": "Your name is Clover!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_pep": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_pep.mp3",
+        "text": "Your name is Pepper!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_cocoa": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_cocoa.mp3",
+        "text": "Your name is Cocoa!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_mitten": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_mitten.mp3",
+        "text": "Your name is Mitten!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_breezy": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_breezy.mp3",
+        "text": "Your name is Breezy!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_sunny": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_sunny.mp3",
+        "text": "Your name is Sunny!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_berry": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_berry.mp3",
+        "text": "Your name is Berry!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_acorn": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_acorn.mp3",
+        "text": "Your name is Acorn!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_tinsel": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_tinsel.mp3",
+        "text": "Your name is Tinsel!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_pebble": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_pebble.mp3",
+        "text": "Your name is Pebble!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_name_waffle": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_name_waffle.mp3",
+        "text": "Your name is Waffle!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_hello": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_hello.mp3",
+        "text": "Hi! I am Fox. This is your house. Come and see the town!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_again": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_again.mp3",
+        "text": "Hi! It is me, Fox. Come and see the town!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_walk": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_walk.mp3",
+        "text": "Walk with me to the lodge. Tap the gold ring!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_lodge": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_lodge.mp3",
+        "text": "This is the lodge. You can shop here! Tap Yes any time to go in.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_map": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_map.mp3",
+        "text": "Now tap the Map!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_pick": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_pick.mp3",
+        "text": "Tap the hot cocoa. We will zoom there!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_zoom": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_zoom.mp3",
+        "text": "Here we go!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_door": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_door.mp3",
+        "text": "Let's play a game. Tap the gold ring!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_yes": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_yes.mp3",
+        "text": "This is a game. Tap Yes to play!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_gift": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_gift.mp3",
+        "text": "You did it! Here is a tree for your yard!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_place": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_place.mp3",
+        "text": "Tap the gold ring to put your tree there!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_bye": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_bye.mp3",
+        "text": "Great job! Tap the Map to go to any place. Have fun!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:tour_help": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/tour_help.mp3",
+        "text": "I can help! Tap Show me.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:mod_eyes_up": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/mod_eyes_up.mp3",
+        "text": "Eyes up on your teacher!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:mod_quiet": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/mod_quiet.mp3",
+        "text": "Quiet time on the street.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:mod_gather": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/mod_gather.mp3",
+        "text": "Gather together!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:mod_release": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/mod_release.mp3",
+        "text": "Back to free play!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:nbhd_lot_free": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/nbhd_lot_free.mp3",
+        "text": "This lot is free!",
+        "voice": "af_heart"
+      }
+    },
     "ui:q_take_time": {
       "narrator": {
         "path": "assets/audio/voices/ui/q_take_time.mp3",
@@ -1101,7 +2403,7 @@
     "town:lodge_welcome": {
       "narrator": {
         "path": "assets/audio/voices/town/lodge_welcome.mp3",
-        "text": "Welcome to Timber Lodge! Walk up to any corner to shop.",
+        "text": "Welcome to Winter Lodge! Walk up to any corner to shop.",
         "voice": "af_heart"
       }
     },
@@ -1140,6 +2442,13 @@
         "voice": "af_heart"
       }
     },
+    "town:place_snowman_workshop": {
+      "narrator": {
+        "path": "assets/audio/voices/town/place_snowman_workshop.mp3",
+        "text": "Snowman Workshop",
+        "voice": "af_heart"
+      }
+    },
     "town:place_sled": {
       "narrator": {
         "path": "assets/audio/voices/town/place_sled.mp3",
@@ -1168,10 +2477,24 @@
         "voice": "af_heart"
       }
     },
+    "town:place_ice_skating": {
+      "narrator": {
+        "path": "assets/audio/voices/town/place_ice_skating.mp3",
+        "text": "Ice Skating",
+        "voice": "af_heart"
+      }
+    },
     "town:place_studio": {
       "narrator": {
         "path": "assets/audio/voices/town/place_studio.mp3",
         "text": "Winter Music Studio",
+        "voice": "af_heart"
+      }
+    },
+    "town:place_porch_studio": {
+      "narrator": {
+        "path": "assets/audio/voices/town/place_porch_studio.mp3",
+        "text": "Porch Jingle Studio",
         "voice": "af_heart"
       }
     },
@@ -1182,6 +2505,13 @@
         "voice": "af_heart"
       }
     },
+    "town:place_rally": {
+      "narrator": {
+        "path": "assets/audio/voices/town/place_rally.mp3",
+        "text": "Snowmobile Rally",
+        "voice": "af_heart"
+      }
+    },
     "town:place_bakery": {
       "narrator": {
         "path": "assets/audio/voices/town/place_bakery.mp3",
@@ -1189,16 +2519,37 @@
         "voice": "af_heart"
       }
     },
+    "town:place_cookie_bakery": {
+      "narrator": {
+        "path": "assets/audio/voices/town/place_cookie_bakery.mp3",
+        "text": "Cookie Bakery",
+        "voice": "af_heart"
+      }
+    },
+    "town:place_cabin_bakery": {
+      "narrator": {
+        "path": "assets/audio/voices/town/place_cabin_bakery.mp3",
+        "text": "Cabin Cookie Bakery",
+        "voice": "af_heart"
+      }
+    },
     "town:place_lodge": {
       "narrator": {
         "path": "assets/audio/voices/town/place_lodge.mp3",
-        "text": "Timber Lodge",
+        "text": "Winter Lodge",
         "voice": "af_heart"
       }
     },
     "town:place_home": {
       "narrator": {
         "path": "assets/audio/voices/town/place_home.mp3",
+        "text": "My house",
+        "voice": "af_heart"
+      }
+    },
+    "town:place_home_short": {
+      "narrator": {
+        "path": "assets/audio/voices/town/place_home_short.mp3",
         "text": "Home",
         "voice": "af_heart"
       }
@@ -2196,6 +3547,12 @@
     }
   },
   "phrases": {
+    "2": "ui:code_2",
+    "3": "ui:code_3",
+    "4": "ui:code_4",
+    "6": "ui:code_6",
+    "7": "ui:code_7",
+    "9": "ui:code_9",
     "it looks like you might not be too sure about this kind of problem. let's take a look real quick together": "narrator:remed_intro",
     "nice work! you've got it! let's get back to the snow": "narrator:remed_praise",
     "no worries at all! let's try looking at how it works one more time together": "narrator:remed_retry",
@@ -2225,7 +3582,8 @@
     "math": "ui:subj_math",
     "reading": "ui:subj_ela",
     "both, math and reading": "ui:subj_both",
-    "buy that in timber lodge": "ui:buy_lodge",
+    "buy that in winter lodge": "ui:buy_lodge",
+    "buy in winter lodge": "ui:buy_in_lodge",
     "back in your winter clothes": "ui:back_clothes",
     "going out on your own": "ui:own_walk",
     "spot cleared": "ui:spot_cleared",
@@ -2236,6 +3594,20 @@
     "hi! i will read the questions to you": "ui:voice_intro",
     "hi! i will read the questions to you. what is 6 times 7": "ui:voice_test",
     "this is how fast i will read": "ui:rate_sample",
+    "c": "ui:code_C",
+    "d": "ui:code_D",
+    "f": "ui:code_F",
+    "h": "ui:code_H",
+    "j": "ui:code_J",
+    "k": "ui:code_K",
+    "m": "ui:code_M",
+    "n": "ui:code_N",
+    "p": "ui:code_P",
+    "r": "ui:code_R",
+    "t": "ui:code_T",
+    "v": "ui:code_V",
+    "w": "ui:code_W",
+    "x": "ui:code_X",
     "snowman": "ui:pic_snowman",
     "sled": "ui:pic_sled",
     "mitten": "ui:pic_mitten",
@@ -2248,6 +3620,35 @@
     "cup of cocoa": "ui:pic_cocoa",
     "shovel": "ui:pic_gift",
     "tree": "ui:pic_tree",
+    "who is going out to play": "ui:nt_who_play",
+    "tap your picture": "ui:nt_tap_pic",
+    "or tap the red button to make a new player": "ui:nt_or_new_player",
+    "tap the red button to make a new player": "ui:nt_new_player",
+    "do you have a card from your teacher": "ui:nt_have_card",
+    "tap the button with the ticket": "ui:nt_tap_ticket",
+    "or tap the red button to play as a guest": "ui:nt_or_guest_btn",
+    "sign in, and your character, coins and house are saved to your account": "ui:nt_sign_in_saved",
+    "players without a sign-in are saved on this computer only": "ui:nt_no_signin_local",
+    "sign in again to get your player back": "ui:nt_signin_again_get",
+    "or play on this computer": "ui:nt_or_play_comp",
+    "i have a class code": "ui:nt_have_class_code",
+    "sign in with google": "ui:nt_signin_google",
+    "privacy": "ui:nt_privacy",
+    "getting ready": "ui:nt_getting_ready",
+    "we can't reach snow day right now. you can play as a guest. your coins today will not be saved": "ui:nt_cant_reach",
+    "to play as a guest, tap the red button": "ui:nt_guest_red",
+    "not yet. you can play as a guest": "ui:nt_not_yet_guest",
+    "snow day is back! you can sign in now": "ui:nt_back_online",
+    "where do you want to go? tap a picture on the map": "ui:nt_map_pick",
+    "leave snow day": "ui:nt_leave_sd",
+    "you can come back to play any time": "ui:nt_come_back",
+    "bye bye! you can close snow day now": "ui:nt_bye_bye",
+    "the sound is off": "ui:nt_sound_off",
+    "the internet is resting. keep playing! your coins are safe on this computer": "ui:nt_net_resting",
+    "we are back! your coins are saved": "ui:nt_coins_saved",
+    "your sign-in is over. your coins are safe on this computer. ask your teacher to help you sign in again": "ui:nt_signin_over",
+    "we are trying out snow day": "ui:nt_trying_sd",
+    "when the test is over, your coins and things start again. you keep a special badge, and one thing to share": "ui:nt_test_over",
     "type the class code": "ui:acct_type_code",
     "is this your class code": "ui:acct_is_code",
     "now tap the green go button": "ui:acct_tap_go",
@@ -2267,6 +3668,139 @@
     "that code did not work. check it with your teacher": "ui:acct_bad_code",
     "let's go": "ui:acct_lets_go",
     "you are signed in again": "ui:acct_signed_in_again",
+    "tap your name": "ui:acct_tap_name",
+    "tap your name one more time": "ui:acct_tap_name_again",
+    "tap the big arrow to see more names": "ui:acct_tap_arrow",
+    "names before these": "ui:acct_names_before",
+    "more names": "ui:acct_more_names",
+    "no names here yet. ask your teacher": "ui:acct_no_names",
+    "back": "ui:acct_back",
+    "not me": "ui:acct_not_me",
+    "go": "ui:acct_go",
+    "undo": "ui:acct_undo",
+    "erase": "ui:acct_erase",
+    "ok": "ui:acct_ok",
+    "no": "ui:acct_no",
+    "yes, join": "ui:acct_yes_join",
+    "no, stay": "ui:acct_no_stay",
+    "yes, sign out": "ui:acct_yes_signout",
+    "sign out": "ui:acct_signout_q",
+    "not you? sign out": "ui:acct_not_you_out",
+    "play": "ui:acct_play",
+    "try again": "ui:acct_try_again",
+    "keep playing": "ui:acct_keep_playing",
+    "type my class code": "ui:acct_type_my_code",
+    "play on this computer": "ui:acct_play_comp",
+    "open the teacher page": "ui:acct_open_teacher",
+    "teacher test play": "ui:acct_teacher_test",
+    "yes, that's me": "ui:acct_yes_me",
+    "no, i'm not": "ui:acct_no_not_me",
+    "saved": "ui:acct_saved",
+    "saving": "ui:acct_saving",
+    "saved here for now": "ui:acct_saved_here",
+    "sign in to save": "ui:acct_signin_save",
+    "not connected. saved here for now": "ui:acct_not_conn_saved",
+    "sign in again": "ui:acct_signin_again",
+    "your snow day is safe on this computer": "ui:acct_sd_safe",
+    "your player is saved. sign in again to get it back, on any computer": "ui:acct_player_saved",
+    "you can sign in again any time": "ui:acct_signin_anytime",
+    "waiting for your teacher": "ui:acct_wait_teacher",
+    "your teacher will let you in soon": "ui:acct_teacher_soon",
+    "you can play while you wait": "ui:acct_play_wait",
+    "waiting for your teacher to let you in": "ui:acct_wait_let_in",
+    "show this to your teacher": "ui:acct_show_teacher",
+    "your school may need to allow snow day. show this to your teacher": "ui:acct_school_allow",
+    "let's try another way": "ui:acct_try_other",
+    "no picture cards for this code. check the code with your teacher, or sign in with google": "ui:acct_no_pic_cards",
+    "are you a teacher or a parent": "ui:acct_teacher_parent",
+    "i'm a teacher": "ui:acct_im_teacher",
+    "i'm a parent": "ui:acct_im_parent",
+    "no, i'm here to play": "ui:acct_here_to_play",
+    "join this class": "ui:acct_join_class",
+    "let's get help": "ui:acct_get_help",
+    "one last thing": "ui:acct_one_last",
+    "play as which grade": "ui:acct_play_grade",
+    "this code is for a different school. ask your teacher": "ui:acct_wrong_school",
+    "this class is full. please tell your teacher": "ui:acct_class_full",
+    "this code is for a family class. stay in your school class": "ui:acct_family_code",
+    "your teacher has closed this class for now": "ui:acct_joining_locked",
+    "please ask your teacher about this class": "ui:acct_removed",
+    "this is a grown-up account. only players type a class code": "ui:acct_not_student",
+    "let's wait a minute, then try again. you can also ask your teacher": "ui:acct_slow_down",
+    "this account is paused. please ask your teacher": "ui:acct_suspended",
+    "this account was closed. please ask your teacher": "ui:acct_closed",
+    "snow day is not open for this account yet. please ask your teacher": "ui:acct_domain_blocked",
+    "google has not checked this account yet. ask a grown-up for help": "ui:acct_email_unverified",
+    "snow day can't connect right now. check the internet and try again": "ui:acct_offline",
+    "that did not work. please try the button again": "ui:acct_btn_again",
+    "something went wrong. try again in a moment": "ui:acct_something_wrong",
+    "1 try left": "ui:acct_try_1",
+    "2 tries left": "ui:acct_try_2",
+    "3 tries left": "ui:acct_try_3",
+    "4 tries left": "ui:acct_try_4",
+    "or tap the yellow button, and i pick a name for you": "ui:ui_or_yellow_name",
+    "the green button saves": "ui:ui_green_saves",
+    "the white button goes back and changes nothing": "ui:ui_white_back",
+    "then tap the green button": "ui:ui_then_green",
+    "then pick what you want to practice": "ui:ui_then_practice",
+    "leave this game": "ui:ui_leave_game",
+    "you keep the coins you've already earned": "ui:ui_keep_coins",
+    "leave": "ui:ui_leave",
+    "yes": "ui:ui_yes_bang",
+    "not yet": "ui:ui_not_yet",
+    "tap the snow to walk": "ui:ui_tap_snow",
+    "good morning! it's a snow day": "ui:ui_good_morning",
+    "it's a snow day": "ui:ui_its_snow_day",
+    "do you want to play": "ui:ui_want_play",
+    "do you want to enter": "ui:ui_want_enter",
+    "do you want to unlock it": "ui:ui_want_unlock",
+    "play other games to earn more": "ui:ui_play_other_more",
+    "play games to earn more": "ui:ui_play_games_more",
+    "you have it on": "ui:ui_have_on",
+    "walking speed": "ui:ui_walk_speed",
+    "faster glide": "ui:ui_faster_glide",
+    "super fast": "ui:ui_super_fast",
+    "over two times faster": "ui:ui_speed_2x",
+    "over two and a half times faster": "ui:ui_speed_25x",
+    "over three times faster": "ui:ui_speed_3x",
+    "over four times faster and leaps through the air": "ui:ui_speed_4x",
+    "you still have it": "ui:ui_still_have_it",
+    "not enough coins yet": "ui:ui_not_enough_coins",
+    "not enough yet": "ui:ui_not_enough_yet",
+    "nice playing": "ui:ui_nice_playing",
+    "your name is snowy": "ui:ui_name_snowy",
+    "your name is frosty": "ui:ui_name_frosty",
+    "your name is flurry": "ui:ui_name_flurry",
+    "your name is sparkle": "ui:ui_name_sparkle",
+    "your name is maple": "ui:ui_name_maple",
+    "your name is clover": "ui:ui_name_clover",
+    "your name is cocoa": "ui:ui_name_cocoa",
+    "your name is mitten": "ui:ui_name_mitten",
+    "your name is breezy": "ui:ui_name_breezy",
+    "your name is sunny": "ui:ui_name_sunny",
+    "your name is berry": "ui:ui_name_berry",
+    "your name is acorn": "ui:ui_name_acorn",
+    "your name is tinsel": "ui:ui_name_tinsel",
+    "your name is pebble": "ui:ui_name_pebble",
+    "your name is waffle": "ui:ui_name_waffle",
+    "hi! i am fox. this is your house. come and see the town": "ui:tour_hello",
+    "hi! it is me, fox. come and see the town": "ui:tour_again",
+    "walk with me to the lodge. tap the gold ring": "ui:tour_walk",
+    "this is the lodge. you can shop here! tap yes any time to go in": "ui:tour_lodge",
+    "now tap the map": "ui:tour_map",
+    "tap the hot cocoa. we will zoom there": "ui:tour_pick",
+    "here we go": "ui:tour_zoom",
+    "let's play a game. tap the gold ring": "ui:tour_door",
+    "this is a game. tap yes to play": "ui:tour_yes",
+    "you did it! here is a tree for your yard": "ui:tour_gift",
+    "tap the gold ring to put your tree there": "ui:tour_place",
+    "great job! tap the map to go to any place. have fun": "ui:tour_bye",
+    "i can help! tap show me": "ui:tour_help",
+    "eyes up on your teacher": "ui:mod_eyes_up",
+    "quiet time on the street": "ui:mod_quiet",
+    "gather together": "ui:mod_gather",
+    "back to free play": "ui:mod_release",
+    "this lot is free": "ui:nbhd_lot_free",
     "take your time": "ui:q_take_time",
     "correct": "ui:q_correct",
     "got it": "ui:q_got_it",
@@ -2277,28 +3811,33 @@
     "you did it": "ui:q_you_did_it",
     "where to next": "town:where_next",
     "looking good": "town:looking_good",
-    "welcome to timber lodge! walk up to any corner to shop": "town:lodge_welcome",
+    "welcome to winter lodge! walk up to any corner to shop": "town:lodge_welcome",
     "warm and cozy by the crackling fire": "town:fireplace_cozy",
     "where do you want to go": "town:where_go",
     "look up! santa's sleigh is flying overhead": "town:santa_lookup",
     "snowball fight": "town:place_snowball",
     "build a snowman": "town:place_snowman",
+    "snowman workshop": "town:place_snowman_workshop",
     "sled hill": "town:place_sled",
     "ice fishing": "town:place_fishing",
     "hot cocoa stand": "town:place_cocoa",
     "frozen pond skating": "town:place_skating",
+    "ice skating": "town:place_ice_skating",
     "winter music studio": "town:place_studio",
+    "porch jingle studio": "town:place_porch_studio",
     "snowmobile delivery": "town:place_delivery",
+    "snowmobile rally": "town:place_rally",
     "frosty bakery": "town:place_bakery",
-    "timber lodge": "town:place_lodge",
-    "home": "town:place_home",
-    "yes": "games:fb_yes",
+    "cookie bakery": "town:place_cookie_bakery",
+    "cabin cookie bakery": "town:place_cabin_bakery",
+    "winter lodge": "town:place_lodge",
+    "my house": "town:place_home",
+    "home": "town:place_home_short",
     "that's it": "games:fb_thats_it",
     "not quite": "games:fb_not_quite",
     "not quite. try again": "games:fb_try_again",
     "ready": "games:race_ready",
     "set": "games:race_set",
-    "go": "games:race_go",
     "drag left and right to steer": "games:steer_hint",
     "snowmobile rally! drag left and right to steer": "games:rally_steer",
     "go! grab cocoa and hit boost pads": "games:rally_go",

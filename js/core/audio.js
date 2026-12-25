@@ -1336,9 +1336,26 @@
     else s += 100 + (/samantha|allison|zira|chrome os/.test(n) ? 20 : 0);
     return s;
   }
-  /* Old saves may still name the removed on-device voice: read that as "" (Auto). */
-  const isBuiltinName = (name) => name === "builtin" || name === "__builtin__" || name === "Built-in Natural (Offline)";
-  const voicePick = () => { const n = settings().voiceName || ""; return isBuiltinName(n) ? "" : n; };
+  /* Single narrator voice (Kokoro af_heart): ignore any legacy saved browser voiceName so prerecorded clips always play. */
+  const voicePick = () => "";
+  function splitSentences(str) {
+    const raw = String(str || "").trim();
+    if (!raw) return [];
+    const out = [];
+    let buf = "";
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      buf += ch;
+      if ((ch === "." || ch === "!" || ch === "?") && (i + 1 >= raw.length || /\s/.test(raw[i + 1]))) {
+        const t = buf.trim();
+        if (t) out.push(t);
+        buf = "";
+      }
+    }
+    const tail = buf.trim();
+    if (tail) out.push(tail);
+    return out;
+  }
 
   let all = [], voices = [];
   const voiceFns = [];
@@ -1505,16 +1522,32 @@
       A.playVoiceClip(o.clip, o.gender, fb, Object.assign({}, o, { force: true, _token: my }));
       return my;
     }
-    if (!voicePick() && !o.noClipMatch && SD.TTS && SD.TTS.findPhrase) {
-      const arr = Array.isArray(parts) ? parts : [parts];
-      if (arr.length === 1 && typeof arr[0] === "string") {
-        const hit = SD.TTS.findPhrase(arr[0], o.gender);
+    if (!o.noClipMatch && SD.TTS && SD.TTS.findPhrase) {
+      if (SD.TTS.loadQIndex && SD.TTS.status && !SD.TTS.status().qIndexLoaded) SD.TTS.loadQIndex();
+      const rawArr = Array.isArray(parts) ? parts : [parts];
+      if (rawArr.length === 1 && typeof rawArr[0] === "string") {
+        const hit = SD.TTS.findPhrase(rawArr[0], o.gender);
         if (hit && hit.key) {
           const my = ++token;
-          A.playVoiceClip(hit.key, o.gender || "narrator", arr[0], Object.assign({}, o, { force: true, _token: my }));
+          A.playVoiceClip(hit.key, o.gender || "narrator", rawArr[0], Object.assign({}, o, { force: true, _token: my }));
           return my;
         }
       }
+      const expanded = [];
+      let changed = false;
+      for (let k = 0; k < rawArr.length; k++) {
+        const item = rawArr[k];
+        if (typeof item === "string" && !SD.TTS.findPhrase(item, o.gender)) {
+          const sents = splitSentences(item);
+          if (sents.length > 1 && sents.some((st) => !!SD.TTS.findPhrase(st, o.gender))) {
+            for (let j = 0; j < sents.length; j++) expanded.push(sents[j]);
+            changed = true;
+            continue;
+          }
+        }
+        expanded.push(item);
+      }
+      if (changed) parts = expanded;
     }
     if (!window.speechSynthesis) {                    // nothing can read it: still report "done" so no caller waits for ever
       if (o.onDone || o.onEnd) setTimeout(() => { if (o.onDone) o.onDone(); if (o.onEnd) o.onEnd(); }, 0);
@@ -1543,7 +1576,7 @@
       if (p && typeof p === "object") { lastSpeak = Date.now() + (+p.pause || 300); setTimeout(next, +p.pause || 300); return; }
       if (!p) { next(); return; }
       const pText = String(p);
-      if (!voicePick() && !o.noClipMatch && SD.TTS && SD.TTS.findPhrase && SD.TTS.playClip) {
+      if (!o.noClipMatch && SD.TTS && SD.TTS.findPhrase && SD.TTS.playClip) {
         const hit = SD.TTS.findPhrase(pText, o.gender);
         if (hit && hit.key) {
           let moved = false;

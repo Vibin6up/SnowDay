@@ -183,6 +183,7 @@
   const netStamped = (file) => { const m = document.querySelector('meta[name="snowday-build"]'); return m ? `${file}?v=${m.content}` : file; };
   function netFlagMode() {
     const a = SD.Account;
+    if (a && a.flags && a.flags.neighborhoods) return String(a.flags.neighborhoods);
     if (a && a.config && a.config.flags && a.config.flags.neighborhoods) return String(a.config.flags.neighborhoods);
     if (a && a.boot && a.boot.flags && a.boot.flags.neighborhoods) return String(a.boot.flags.neighborhoods);
     if (SD.Flags && SD.Flags.neighborhoods) return String(SD.Flags.neighborhoods);

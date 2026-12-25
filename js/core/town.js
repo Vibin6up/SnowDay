@@ -1108,6 +1108,10 @@
     const CABIN_ROOFS = [0x5b3a3a, 0x3b445e, 0x4e3b2f];
     const CABIN_DOORS = [0x2a6b59, 0xb9473b, 0x2f5f8f];
     const kitHouses = (SD.Kit && SD.Kit.enabled && SD.KitBridge && SD.KitBridge.upgradeTownHouses) ? [] : null;
+    const pilotNeighbors = new T3.Group();
+    pilotNeighbors.name = "sdPilotNeighbors";
+    root.add(pilotNeighbors);
+    const Bnb = Baker(pilotNeighbors);
     HOUSES.forEach(([x, z, ry, hue], i) => {
       const [sx, sy, sz] = HOUSE_SCALES[i] || [1, 1, 1], variant = i % 3;
       const wc = new T3.Color(), lc = hue == null ? [0x93352f, 0xc9554a] : [wc.setHSL(hue, 0.42, 0.4).getHex(), wc.setHSL(hue, 0.42, 0.56).getHex()];
@@ -1125,8 +1129,8 @@
            before; only the smoke comes and goes; the window glow and the halos join the town's. */
         const halo = S.haloMat && S.haloMat(), lit = (c) => c.material === glow || c.material === halo, body = new T3.Group();
         if (kitHouses) { Bh.obj(h, x, z, ry); Bh.flush(body); }
-        else { B.obj(h, x, z, ry, 0, lit); Bh.obj(h, x, z, ry, 0, (c) => !lit(c)); Bh.flush(body); }
-        root.add(body);
+        else { Bnb.obj(h, x, z, ry, 0, lit); Bh.obj(h, x, z, ry, 0, (c) => !lit(c)); Bh.flush(body); }
+        pilotNeighbors.add(body);
         kitBody = body;
       } else {
       Bh.obj(h, x, z, ry); Bh.flush(hi);
@@ -1135,7 +1139,8 @@
       Bl.obj(farCab, x, z, ry); Bl.flush(lo);
       }
       lo.visible = false;
-      root.add(hi); root.add(lo); lods.push({ x, z, hi, lo });
+      const houseParent = i === 0 ? root : pilotNeighbors;
+      houseParent.add(hi); houseParent.add(lo); lods.push({ x, z, hi, lo });
       if (kitHouses) kitHouses.push({ i, x, z, ry, hue, sx, sy, sz, hi, lo, body: kitBody });
       const f = Math.cos(ry);
       tall.push({ x, z: z + f * 0.6, hw: 6.4 * sx, hd: 4.2 * sz, h: 8.2 * sy });
@@ -1148,29 +1153,30 @@
         ob.box(x - 2.25, z + 5.42, 0.88, 0.28, 2, true);
         ob.box(x + 2.25, z + 5.42, 0.88, 0.28, 2, true);
       } else [-3.2 * sx, 0, 3.2 * sx].forEach((lx) => { const w = houseWorld(x, z, ry, lx, 1.2); ob.circ(w[0], w[1], 2.9, 2); });
+      const BhB = i === 0 ? B : Bnb;
       const fZ = i === 0 ? 13.5 : i < 7 ? (z > -49 ? 10.6 : 13.2) : 7.9;
       const fSpan = FENCE_SPANS[i] || 5.4;
       const fRet = i === 0 ? 7.4 : i < 7 ? (z > -49 ? 5.2 : 7.0) : 4.2;
       const fMid = 1.8 + fSpan * 0.5, fOut = 1.8 + fSpan;
       [-1, 1].forEach((s) => {
         const fp = houseWorld(x, z, ry, s * fMid, fZ);
-        B.parts(vm, fenceParts(fSpan), fp[0], fp[1], ry);
+        BhB.parts(vm, fenceParts(fSpan), fp[0], fp[1], ry);
         const rp = houseWorld(x, z, ry, s * fOut, fZ - fRet * 0.5);
-        B.parts(vm, fenceParts(fRet), rp[0], rp[1], ry + Math.PI / 2);
+        BhB.parts(vm, fenceParts(fRet), rp[0], rp[1], ry + Math.PI / 2);
         [-fSpan * 0.34, 0, fSpan * 0.34].forEach((df) => { const fo = houseWorld(x, z, ry, s * fMid + df, fZ); ob.circ(fo[0], fo[1], 0.45, 1.2); });
         [-fRet * 0.35, 0, fRet * 0.35].forEach((dz) => { const fr = houseWorld(x, z, ry, s * fOut, fZ - fRet * 0.5 + dz); ob.circ(fr[0], fr[1], 0.4, 1.2); });
         const bp = houseWorld(x, z, ry, s * 4.35 * sx, 3.3 * sz);
-        if (i === 0) B.obj(S.bush(1), bp[0], bp[1], rnd(0, 6));
-        else B.parts(vm, [{ g: dome(0.8, 8, 3), c: 0x24644a, c2: 0x3f9c70, s: [1.1, 1, 1] }, snowPart(dome(0.62, 8, 2), [0, 0.42, 0], [1.1, 0.75, 1.1]), { g: dome(0.5, 7, 3), c: 0x24644a, c2: 0x3f9c70, p: [0.75, 0, 0.3] }, snowPart(dome(0.38, 7, 2), [0.75, 0.27, 0.3])], bp[0], bp[1], rnd(0, 6));
+        if (i === 0) BhB.obj(S.bush(1), bp[0], bp[1], rnd(0, 6));
+        else BhB.parts(vm, [{ g: dome(0.8, 8, 3), c: 0x24644a, c2: 0x3f9c70, s: [1.1, 1, 1] }, snowPart(dome(0.62, 8, 2), [0, 0.42, 0], [1.1, 0.75, 1.1]), { g: dome(0.5, 7, 3), c: 0x24644a, c2: 0x3f9c70, p: [0.75, 0, 0.3] }, snowPart(dome(0.38, 7, 2), [0.75, 0.27, 0.3])], bp[0], bp[1], rnd(0, 6));
         ob.circ(bp[0], bp[1], 0.7, 1);
       });
       const mp = houseWorld(x, z, ry, 2.3, i === 0 ? 13.8 : i < 7 ? (z > -49 ? 11.0 : 13.5) : 8.55);
       const mb = [{ g: box(0.14, 1.2, 0.14), c: WOOD_D, c2: WOOD, p: [0, 0.6, 0] }, { g: box(0.36, 0.34, 0.62), c: [0xd93a48, 0x3f8fe0, 0xffcf4a, 0xe86ca8, 0x2fb8a6, 0x9a6bff, 0x5c7cfa, 0x3fc2b8, 0xff8a3d][i], p: [0, 1.3, 0] }, snowPart(ball(0.3, 7, 5), [0, 1.5, 0], [0.75, 0.4, 1.15]), { g: box(0.05, 0.3, 0.1), c: 0xd93a48, p: [0.21, 1.42, 0.12] }, snowPart(dome(0.3, 7, 3), [0, 0, 0], [1, 0.4, 1])];
-      B.parts(vm, mb, mp[0], mp[1], ry); ob.circ(mp[0], mp[1], 0.25, 1.4); shadows.push([mp[0], mp[1], 0.45]);
+      BhB.parts(vm, mb, mp[0], mp[1], ry); ob.circ(mp[0], mp[1], 0.25, 1.4); shadows.push([mp[0], mp[1], 0.45]);
       aoBlobs.push([mp[0], mp[1], 0.85, 0.85, 0]);
       if (typeof S.woodStack === "function") {
         const ws = houseWorld(x, z, ry, -5.55 * sx, 1.35 * sz);
-        B.obj(S.woodStack(0.88), ws[0], ws[1], ry + Math.PI * 0.5);
+        BhB.obj(S.woodStack(0.88), ws[0], ws[1], ry + Math.PI * 0.5);
         ob.circ(ws[0], ws[1], 0.65, 0.9); shadows.push([ws[0], ws[1], 0.95]);
         aoBlobs.push([ws[0], ws[1], 1.45, 1.05, ry]);
       }
@@ -1646,7 +1652,7 @@
     const binAt = (list, fn, cs) => { const m = new Map(); list.forEach((t) => { const k = Math.floor(t[0] / (cs || CHUNK)) + "|" + Math.floor(t[1] / (cs || CHUNK)); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); m.forEach((l) => B.objAt(fn(l), l[0][0], l[0][1])); };
     drifts.forEach((d) => { if (!underLamp(d)) BnoSh.objAt(S.drifts([d]), d[0], d[1]); });
     if (kitHouses && kitHouses.length) {
-      SD.KitBridge.upgradeTownHouses(root, kitHouses);
+      SD.KitBridge.upgradeTownHouses(root, kitHouses, pilotNeighbors);
       if (SD.KitBridge.upgradeTownProps) SD.KitBridge.upgradeTownProps(root, SQUARE, HOME);
     }
     if (SD.Kit && SD.Kit.enabled && SD.KitBridge && SD.KitBridge.upgradeTownTrees) {
@@ -1686,7 +1692,7 @@
     }
 
     const chunks = new T3.Group(), noShChunks = new T3.Group();
-    B.flush(chunks, true); BnoSh.flush(noShChunks, true);
+    B.flush(chunks, true); BnoSh.flush(noShChunks, true); Bnb.flush(pilotNeighbors, true);
     if (E.noShadow) E.noShadow(noShChunks);
     root.add(chunks); root.add(noShChunks); root.add(keep);
     /* Nothing built here moves (a part that a script is to move later must be marked userData.moves): fix the transforms
@@ -1699,7 +1705,7 @@
     chunks.children.forEach((m) => m.geometry.computeBoundingSphere());
     noShChunks.children.forEach((m) => m.geometry.computeBoundingSphere());
     buildGrid();
-    return { root, signs, lods, chunks: chunks.children.concat(noShChunks.children), fades, lightPoolMat, lightPool, archNodes, fishingIce, skatingIce };
+    return { root, pilotNeighbors, signs, lods, chunks: chunks.children.concat(noShChunks.children), fades, lightPoolMat, lightPool, archNodes, fishingIce, skatingIce };
   }
 
   /* ---------------- Daily finds + visited places ---------------- */
@@ -3937,7 +3943,7 @@
     s.doorGoal = -1.95; A.sfx.pop && A.sfx.pop();
     await w(0.7); if (!ok()) return;
     await walkLine(s, HOME.x, HOME.z + 5.1); if (!ok()) return;
-    kid.react("wave"); if (s.player) A.say(`Good morning, ${s.player.name}! It’s a snow day!`);
+    kid.react("wave"); if (s.player) A.say("Good morning! It’s a snow day!");
     s.cine = { p: [-6.8, 3.8, HOME.z + 12.6], l: [0, 1.8, HOME.z + 3.2], follow: true }; s.camRate = 1.1;
     await w(1.4); if (!ok()) return;
     await walkLine(s, PLACES.home.ent[0], PLACES.home.ent[1]); if (!ok()) return;
@@ -4987,6 +4993,28 @@
       b.onclick = () => { A.sfx.tap(); $("townMap").hidden = true; A.say(pl.name); Town.goTo(id); };
       spots.appendChild(b);
     });
+    spots.querySelectorAll(".tm-lot").forEach((b) => b.remove());
+    if (s.nbhd && SD.TownLayouts && typeof SD.TownLayouts.getLayout === "function") {
+      const layout = SD.TownLayouts.getLayout(s.nbhd.layoutIdx || 0);
+      const byLot = s.nbhd.byLot || {};
+      layout.lots.forEach((geom) => {
+        const entry = byLot[geom.lot_no];
+        const occ = !!(entry && entry.occupied && entry.house);
+        const isMine = occ && !!entry.house.is_mine;
+        const label = occ
+          ? (isMine ? "My House" : String(entry.house.owner_name || ("Lot " + (geom.lot_no + 1))).slice(0, 12))
+          : ("Lot " + (geom.lot_no + 1));
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.lot = String(geom.lot_no);
+        b.className = "tm-spot tm-lot" + (isMine ? " is-mine" : occ ? " is-occ" : " is-free");
+        b.style.cssText = mapPos(geom.x, geom.z) + ";z-index:2;padding:3px 6px;min-height:36px;min-width:36px;font-size:11px;border-width:2px;" + (occ ? (isMine ? "background:#fff6cc;" : "background:#e8f2ff;") : "background:#e5f9ec;border-style:dashed;border-color:#2c7a4d;");
+        b.setAttribute("aria-label", occ ? (label + ", Lot " + (geom.lot_no + 1)) : ("Free Lot " + (geom.lot_no + 1)));
+        b.innerHTML = `<span class="tm-ic" aria-hidden="true" style="font-size:14px">${isMine ? "🏠" : occ ? "🏡" : "🌱"}</span><span class="tm-lb" style="font-size:10px">${U.esc(label)}</span>`;
+        b.onclick = () => { A.sfx.tap(); $("townMap").hidden = true; A.say(label); Town.walkToPoint(geom.ent[0], geom.ent[1]); };
+        spots.appendChild(b);
+      });
+    }
     mapGifts(s);
   }
   /** The presents on the map. A tap walks there; there is no hop to one. */
@@ -5355,9 +5383,19 @@
       noteSp.scale.set(1.05, 1.05, 1); noteSp.position.set(2.6, 3.45, 3.55); noteSp.renderOrder = 6;
       g.add(noteSp);
     }
-    // Optional Pixar home kit shell upgrade when ?kit=1 is active (uses Kit.instance; detached before dispose to protect shared cache)
+    // Optional Pixar home kit shell upgrade when ?kit=1 is active (prefers KitBridge lifted 1-draw mesh, falls back to Kit.instance)
     const kitRefs = [];
-    if (SD.Kit && SD.Kit.enabled && typeof SD.Kit.asset === "function" && typeof SD.Kit.instance === "function") {
+    if (SD.Kit && SD.Kit.enabled && SD.KitBridge && typeof SD.KitBridge.buildKitHouseMesh === "function") {
+      SD.KitBridge.buildKitHouseMesh(look, { lod: 1, scale: 0.84 }).then((mesh) => {
+        if (!mesh || !g.parent) return;
+        mesh.position.set(0, 0, -0.3);
+        mesh.updateMatrix();
+        mesh.matrixAutoUpdate = false;
+        g.add(mesh);
+        kitRefs.push(mesh);
+        shell.visible = false;
+      }).catch(() => { /* keep procedural cabin */ });
+    } else if (SD.Kit && SD.Kit.enabled && typeof SD.Kit.asset === "function" && typeof SD.Kit.instance === "function") {
       const roofId = "home_roof." + (["plain", "woolhat", "candy", "star", "aurora", "rainbow", "toadstool", "icecrown"].includes(look.roof) ? look.roof : "plain");
       Promise.all([
         SD.Kit.asset("home_body.s" + (look.tier >= 3 ? "2" : "1")),
@@ -5492,12 +5530,15 @@
     n.tags.length = 0;
     if (n.root) { try { E.dispose(n.root); } catch (e) { /* ignore */ } }
     s.nbhd = null;
+    if (STATIC && STATIC.pilotNeighbors) STATIC.pilotNeighbors.visible = true;
+    if (s && s.player) refreshMap(s);
   }
   /** Render all 10 neighborhood house lots + Shared Neighborhood Tree when neighborhoods !== "off" or ?rt=loop. */
   Town.mountNeighborhood = function (lots, houses, opts) {
     const s = st, L = SD.TownLayouts;
     if (!s || !L) return false;
     unmountNeighborhood(s);
+    if (STATIC && STATIC.pilotNeighbors) STATIC.pilotNeighbors.visible = false;
     const o = opts || {};
     const layoutIdx = L.normalizeLayoutIdx(o.layoutIdx || 0);
     const layout = L.getLayout(layoutIdx);
@@ -5534,7 +5575,14 @@
     const tree = buildNeighborhoodTree(o.treeLights || 0, o.treeGoal || 20);
     root.add(tree.group);
     s.dyn.add(root);
-    s.nbhd = { root, tags, noteSprites, kitGroups, tree, layoutIdx, cabins, freePlots, treeLights: tree.lights, treeGoal: tree.goal };
+    s.nbhd = { root, tags, noteSprites, kitGroups, tree, layoutIdx, cabins, freePlots, treeLights: tree.lights, treeGoal: tree.goal, byLot };
+    if (s.player) refreshMap(s);
+    return true;
+  };
+  Town.walkToPoint = function (x, z) {
+    const s = st; if (!s) return false;
+    skipIntro(); hideCard(true);
+    walkTo(s, x, z, null, true);
     return true;
   };
   Town.unmountNeighborhood = function () { unmountNeighborhood(st); };

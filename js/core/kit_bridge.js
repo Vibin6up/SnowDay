@@ -465,7 +465,56 @@
     g.children.forEach(function (c) { c.visible = false; });
   }
 
-  Bridge.upgradeTownHouses = function (root, houses) {
+  var VALID_ROOFS = { plain: 1, woolhat: 1, candy: 1, star: 1, aurora: 1, rainbow: 1, toadstool: 1, icecrown: 1 };
+
+  Bridge.buildKitHouseMesh = function (look, opts) {
+    if (!isOn()) return Promise.resolve(null);
+    var T = global.THREE;
+    var lk = look || {};
+    var o = opts || {};
+    return Bridge.ensureReady().then(function (ok) {
+      if (!ok || !SD.Kit || !SD.Kit.manifest || !SD.Kit.manifest.assets) return null;
+      var A = SD.Kit.manifest.assets;
+      var body = Number(lk.tier) >= 3 ? "s2" : "s1";
+      var roof = VALID_ROOFS[lk.roof] ? lk.roof : "plain";
+      var ids = [
+        "home_body." + body,
+        "home_porch.lit",
+        "home_roof." + roof,
+        "home_lights.lit",
+        "home_dress.wreath",
+        "home_dress.mat",
+        "home_dress.lantern"
+      ];
+      if (SD.Kit.manifest.contract && SD.Kit.manifest.contract.house && SD.Kit.manifest.contract.house.chimney_roofs &&
+          SD.Kit.manifest.contract.house.chimney_roofs.indexOf(roof) >= 0) {
+        ids.push("home_smoke");
+      }
+      ids = ids.filter(function (id) { return !!A[id]; });
+      var lod = o.lod != null ? o.lod : 1;
+      var themeAccent = lk.theme === "frost" ? "#4C9BE8" : "#2A6B59";
+      var pal = {
+        main: typeof lk.colour === "string" && /^#[0-9a-fA-F]{6}$/.test(lk.colour) ? lk.colour : "#4e8cd9",
+        trim: "#FFF0D8",
+        legs: "#3E547A",
+        accent: themeAccent,
+        fluff: "#FFF3E4"
+      };
+      return Promise.all(ids.map(SD.Kit.asset)).then(function (assets) {
+        var geo = mergeHouseAssets(ids, assets, lod);
+        var mat = SD.Kit.material(pal, false, false);
+        if (!mat) return null;
+        var mesh = new T.Mesh(geo, mat);
+        var sc = o.scale != null ? o.scale : 0.84;
+        mesh.scale.set(sc, sc, sc);
+        mesh.frustumCulled = false;
+        mesh.updateMatrix();
+        return mesh;
+      });
+    }).catch(function () { return null; });
+  };
+
+  Bridge.upgradeTownHouses = function (root, houses, neighborGroup) {
     if (!isOn() || !root || !houses || !houses.length) return;
     var T = global.THREE;
     var alive = { ok: true };
@@ -509,7 +558,8 @@
           mesh.scale.set(sx * kScale, sy * kScale, sz * kScale);
           mesh.updateMatrix();
           mesh.matrixAutoUpdate = false;
-          root.add(mesh);
+          var targetParent = (h.i > 0 && neighborGroup) ? neighborGroup : root;
+          targetParent.add(mesh);
           mesh.updateMatrixWorld(true);
           // Hide procedural meshes cleanly while keeping LOD entries harmless
           hideGroupChildren(h.hi);

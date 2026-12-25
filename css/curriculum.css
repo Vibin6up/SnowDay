@@ -137,7 +137,6 @@ body:not(.ws-on) #qCard.open.dock-fix.q-side ~ #mathToolsDock{ left:12px !import
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9.5l6 6 6-6' fill='none' stroke='%231d2b4f' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 12px center/22px 22px no-repeat, var(--paper);
   box-shadow:0 3px 0 var(--ink), var(--hi); }
 .sel:focus-visible{ outline:5px solid var(--sun); outline-offset:3px; }
-.voice-sel{ min-height:54px; max-width:min(520px,100%); flex:1; }
 .ptable td{ vertical-align:middle; }
 .ptable .pdetail td{ white-space:normal; background:var(--ice); }
 .ptable .pdetail h4{ margin:6px 0 2px; font-family:var(--display); font-weight:700; font-size:19px; }
