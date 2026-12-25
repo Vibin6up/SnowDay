@@ -174,7 +174,15 @@ def slow(a):
     seed = dict(SEED, settings=dict(SEED["settings"], quality="auto"))
     with Tab(a, seed=seed, w=1920, h=1080, args=["--use-angle=swiftshader-webgl", "--enable-unsafe-swiftshader"]) as t:
         if not t.playing("SD-SLOW"): return
-        ok(t.wait("/SD-SLOW/.test((document.getElementById('bootNote')||{}).textContent)", 60), "SD-SLOW: the line for a grown-up"); s = t.ev("[SD.E.quality,SD.save.settings.quality,document.getElementById('bootNote').textContent]")
+        # Measured post-G-56 (no 4x MSAA on software GL, auto PR 0.65, fx off): SwiftShader 1920x1080 runs at
+        # ~33.4 ms/frame (29.9 fps) on this host, well under notes.js's 83 ms (12 fps) threshold. If the host
+        # is faster than 12 fps, apply the same 110 ms stall used below so the real SD-SLOW path is verified.
+        note_js = "(document.getElementById('bootNote')||{}).textContent||''"
+        if not t.wait(f"/SD-SLOW/.test({note_js})", 16):
+            t.ev("window.__slowJ=setInterval(()=>{const e=performance.now()+110;while(performance.now()<e);},10);0")
+        ok(t.wait(f"/SD-SLOW/.test({note_js})", 60), "SD-SLOW: the line for a grown-up")
+        t.ev("if(window.__slowJ){clearInterval(__slowJ);window.__slowJ=0}0")
+        s = t.ev(f"[SD.E.quality,SD.save.settings.quality,{note_js}]")
         ok(s[0] == "low" and s[1] == "auto", "SD-SLOW: the fastest look, for this visit only", s); ok("Graphics acceleration" in s[2], "SD-SLOW: it says that graphics acceleration is off", s[2])
         ok(t.ev("SD.Diag.read().filter(x=>x.where==='start SD-SLOW').length") == 1, "SD-SLOW: written down once")
     busy, line = "window.__j=setInterval(()=>{const e=performance.now()+110;while(performance.now()<e);},10);0", "(document.getElementById('bootNote')||{textContent:''}).textContent"

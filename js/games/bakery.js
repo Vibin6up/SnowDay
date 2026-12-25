@@ -318,6 +318,7 @@
   #sdBakeryLayer .bk-shape,#sdBakeryLayer .bk-top{min-height:44px}
 }
 @media (max-height:480px),(max-width:520px){ .banner.show ~ #sdBakeryLayer .bk-tray-hint{opacity:0} }   /* no room for both */
+@media (max-height:480px),(max-width:520px){ .banner.show ~ #sdBakeryLayer .bk-tray-hint{visibility:hidden;transition:none} }
 #sdBakeryLayer.sd-calm .bk-frost[aria-pressed="true"]::before,#sdBakeryLayer.sd-calm .bk-box-btn.bk-ready::after,#sdBakeryLayer.sd-calm .bk-showcase.show .bk-sc-ribbon::after{animation-duration:7.5s}
 #sdBakeryLayer.sd-calm .bk-top.bk-just-popped::before,#sdBakeryLayer.sd-calm .bk-top.bk-just-popped::after{opacity:.5}
 #sdBakeryLayer.sd-reduce .bk-bar,#sdBakeryLayer.sd-reduce .bk-sc-card,#sdBakeryLayer.sd-reduce .bk-celebrate{transition:opacity .15s}
@@ -2079,7 +2080,7 @@
         hintV.set(PLATE_POS[0], PLATE_POS[1] + 0.78, PLATE_POS[2]);
         E.toScreen(hintV, hintSp);
         const hx = Math.round(hintSp.x);
-        const minY = window.innerWidth <= 520 ? 96 : 64;
+        const minY = window.innerWidth <= 520 ? 96 : (window.innerHeight <= 480 ? 98 : 64);
         const hy = Math.max(minY, Math.min(Math.round(hintSp.y), window.innerHeight - lastBarH - 42));   // clear of HUD chips and buttons
         if (hx !== lastHintX || hy !== lastHintY) {
           lastHintX = hx; lastHintY = hy;

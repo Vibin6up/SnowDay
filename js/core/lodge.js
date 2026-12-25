@@ -494,7 +494,7 @@
       id: "exit", tab: null, name: "Outside", icon: "\uD83D\uDEAA",
       color: 0x2b4a78, pos: [-5.2, 1.4, 10.9], stand: [-5.2, 9.2],
       face: 0,
-      signPos: [-1.4, 2.25, 10.1], signRotY: 0
+      signPos: [-2.05, 2.25, 10.1], signRotY: 0
     }
   ];
   const STATION_BY_ID = {};
