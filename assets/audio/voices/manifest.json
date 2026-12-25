@@ -3544,15 +3544,3428 @@
         "text": "Ho ho ho! Catch a present from the sky!",
         "voice": "am_santa"
       }
+    },
+    "num:0": {
+      "narrator": {
+        "path": "assets/audio/voices/num/0.mp3",
+        "text": "0",
+        "voice": "af_heart"
+      }
+    },
+    "num:1": {
+      "narrator": {
+        "path": "assets/audio/voices/num/1.mp3",
+        "text": "1",
+        "voice": "af_heart"
+      }
+    },
+    "num:2": {
+      "narrator": {
+        "path": "assets/audio/voices/num/2.mp3",
+        "text": "2",
+        "voice": "af_heart"
+      }
+    },
+    "num:3": {
+      "narrator": {
+        "path": "assets/audio/voices/num/3.mp3",
+        "text": "3",
+        "voice": "af_heart"
+      }
+    },
+    "num:4": {
+      "narrator": {
+        "path": "assets/audio/voices/num/4.mp3",
+        "text": "4",
+        "voice": "af_heart"
+      }
+    },
+    "num:5": {
+      "narrator": {
+        "path": "assets/audio/voices/num/5.mp3",
+        "text": "5",
+        "voice": "af_heart"
+      }
+    },
+    "num:6": {
+      "narrator": {
+        "path": "assets/audio/voices/num/6.mp3",
+        "text": "6",
+        "voice": "af_heart"
+      }
+    },
+    "num:7": {
+      "narrator": {
+        "path": "assets/audio/voices/num/7.mp3",
+        "text": "7",
+        "voice": "af_heart"
+      }
+    },
+    "num:8": {
+      "narrator": {
+        "path": "assets/audio/voices/num/8.mp3",
+        "text": "8",
+        "voice": "af_heart"
+      }
+    },
+    "num:9": {
+      "narrator": {
+        "path": "assets/audio/voices/num/9.mp3",
+        "text": "9",
+        "voice": "af_heart"
+      }
+    },
+    "num:10": {
+      "narrator": {
+        "path": "assets/audio/voices/num/10.mp3",
+        "text": "10",
+        "voice": "af_heart"
+      }
+    },
+    "num:11": {
+      "narrator": {
+        "path": "assets/audio/voices/num/11.mp3",
+        "text": "11",
+        "voice": "af_heart"
+      }
+    },
+    "num:12": {
+      "narrator": {
+        "path": "assets/audio/voices/num/12.mp3",
+        "text": "12",
+        "voice": "af_heart"
+      }
+    },
+    "num:13": {
+      "narrator": {
+        "path": "assets/audio/voices/num/13.mp3",
+        "text": "13",
+        "voice": "af_heart"
+      }
+    },
+    "num:14": {
+      "narrator": {
+        "path": "assets/audio/voices/num/14.mp3",
+        "text": "14",
+        "voice": "af_heart"
+      }
+    },
+    "num:15": {
+      "narrator": {
+        "path": "assets/audio/voices/num/15.mp3",
+        "text": "15",
+        "voice": "af_heart"
+      }
+    },
+    "num:16": {
+      "narrator": {
+        "path": "assets/audio/voices/num/16.mp3",
+        "text": "16",
+        "voice": "af_heart"
+      }
+    },
+    "num:17": {
+      "narrator": {
+        "path": "assets/audio/voices/num/17.mp3",
+        "text": "17",
+        "voice": "af_heart"
+      }
+    },
+    "num:18": {
+      "narrator": {
+        "path": "assets/audio/voices/num/18.mp3",
+        "text": "18",
+        "voice": "af_heart"
+      }
+    },
+    "num:19": {
+      "narrator": {
+        "path": "assets/audio/voices/num/19.mp3",
+        "text": "19",
+        "voice": "af_heart"
+      }
+    },
+    "num:20": {
+      "narrator": {
+        "path": "assets/audio/voices/num/20.mp3",
+        "text": "20",
+        "voice": "af_heart"
+      }
+    },
+    "num:21": {
+      "narrator": {
+        "path": "assets/audio/voices/num/21.mp3",
+        "text": "21",
+        "voice": "af_heart"
+      }
+    },
+    "num:22": {
+      "narrator": {
+        "path": "assets/audio/voices/num/22.mp3",
+        "text": "22",
+        "voice": "af_heart"
+      }
+    },
+    "num:23": {
+      "narrator": {
+        "path": "assets/audio/voices/num/23.mp3",
+        "text": "23",
+        "voice": "af_heart"
+      }
+    },
+    "num:24": {
+      "narrator": {
+        "path": "assets/audio/voices/num/24.mp3",
+        "text": "24",
+        "voice": "af_heart"
+      }
+    },
+    "num:25": {
+      "narrator": {
+        "path": "assets/audio/voices/num/25.mp3",
+        "text": "25",
+        "voice": "af_heart"
+      }
+    },
+    "num:26": {
+      "narrator": {
+        "path": "assets/audio/voices/num/26.mp3",
+        "text": "26",
+        "voice": "af_heart"
+      }
+    },
+    "num:27": {
+      "narrator": {
+        "path": "assets/audio/voices/num/27.mp3",
+        "text": "27",
+        "voice": "af_heart"
+      }
+    },
+    "num:28": {
+      "narrator": {
+        "path": "assets/audio/voices/num/28.mp3",
+        "text": "28",
+        "voice": "af_heart"
+      }
+    },
+    "num:29": {
+      "narrator": {
+        "path": "assets/audio/voices/num/29.mp3",
+        "text": "29",
+        "voice": "af_heart"
+      }
+    },
+    "num:30": {
+      "narrator": {
+        "path": "assets/audio/voices/num/30.mp3",
+        "text": "30",
+        "voice": "af_heart"
+      }
+    },
+    "num:31": {
+      "narrator": {
+        "path": "assets/audio/voices/num/31.mp3",
+        "text": "31",
+        "voice": "af_heart"
+      }
+    },
+    "num:32": {
+      "narrator": {
+        "path": "assets/audio/voices/num/32.mp3",
+        "text": "32",
+        "voice": "af_heart"
+      }
+    },
+    "num:33": {
+      "narrator": {
+        "path": "assets/audio/voices/num/33.mp3",
+        "text": "33",
+        "voice": "af_heart"
+      }
+    },
+    "num:34": {
+      "narrator": {
+        "path": "assets/audio/voices/num/34.mp3",
+        "text": "34",
+        "voice": "af_heart"
+      }
+    },
+    "num:35": {
+      "narrator": {
+        "path": "assets/audio/voices/num/35.mp3",
+        "text": "35",
+        "voice": "af_heart"
+      }
+    },
+    "num:36": {
+      "narrator": {
+        "path": "assets/audio/voices/num/36.mp3",
+        "text": "36",
+        "voice": "af_heart"
+      }
+    },
+    "num:37": {
+      "narrator": {
+        "path": "assets/audio/voices/num/37.mp3",
+        "text": "37",
+        "voice": "af_heart"
+      }
+    },
+    "num:38": {
+      "narrator": {
+        "path": "assets/audio/voices/num/38.mp3",
+        "text": "38",
+        "voice": "af_heart"
+      }
+    },
+    "num:39": {
+      "narrator": {
+        "path": "assets/audio/voices/num/39.mp3",
+        "text": "39",
+        "voice": "af_heart"
+      }
+    },
+    "num:40": {
+      "narrator": {
+        "path": "assets/audio/voices/num/40.mp3",
+        "text": "40",
+        "voice": "af_heart"
+      }
+    },
+    "num:41": {
+      "narrator": {
+        "path": "assets/audio/voices/num/41.mp3",
+        "text": "41",
+        "voice": "af_heart"
+      }
+    },
+    "num:42": {
+      "narrator": {
+        "path": "assets/audio/voices/num/42.mp3",
+        "text": "42",
+        "voice": "af_heart"
+      }
+    },
+    "num:43": {
+      "narrator": {
+        "path": "assets/audio/voices/num/43.mp3",
+        "text": "43",
+        "voice": "af_heart"
+      }
+    },
+    "num:44": {
+      "narrator": {
+        "path": "assets/audio/voices/num/44.mp3",
+        "text": "44",
+        "voice": "af_heart"
+      }
+    },
+    "num:45": {
+      "narrator": {
+        "path": "assets/audio/voices/num/45.mp3",
+        "text": "45",
+        "voice": "af_heart"
+      }
+    },
+    "num:46": {
+      "narrator": {
+        "path": "assets/audio/voices/num/46.mp3",
+        "text": "46",
+        "voice": "af_heart"
+      }
+    },
+    "num:47": {
+      "narrator": {
+        "path": "assets/audio/voices/num/47.mp3",
+        "text": "47",
+        "voice": "af_heart"
+      }
+    },
+    "num:48": {
+      "narrator": {
+        "path": "assets/audio/voices/num/48.mp3",
+        "text": "48",
+        "voice": "af_heart"
+      }
+    },
+    "num:49": {
+      "narrator": {
+        "path": "assets/audio/voices/num/49.mp3",
+        "text": "49",
+        "voice": "af_heart"
+      }
+    },
+    "num:50": {
+      "narrator": {
+        "path": "assets/audio/voices/num/50.mp3",
+        "text": "50",
+        "voice": "af_heart"
+      }
+    },
+    "num:51": {
+      "narrator": {
+        "path": "assets/audio/voices/num/51.mp3",
+        "text": "51",
+        "voice": "af_heart"
+      }
+    },
+    "num:52": {
+      "narrator": {
+        "path": "assets/audio/voices/num/52.mp3",
+        "text": "52",
+        "voice": "af_heart"
+      }
+    },
+    "num:53": {
+      "narrator": {
+        "path": "assets/audio/voices/num/53.mp3",
+        "text": "53",
+        "voice": "af_heart"
+      }
+    },
+    "num:54": {
+      "narrator": {
+        "path": "assets/audio/voices/num/54.mp3",
+        "text": "54",
+        "voice": "af_heart"
+      }
+    },
+    "num:55": {
+      "narrator": {
+        "path": "assets/audio/voices/num/55.mp3",
+        "text": "55",
+        "voice": "af_heart"
+      }
+    },
+    "num:56": {
+      "narrator": {
+        "path": "assets/audio/voices/num/56.mp3",
+        "text": "56",
+        "voice": "af_heart"
+      }
+    },
+    "num:57": {
+      "narrator": {
+        "path": "assets/audio/voices/num/57.mp3",
+        "text": "57",
+        "voice": "af_heart"
+      }
+    },
+    "num:58": {
+      "narrator": {
+        "path": "assets/audio/voices/num/58.mp3",
+        "text": "58",
+        "voice": "af_heart"
+      }
+    },
+    "num:59": {
+      "narrator": {
+        "path": "assets/audio/voices/num/59.mp3",
+        "text": "59",
+        "voice": "af_heart"
+      }
+    },
+    "num:60": {
+      "narrator": {
+        "path": "assets/audio/voices/num/60.mp3",
+        "text": "60",
+        "voice": "af_heart"
+      }
+    },
+    "num:61": {
+      "narrator": {
+        "path": "assets/audio/voices/num/61.mp3",
+        "text": "61",
+        "voice": "af_heart"
+      }
+    },
+    "num:62": {
+      "narrator": {
+        "path": "assets/audio/voices/num/62.mp3",
+        "text": "62",
+        "voice": "af_heart"
+      }
+    },
+    "num:63": {
+      "narrator": {
+        "path": "assets/audio/voices/num/63.mp3",
+        "text": "63",
+        "voice": "af_heart"
+      }
+    },
+    "num:64": {
+      "narrator": {
+        "path": "assets/audio/voices/num/64.mp3",
+        "text": "64",
+        "voice": "af_heart"
+      }
+    },
+    "num:65": {
+      "narrator": {
+        "path": "assets/audio/voices/num/65.mp3",
+        "text": "65",
+        "voice": "af_heart"
+      }
+    },
+    "num:66": {
+      "narrator": {
+        "path": "assets/audio/voices/num/66.mp3",
+        "text": "66",
+        "voice": "af_heart"
+      }
+    },
+    "num:67": {
+      "narrator": {
+        "path": "assets/audio/voices/num/67.mp3",
+        "text": "67",
+        "voice": "af_heart"
+      }
+    },
+    "num:68": {
+      "narrator": {
+        "path": "assets/audio/voices/num/68.mp3",
+        "text": "68",
+        "voice": "af_heart"
+      }
+    },
+    "num:69": {
+      "narrator": {
+        "path": "assets/audio/voices/num/69.mp3",
+        "text": "69",
+        "voice": "af_heart"
+      }
+    },
+    "num:70": {
+      "narrator": {
+        "path": "assets/audio/voices/num/70.mp3",
+        "text": "70",
+        "voice": "af_heart"
+      }
+    },
+    "num:71": {
+      "narrator": {
+        "path": "assets/audio/voices/num/71.mp3",
+        "text": "71",
+        "voice": "af_heart"
+      }
+    },
+    "num:72": {
+      "narrator": {
+        "path": "assets/audio/voices/num/72.mp3",
+        "text": "72",
+        "voice": "af_heart"
+      }
+    },
+    "num:73": {
+      "narrator": {
+        "path": "assets/audio/voices/num/73.mp3",
+        "text": "73",
+        "voice": "af_heart"
+      }
+    },
+    "num:74": {
+      "narrator": {
+        "path": "assets/audio/voices/num/74.mp3",
+        "text": "74",
+        "voice": "af_heart"
+      }
+    },
+    "num:75": {
+      "narrator": {
+        "path": "assets/audio/voices/num/75.mp3",
+        "text": "75",
+        "voice": "af_heart"
+      }
+    },
+    "num:76": {
+      "narrator": {
+        "path": "assets/audio/voices/num/76.mp3",
+        "text": "76",
+        "voice": "af_heart"
+      }
+    },
+    "num:77": {
+      "narrator": {
+        "path": "assets/audio/voices/num/77.mp3",
+        "text": "77",
+        "voice": "af_heart"
+      }
+    },
+    "num:78": {
+      "narrator": {
+        "path": "assets/audio/voices/num/78.mp3",
+        "text": "78",
+        "voice": "af_heart"
+      }
+    },
+    "num:79": {
+      "narrator": {
+        "path": "assets/audio/voices/num/79.mp3",
+        "text": "79",
+        "voice": "af_heart"
+      }
+    },
+    "num:80": {
+      "narrator": {
+        "path": "assets/audio/voices/num/80.mp3",
+        "text": "80",
+        "voice": "af_heart"
+      }
+    },
+    "num:81": {
+      "narrator": {
+        "path": "assets/audio/voices/num/81.mp3",
+        "text": "81",
+        "voice": "af_heart"
+      }
+    },
+    "num:82": {
+      "narrator": {
+        "path": "assets/audio/voices/num/82.mp3",
+        "text": "82",
+        "voice": "af_heart"
+      }
+    },
+    "num:83": {
+      "narrator": {
+        "path": "assets/audio/voices/num/83.mp3",
+        "text": "83",
+        "voice": "af_heart"
+      }
+    },
+    "num:84": {
+      "narrator": {
+        "path": "assets/audio/voices/num/84.mp3",
+        "text": "84",
+        "voice": "af_heart"
+      }
+    },
+    "num:85": {
+      "narrator": {
+        "path": "assets/audio/voices/num/85.mp3",
+        "text": "85",
+        "voice": "af_heart"
+      }
+    },
+    "num:86": {
+      "narrator": {
+        "path": "assets/audio/voices/num/86.mp3",
+        "text": "86",
+        "voice": "af_heart"
+      }
+    },
+    "num:87": {
+      "narrator": {
+        "path": "assets/audio/voices/num/87.mp3",
+        "text": "87",
+        "voice": "af_heart"
+      }
+    },
+    "num:88": {
+      "narrator": {
+        "path": "assets/audio/voices/num/88.mp3",
+        "text": "88",
+        "voice": "af_heart"
+      }
+    },
+    "num:89": {
+      "narrator": {
+        "path": "assets/audio/voices/num/89.mp3",
+        "text": "89",
+        "voice": "af_heart"
+      }
+    },
+    "num:90": {
+      "narrator": {
+        "path": "assets/audio/voices/num/90.mp3",
+        "text": "90",
+        "voice": "af_heart"
+      }
+    },
+    "num:91": {
+      "narrator": {
+        "path": "assets/audio/voices/num/91.mp3",
+        "text": "91",
+        "voice": "af_heart"
+      }
+    },
+    "num:92": {
+      "narrator": {
+        "path": "assets/audio/voices/num/92.mp3",
+        "text": "92",
+        "voice": "af_heart"
+      }
+    },
+    "num:93": {
+      "narrator": {
+        "path": "assets/audio/voices/num/93.mp3",
+        "text": "93",
+        "voice": "af_heart"
+      }
+    },
+    "num:94": {
+      "narrator": {
+        "path": "assets/audio/voices/num/94.mp3",
+        "text": "94",
+        "voice": "af_heart"
+      }
+    },
+    "num:95": {
+      "narrator": {
+        "path": "assets/audio/voices/num/95.mp3",
+        "text": "95",
+        "voice": "af_heart"
+      }
+    },
+    "num:96": {
+      "narrator": {
+        "path": "assets/audio/voices/num/96.mp3",
+        "text": "96",
+        "voice": "af_heart"
+      }
+    },
+    "num:97": {
+      "narrator": {
+        "path": "assets/audio/voices/num/97.mp3",
+        "text": "97",
+        "voice": "af_heart"
+      }
+    },
+    "num:98": {
+      "narrator": {
+        "path": "assets/audio/voices/num/98.mp3",
+        "text": "98",
+        "voice": "af_heart"
+      }
+    },
+    "num:99": {
+      "narrator": {
+        "path": "assets/audio/voices/num/99.mp3",
+        "text": "99",
+        "voice": "af_heart"
+      }
+    },
+    "num:100": {
+      "narrator": {
+        "path": "assets/audio/voices/num/100.mp3",
+        "text": "100",
+        "voice": "af_heart"
+      }
+    },
+    "word:hundred": {
+      "narrator": {
+        "path": "assets/audio/voices/word/hundred.mp3",
+        "text": "hundred",
+        "voice": "af_heart"
+      }
+    },
+    "word:thousand": {
+      "narrator": {
+        "path": "assets/audio/voices/word/thousand.mp3",
+        "text": "thousand",
+        "voice": "af_heart"
+      }
+    },
+    "word:minus": {
+      "narrator": {
+        "path": "assets/audio/voices/word/minus.mp3",
+        "text": "minus",
+        "voice": "af_heart"
+      }
+    },
+    "word:and": {
+      "narrator": {
+        "path": "assets/audio/voices/word/and.mp3",
+        "text": "and",
+        "voice": "af_heart"
+      }
+    },
+    "word:of": {
+      "narrator": {
+        "path": "assets/audio/voices/word/of.mp3",
+        "text": "of",
+        "voice": "af_heart"
+      }
+    },
+    "word:more": {
+      "narrator": {
+        "path": "assets/audio/voices/word/more.mp3",
+        "text": "more",
+        "voice": "af_heart"
+      }
+    },
+    "word:left": {
+      "narrator": {
+        "path": "assets/audio/voices/word/left.mp3",
+        "text": "left",
+        "voice": "af_heart"
+      }
+    },
+    "word:for": {
+      "narrator": {
+        "path": "assets/audio/voices/word/for.mp3",
+        "text": "for",
+        "voice": "af_heart"
+      }
+    },
+    "word:grade": {
+      "narrator": {
+        "path": "assets/audio/voices/word/grade.mp3",
+        "text": "grade",
+        "voice": "af_heart"
+      }
+    },
+    "word:goals": {
+      "narrator": {
+        "path": "assets/audio/voices/word/goals.mp3",
+        "text": "goals",
+        "voice": "af_heart"
+      }
+    },
+    "word:secret_rewards": {
+      "narrator": {
+        "path": "assets/audio/voices/word/secret_rewards.mp3",
+        "text": "secret rewards",
+        "voice": "af_heart"
+      }
+    },
+    "word:coin": {
+      "narrator": {
+        "path": "assets/audio/voices/word/coin.mp3",
+        "text": "coin",
+        "voice": "af_heart"
+      }
+    },
+    "word:coins": {
+      "narrator": {
+        "path": "assets/audio/voices/word/coins.mp3",
+        "text": "coins",
+        "voice": "af_heart"
+      }
+    },
+    "word:star": {
+      "narrator": {
+        "path": "assets/audio/voices/word/star.mp3",
+        "text": "star",
+        "voice": "af_heart"
+      }
+    },
+    "word:stars": {
+      "narrator": {
+        "path": "assets/audio/voices/word/stars.mp3",
+        "text": "stars",
+        "voice": "af_heart"
+      }
+    },
+    "word:dollar": {
+      "narrator": {
+        "path": "assets/audio/voices/word/dollar.mp3",
+        "text": "dollar",
+        "voice": "af_heart"
+      }
+    },
+    "word:dollars": {
+      "narrator": {
+        "path": "assets/audio/voices/word/dollars.mp3",
+        "text": "dollars",
+        "voice": "af_heart"
+      }
+    },
+    "word:cent": {
+      "narrator": {
+        "path": "assets/audio/voices/word/cent.mp3",
+        "text": "cent",
+        "voice": "af_heart"
+      }
+    },
+    "word:cents": {
+      "narrator": {
+        "path": "assets/audio/voices/word/cents.mp3",
+        "text": "cents",
+        "voice": "af_heart"
+      }
+    },
+    "glue:you_got": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/you_got.mp3",
+        "text": "You got",
+        "voice": "af_heart"
+      }
+    },
+    "glue:got": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/got.mp3",
+        "text": "Got",
+        "voice": "af_heart"
+      }
+    },
+    "glue:equipped": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/equipped.mp3",
+        "text": "equipped",
+        "voice": "af_heart"
+      }
+    },
+    "glue:placed_in_yard": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/placed_in_yard.mp3",
+        "text": "placed in your yard",
+        "voice": "af_heart"
+      }
+    },
+    "glue:placed_on_porch": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/placed_on_porch.mp3",
+        "text": "placed on your porch",
+        "voice": "af_heart"
+      }
+    },
+    "glue:placed": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/placed.mp3",
+        "text": "placed",
+        "voice": "af_heart"
+      }
+    },
+    "glue:put_away": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/put_away.mp3",
+        "text": "put away",
+        "voice": "af_heart"
+      }
+    },
+    "glue:is_following_you": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/is_following_you.mp3",
+        "text": "is following you",
+        "voice": "af_heart"
+      }
+    },
+    "glue:you_adopted": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/you_adopted.mp3",
+        "text": "You adopted",
+        "voice": "af_heart"
+      }
+    },
+    "glue:you_unlocked": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/you_unlocked.mp3",
+        "text": "You unlocked",
+        "voice": "af_heart"
+      }
+    },
+    "glue:your_name_is": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/your_name_is.mp3",
+        "text": "Your name is",
+        "voice": "af_heart"
+      }
+    },
+    "glue:you_joined": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/you_joined.mp3",
+        "text": "You joined",
+        "voice": "af_heart"
+      }
+    },
+    "glue:pick_name_for_your": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/pick_name_for_your.mp3",
+        "text": "Pick a name for your",
+        "voice": "af_heart"
+      }
+    },
+    "glue:pick_spot_swap_for": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/pick_spot_swap_for.mp3",
+        "text": "Pick a spot to swap for",
+        "voice": "af_heart"
+      }
+    },
+    "glue:snowmobile_color": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/snowmobile_color.mp3",
+        "text": "snowmobile color",
+        "voice": "af_heart"
+      }
+    },
+    "glue:you_need": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/you_need.mp3",
+        "text": "You need",
+        "voice": "af_heart"
+      }
+    },
+    "glue:you_will_have": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/you_will_have.mp3",
+        "text": "You will have",
+        "voice": "af_heart"
+      }
+    },
+    "glue:buy": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/buy.mp3",
+        "text": "Buy",
+        "voice": "af_heart"
+      }
+    },
+    "glue:adopt": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/adopt.mp3",
+        "text": "Adopt",
+        "voice": "af_heart"
+      }
+    },
+    "glue:plus": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/plus.mp3",
+        "text": "Plus",
+        "voice": "af_heart"
+      }
+    },
+    "glue:warmup_bonus_plus": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/warmup_bonus_plus.mp3",
+        "text": "Warm-up bonus, plus",
+        "voice": "af_heart"
+      }
+    },
+    "glue:it_costs": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/it_costs.mp3",
+        "text": "It costs",
+        "voice": "af_heart"
+      }
+    },
+    "glue:you_keep_your": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/you_keep_your.mp3",
+        "text": "You keep your",
+        "voice": "af_heart"
+      }
+    },
+    "glue:get_it_right_for": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/get_it_right_for.mp3",
+        "text": "Get it right for",
+        "voice": "af_heart"
+      }
+    },
+    "glue:unlock_it_for": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/unlock_it_for.mp3",
+        "text": "Unlock it for",
+        "voice": "af_heart"
+      }
+    },
+    "glue:get": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/get.mp3",
+        "text": "Get",
+        "voice": "af_heart"
+      }
+    },
+    "glue:first": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/first.mp3",
+        "text": "first",
+        "voice": "af_heart"
+      }
+    },
+    "glue:is_locked": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/is_locked.mp3",
+        "text": "is locked",
+        "voice": "af_heart"
+      }
+    },
+    "glue:ready_for_yard": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/ready_for_yard.mp3",
+        "text": "is ready for your yard",
+        "voice": "af_heart"
+      }
+    },
+    "glue:needs": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/needs.mp3",
+        "text": "needs",
+        "voice": "af_heart"
+      }
+    },
+    "glue:the_answer_is": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/the_answer_is.mp3",
+        "text": "The answer is",
+        "voice": "af_heart"
+      }
+    },
+    "glue:welcome": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/welcome.mp3",
+        "text": "Welcome",
+        "voice": "af_heart"
+      }
+    },
+    "glue:meet": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/meet.mp3",
+        "text": "Meet",
+        "voice": "af_heart"
+      }
+    },
+    "glue:nice": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/nice.mp3",
+        "text": "Nice",
+        "voice": "af_heart"
+      }
+    },
+    "glue:cocoa_parcels": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/cocoa_parcels.mp3",
+        "text": "cocoa parcels",
+        "voice": "af_heart"
+      }
+    },
+    "glue:order": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/order.mp3",
+        "text": "Order",
+        "voice": "af_heart"
+      }
+    },
+    "glue:right": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/right.mp3",
+        "text": "right",
+        "voice": "af_heart"
+      }
+    },
+    "glue:look_at_your": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/look_at_your.mp3",
+        "text": "Look at your",
+        "voice": "af_heart"
+      }
+    },
+    "glue:cookies": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/cookies.mp3",
+        "text": "cookies",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_phone_sideways": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_phone_sideways.mp3",
+        "text": "Turn your phone sideways!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_ride_tap_ride": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_ride_tap_ride.mp3",
+        "text": "Tap Ride to use it.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_ride_tap_equip": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_ride_tap_equip.mp3",
+        "text": "Tap Equip to use it.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_its_yours": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_its_yours.mp3",
+        "text": "It's yours!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_deco_waiting_one": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_deco_waiting_one.mp3",
+        "text": "You have a decoration waiting!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_deco_waiting_many": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_deco_waiting_many.mp3",
+        "text": "You have decorations waiting!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_yard_full": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_yard_full.mp3",
+        "text": "Your yard is full.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_pick_new_name_done": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_pick_new_name_done.mp3",
+        "text": "Pick a new name, or tap Done.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:ui_tap_go_short": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/ui_tap_go_short.mp3",
+        "text": "Tap Go!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:cel_goal": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/cel_goal.mp3",
+        "text": "Goal Unlocked!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:cel_badge": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/cel_badge.mp3",
+        "text": "Badge Earned!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:cel_reward": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/cel_reward.mp3",
+        "text": "Secret Reward!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:cel_streak": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/cel_streak.mp3",
+        "text": "Hot Streak!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:cel_milestone": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/cel_milestone.mp3",
+        "text": "Snow Star Moment!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_found_flake": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_found_flake.mp3",
+        "text": "You found a Golden Snowflake!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_found_all_flakes": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_found_all_flakes.mp3",
+        "text": "You found every golden snowflake today!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_nice_cozy": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_nice_cozy.mp3",
+        "text": "Nice and cozy!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_great_thinking": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_great_thinking.mp3",
+        "text": "Great thinking!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_snow_flurry": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_snow_flurry.mp3",
+        "text": "Big snow flurry! Head to the Lodge or Home for a warm-up bonus, or find a Golden Snowflake!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_lodge_blurb": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_lodge_blurb.mp3",
+        "text": "Winter Lodge! Warm up and shop for pets, clothes, rides and porch flair.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_santa_pick": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_santa_pick.mp3",
+        "text": "Santa dropped three presents. Pick one!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_santa_waits": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_santa_waits.mp3",
+        "text": "A present is waiting by your door!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_santa_got": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_santa_got.mp3",
+        "text": "A present from Santa!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_santa_extra": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_santa_extra.mp3",
+        "text": "A shiny ornament from Santa!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_santa_ask": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_santa_ask.mp3",
+        "text": "Santa has a question for you!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_santa_menu": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_santa_menu.mp3",
+        "text": "A present is waiting for you! Say Open your present.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_plane_look": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_plane_look.mp3",
+        "text": "Look up! The mail plane is flying overhead!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_plane_pick": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_plane_pick.mp3",
+        "text": "The mail plane dropped three supply packages. Pick one!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_plane_waits": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_plane_waits.mp3",
+        "text": "A supply package is waiting by your door!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_plane_got": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_plane_got.mp3",
+        "text": "A supply package from the mail plane!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_plane_extra": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_plane_extra.mp3",
+        "text": "A letter with a pretty stamp from the mail plane!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_plane_ask": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_plane_ask.mp3",
+        "text": "The mail plane has a question for you!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:town_plane_menu": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/town_plane_menu.mp3",
+        "text": "A supply package is waiting for you! Say Open your package.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_sled_keep_riding": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_sled_keep_riding.mp3",
+        "text": "Not quite. Keep riding!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_sled_tap_go": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_sled_tap_go.mp3",
+        "text": "Tap Go! Steer with left and right!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_sled_tap_go_long": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_sled_tap_go_long.mp3",
+        "text": "Tap Go when you are ready! Steer left and right, or tap a gate.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_sled_drag_steer": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_sled_drag_steer.mp3",
+        "text": "Drag or use left and right to steer!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_rally_drag_steer": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_rally_drag_steer.mp3",
+        "text": "Snowmobile Rally! Drag or use left and right to steer!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_rally_next_cabin": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_rally_next_cabin.mp3",
+        "text": "Not quite. On to the next cabin!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_rally_delivered": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_rally_delivered.mp3",
+        "text": "Warm cocoa delivered!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_bakery_showcase": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_bakery_showcase.mp3",
+        "text": "Bakery Box Showcase! Look at your 5 cookies!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_bakery_welcome": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_bakery_welcome.mp3",
+        "text": "Welcome to the Cookie Bakery! Bake 5 cozy orders!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_bakery_frost": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_bakery_frost.mp3",
+        "text": "Fresh out of the oven! Frost and decorate your cookie!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_bakery_nice_try": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_bakery_nice_try.mp3",
+        "text": "Nice try! You can still frost it and add sprinkles!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_fishing_boot": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_fishing_boot.mp3",
+        "text": "Not quite. Haha, an old boot!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_fishing_intro_short": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_fishing_intro_short.mp3",
+        "text": "Ice fishing! Right answers catch fish.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_skating_keep": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_skating_keep.mp3",
+        "text": "Not quite. Keep skating!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_snowman_too_big": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_snowman_too_big.mp3",
+        "text": "Now it's too big. Tap Squish!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_snowman_bigger": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_snowman_bigger.mp3",
+        "text": "Roll it a little bigger first!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_snowman_bottom": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_snowman_bottom.mp3",
+        "text": "Make a big one for the bottom! Packing on more snow.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_snowman_five": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_snowman_five.mp3",
+        "text": "Five snowballs! What a tall snowman!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_snowman_top_big": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_snowman_top_big.mp3",
+        "text": "Too big for on top! Tap Squish.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_snowman_fits": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_snowman_fits.mp3",
+        "text": "Now it fits! Tap the stand to stack it.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_snowman_took_off": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_snowman_took_off.mp3",
+        "text": "Took one off! Roll it, or tap the stand to put it back.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_snowman_roll": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_snowman_roll.mp3",
+        "text": "Tap the snow or drag the ball to roll it. It gets bigger!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_snowman_cheese": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_snowman_cheese.mp3",
+        "text": "Say cheese!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_studio_unlock": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_studio_unlock.mp3",
+        "text": "Answer 3 questions to unlock new instruments!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_studio_compose": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_studio_compose.mp3",
+        "text": "Time to compose your Porch Jingle!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:games_cocoa_wrong": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/games_cocoa_wrong.mp3",
+        "text": "Not quite, but it still smells good!",
+        "voice": "af_heart"
+      }
+    },
+    "item:boots": {
+      "narrator": {
+        "path": "assets/audio/voices/item/boots.mp3",
+        "text": "Boots",
+        "voice": "af_heart"
+      }
+    },
+    "item:ice_skates": {
+      "narrator": {
+        "path": "assets/audio/voices/item/ice_skates.mp3",
+        "text": "Ice Skates",
+        "voice": "af_heart"
+      }
+    },
+    "item:skis": {
+      "narrator": {
+        "path": "assets/audio/voices/item/skis.mp3",
+        "text": "Skis",
+        "voice": "af_heart"
+      }
+    },
+    "item:a_snowboard": {
+      "narrator": {
+        "path": "assets/audio/voices/item/a_snowboard.mp3",
+        "text": "a Snowboard",
+        "voice": "af_heart"
+      }
+    },
+    "item:snowboard": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snowboard.mp3",
+        "text": "Snowboard",
+        "voice": "af_heart"
+      }
+    },
+    "item:snowmobile": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snowmobile.mp3",
+        "text": "Snowmobile",
+        "voice": "af_heart"
+      }
+    },
+    "item:holiday_reindeer": {
+      "narrator": {
+        "path": "assets/audio/voices/item/holiday_reindeer.mp3",
+        "text": "Holiday Reindeer",
+        "voice": "af_heart"
+      }
+    },
+    "item:candy_apple_red": {
+      "narrator": {
+        "path": "assets/audio/voices/item/candy_apple_red.mp3",
+        "text": "Candy-Apple Red",
+        "voice": "af_heart"
+      }
+    },
+    "item:midnight_navy": {
+      "narrator": {
+        "path": "assets/audio/voices/item/midnight_navy.mp3",
+        "text": "Midnight Navy",
+        "voice": "af_heart"
+      }
+    },
+    "item:glacier_teal": {
+      "narrator": {
+        "path": "assets/audio/voices/item/glacier_teal.mp3",
+        "text": "Glacier Teal",
+        "voice": "af_heart"
+      }
+    },
+    "item:cosmic_violet": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cosmic_violet.mp3",
+        "text": "Cosmic Violet",
+        "voice": "af_heart"
+      }
+    },
+    "item:frost_mint": {
+      "narrator": {
+        "path": "assets/audio/voices/item/frost_mint.mp3",
+        "text": "Frost Mint",
+        "voice": "af_heart"
+      }
+    },
+    "item:sunbeam_gold": {
+      "narrator": {
+        "path": "assets/audio/voices/item/sunbeam_gold.mp3",
+        "text": "Sunbeam Gold",
+        "voice": "af_heart"
+      }
+    },
+    "item:evergreen_pine": {
+      "narrator": {
+        "path": "assets/audio/voices/item/evergreen_pine.mp3",
+        "text": "Evergreen Pine",
+        "voice": "af_heart"
+      }
+    },
+    "item:classic_tracks": {
+      "narrator": {
+        "path": "assets/audio/voices/item/classic_tracks.mp3",
+        "text": "Classic Tracks",
+        "voice": "af_heart"
+      }
+    },
+    "item:frost_sparkle": {
+      "narrator": {
+        "path": "assets/audio/voices/item/frost_sparkle.mp3",
+        "text": "Frost Sparkle",
+        "voice": "af_heart"
+      }
+    },
+    "item:starlight_dust": {
+      "narrator": {
+        "path": "assets/audio/voices/item/starlight_dust.mp3",
+        "text": "Starlight Dust",
+        "voice": "af_heart"
+      }
+    },
+    "item:aurora_glow": {
+      "narrator": {
+        "path": "assets/audio/voices/item/aurora_glow.mp3",
+        "text": "Aurora Glow",
+        "voice": "af_heart"
+      }
+    },
+    "item:rainbow_ribbon": {
+      "narrator": {
+        "path": "assets/audio/voices/item/rainbow_ribbon.mp3",
+        "text": "Rainbow Ribbon",
+        "voice": "af_heart"
+      }
+    },
+    "item:none": {
+      "narrator": {
+        "path": "assets/audio/voices/item/none.mp3",
+        "text": "None",
+        "voice": "af_heart"
+      }
+    },
+    "item:beanie": {
+      "narrator": {
+        "path": "assets/audio/voices/item/beanie.mp3",
+        "text": "Beanie",
+        "voice": "af_heart"
+      }
+    },
+    "item:earmuffs": {
+      "narrator": {
+        "path": "assets/audio/voices/item/earmuffs.mp3",
+        "text": "Earmuffs",
+        "voice": "af_heart"
+      }
+    },
+    "item:beanie_muffs": {
+      "narrator": {
+        "path": "assets/audio/voices/item/beanie_muffs.mp3",
+        "text": "Beanie + Muffs",
+        "voice": "af_heart"
+      }
+    },
+    "item:bear_ears": {
+      "narrator": {
+        "path": "assets/audio/voices/item/bear_ears.mp3",
+        "text": "Bear ears",
+        "voice": "af_heart"
+      }
+    },
+    "item:cat_ears": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cat_ears.mp3",
+        "text": "Cat ears",
+        "voice": "af_heart"
+      }
+    },
+    "item:trapper_hat": {
+      "narrator": {
+        "path": "assets/audio/voices/item/trapper_hat.mp3",
+        "text": "Trapper hat",
+        "voice": "af_heart"
+      }
+    },
+    "item:antlers": {
+      "narrator": {
+        "path": "assets/audio/voices/item/antlers.mp3",
+        "text": "Antlers",
+        "voice": "af_heart"
+      }
+    },
+    "item:santa_hat": {
+      "narrator": {
+        "path": "assets/audio/voices/item/santa_hat.mp3",
+        "text": "Santa hat",
+        "voice": "af_heart"
+      }
+    },
+    "item:elf_hat": {
+      "narrator": {
+        "path": "assets/audio/voices/item/elf_hat.mp3",
+        "text": "Elf hat",
+        "voice": "af_heart"
+      }
+    },
+    "item:snowman_top_hat": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snowman_top_hat.mp3",
+        "text": "Snowman top hat",
+        "voice": "af_heart"
+      }
+    },
+    "item:crown": {
+      "narrator": {
+        "path": "assets/audio/voices/item/crown.mp3",
+        "text": "Crown",
+        "voice": "af_heart"
+      }
+    },
+    "item:wizard_hat": {
+      "narrator": {
+        "path": "assets/audio/voices/item/wizard_hat.mp3",
+        "text": "Wizard hat",
+        "voice": "af_heart"
+      }
+    },
+    "item:starlight_halo": {
+      "narrator": {
+        "path": "assets/audio/voices/item/starlight_halo.mp3",
+        "text": "Starlight halo",
+        "voice": "af_heart"
+      }
+    },
+    "item:ice_crown": {
+      "narrator": {
+        "path": "assets/audio/voices/item/ice_crown.mp3",
+        "text": "Ice crown",
+        "voice": "af_heart"
+      }
+    },
+    "item:aurora_crown": {
+      "narrator": {
+        "path": "assets/audio/voices/item/aurora_crown.mp3",
+        "text": "Aurora Crown",
+        "voice": "af_heart"
+      }
+    },
+    "item:puffer": {
+      "narrator": {
+        "path": "assets/audio/voices/item/puffer.mp3",
+        "text": "Puffer",
+        "voice": "af_heart"
+      }
+    },
+    "item:parka": {
+      "narrator": {
+        "path": "assets/audio/voices/item/parka.mp3",
+        "text": "Parka",
+        "voice": "af_heart"
+      }
+    },
+    "item:vest": {
+      "narrator": {
+        "path": "assets/audio/voices/item/vest.mp3",
+        "text": "Vest",
+        "voice": "af_heart"
+      }
+    },
+    "item:hoodie": {
+      "narrator": {
+        "path": "assets/audio/voices/item/hoodie.mp3",
+        "text": "Hoodie",
+        "voice": "af_heart"
+      }
+    },
+    "item:color_block": {
+      "narrator": {
+        "path": "assets/audio/voices/item/color_block.mp3",
+        "text": "Color block",
+        "voice": "af_heart"
+      }
+    },
+    "item:sporty": {
+      "narrator": {
+        "path": "assets/audio/voices/item/sporty.mp3",
+        "text": "Sporty",
+        "voice": "af_heart"
+      }
+    },
+    "item:knit_sweater": {
+      "narrator": {
+        "path": "assets/audio/voices/item/knit_sweater.mp3",
+        "text": "Knit sweater",
+        "voice": "af_heart"
+      }
+    },
+    "item:winter_cape": {
+      "narrator": {
+        "path": "assets/audio/voices/item/winter_cape.mp3",
+        "text": "Winter cape",
+        "voice": "af_heart"
+      }
+    },
+    "item:holiday_sweater": {
+      "narrator": {
+        "path": "assets/audio/voices/item/holiday_sweater.mp3",
+        "text": "Holiday sweater",
+        "voice": "af_heart"
+      }
+    },
+    "item:gingerbread_coat": {
+      "narrator": {
+        "path": "assets/audio/voices/item/gingerbread_coat.mp3",
+        "text": "Gingerbread coat",
+        "voice": "af_heart"
+      }
+    },
+    "item:candy_stripe_coat": {
+      "narrator": {
+        "path": "assets/audio/voices/item/candy_stripe_coat.mp3",
+        "text": "Candy stripe coat",
+        "voice": "af_heart"
+      }
+    },
+    "item:elf_tunic": {
+      "narrator": {
+        "path": "assets/audio/voices/item/elf_tunic.mp3",
+        "text": "Elf tunic",
+        "voice": "af_heart"
+      }
+    },
+    "item:santa_coat": {
+      "narrator": {
+        "path": "assets/audio/voices/item/santa_coat.mp3",
+        "text": "Santa coat",
+        "voice": "af_heart"
+      }
+    },
+    "item:starlight_cape": {
+      "narrator": {
+        "path": "assets/audio/voices/item/starlight_cape.mp3",
+        "text": "Starlight cape",
+        "voice": "af_heart"
+      }
+    },
+    "item:northern_lights_cape": {
+      "narrator": {
+        "path": "assets/audio/voices/item/northern_lights_cape.mp3",
+        "text": "Northern Lights Cape",
+        "voice": "af_heart"
+      }
+    },
+    "item:backpack": {
+      "narrator": {
+        "path": "assets/audio/voices/item/backpack.mp3",
+        "text": "Backpack",
+        "voice": "af_heart"
+      }
+    },
+    "item:penguin_pack": {
+      "narrator": {
+        "path": "assets/audio/voices/item/penguin_pack.mp3",
+        "text": "Penguin pack",
+        "voice": "af_heart"
+      }
+    },
+    "item:kitty_pack": {
+      "narrator": {
+        "path": "assets/audio/voices/item/kitty_pack.mp3",
+        "text": "Kitty pack",
+        "voice": "af_heart"
+      }
+    },
+    "item:cocoa_pack": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cocoa_pack.mp3",
+        "text": "Cocoa pack",
+        "voice": "af_heart"
+      }
+    },
+    "item:rocket_pack": {
+      "narrator": {
+        "path": "assets/audio/voices/item/rocket_pack.mp3",
+        "text": "Rocket pack",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_present": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_present.mp3",
+        "text": "Giant present",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_candy_cane": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_candy_cane.mp3",
+        "text": "Giant candy cane",
+        "voice": "af_heart"
+      }
+    },
+    "item:jingle_bells": {
+      "narrator": {
+        "path": "assets/audio/voices/item/jingle_bells.mp3",
+        "text": "Jingle bells",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_lollipop": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_lollipop.mp3",
+        "text": "Giant lollipop",
+        "voice": "af_heart"
+      }
+    },
+    "item:gingerbread_pack": {
+      "narrator": {
+        "path": "assets/audio/voices/item/gingerbread_pack.mp3",
+        "text": "Gingerbread pack",
+        "voice": "af_heart"
+      }
+    },
+    "item:mini_xmas_tree": {
+      "narrator": {
+        "path": "assets/audio/voices/item/mini_xmas_tree.mp3",
+        "text": "Mini Xmas tree",
+        "voice": "af_heart"
+      }
+    },
+    "item:snowglobe_pack": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snowglobe_pack.mp3",
+        "text": "Snowglobe pack",
+        "voice": "af_heart"
+      }
+    },
+    "item:frost_wings": {
+      "narrator": {
+        "path": "assets/audio/voices/item/frost_wings.mp3",
+        "text": "Frost wings",
+        "voice": "af_heart"
+      }
+    },
+    "item:galaxy_jetpack": {
+      "narrator": {
+        "path": "assets/audio/voices/item/galaxy_jetpack.mp3",
+        "text": "Galaxy Jetpack",
+        "voice": "af_heart"
+      }
+    },
+    "item:normal_clothes": {
+      "narrator": {
+        "path": "assets/audio/voices/item/normal_clothes.mp3",
+        "text": "Normal Clothes",
+        "voice": "af_heart"
+      }
+    },
+    "item:snow_kitty": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snow_kitty.mp3",
+        "text": "Snow Kitty",
+        "voice": "af_heart"
+      }
+    },
+    "item:cozy_puppy": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cozy_puppy.mp3",
+        "text": "Cozy Puppy",
+        "voice": "af_heart"
+      }
+    },
+    "item:arctic_fox": {
+      "narrator": {
+        "path": "assets/audio/voices/item/arctic_fox.mp3",
+        "text": "Arctic Fox",
+        "voice": "af_heart"
+      }
+    },
+    "item:snowy_owl": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snowy_owl.mp3",
+        "text": "Snowy Owl",
+        "voice": "af_heart"
+      }
+    },
+    "item:sled_husky": {
+      "narrator": {
+        "path": "assets/audio/voices/item/sled_husky.mp3",
+        "text": "Sled Husky",
+        "voice": "af_heart"
+      }
+    },
+    "item:cardinal": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cardinal.mp3",
+        "text": "Cardinal",
+        "voice": "af_heart"
+      }
+    },
+    "item:cozy_yeti": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cozy_yeti.mp3",
+        "text": "Cozy Yeti",
+        "voice": "af_heart"
+      }
+    },
+    "item:snow_bunny": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snow_bunny.mp3",
+        "text": "Snow Bunny",
+        "voice": "af_heart"
+      }
+    },
+    "item:polar_cub": {
+      "narrator": {
+        "path": "assets/audio/voices/item/polar_cub.mp3",
+        "text": "Polar Cub",
+        "voice": "af_heart"
+      }
+    },
+    "item:reindeer": {
+      "narrator": {
+        "path": "assets/audio/voices/item/reindeer.mp3",
+        "text": "Reindeer",
+        "voice": "af_heart"
+      }
+    },
+    "item:forest_pine": {
+      "narrator": {
+        "path": "assets/audio/voices/item/forest_pine.mp3",
+        "text": "Forest Pine",
+        "voice": "af_heart"
+      }
+    },
+    "item:holly_red": {
+      "narrator": {
+        "path": "assets/audio/voices/item/holly_red.mp3",
+        "text": "Holly Red",
+        "voice": "af_heart"
+      }
+    },
+    "item:sunburst_gold": {
+      "narrator": {
+        "path": "assets/audio/voices/item/sunburst_gold.mp3",
+        "text": "Sunburst Gold",
+        "voice": "af_heart"
+      }
+    },
+    "item:midnight_star": {
+      "narrator": {
+        "path": "assets/audio/voices/item/midnight_star.mp3",
+        "text": "Midnight Star",
+        "voice": "af_heart"
+      }
+    },
+    "item:peppermint": {
+      "narrator": {
+        "path": "assets/audio/voices/item/peppermint.mp3",
+        "text": "Peppermint",
+        "voice": "af_heart"
+      }
+    },
+    "item:classic_pine": {
+      "narrator": {
+        "path": "assets/audio/voices/item/classic_pine.mp3",
+        "text": "Classic Pine",
+        "voice": "af_heart"
+      }
+    },
+    "item:winter_berry": {
+      "narrator": {
+        "path": "assets/audio/voices/item/winter_berry.mp3",
+        "text": "Winter Berry",
+        "voice": "af_heart"
+      }
+    },
+    "item:golden_bell": {
+      "narrator": {
+        "path": "assets/audio/voices/item/golden_bell.mp3",
+        "text": "Golden Bell",
+        "voice": "af_heart"
+      }
+    },
+    "item:frosted_ice": {
+      "narrator": {
+        "path": "assets/audio/voices/item/frosted_ice.mp3",
+        "text": "Frosted Ice",
+        "voice": "af_heart"
+      }
+    },
+    "item:twinkle_wreath": {
+      "narrator": {
+        "path": "assets/audio/voices/item/twinkle_wreath.mp3",
+        "text": "Twinkle Wreath",
+        "voice": "af_heart"
+      }
+    },
+    "item:party_bulbs": {
+      "narrator": {
+        "path": "assets/audio/voices/item/party_bulbs.mp3",
+        "text": "Party Bulbs",
+        "voice": "af_heart"
+      }
+    },
+    "item:warm_amber": {
+      "narrator": {
+        "path": "assets/audio/voices/item/warm_amber.mp3",
+        "text": "Warm Amber",
+        "voice": "af_heart"
+      }
+    },
+    "item:icicle_blue": {
+      "narrator": {
+        "path": "assets/audio/voices/item/icicle_blue.mp3",
+        "text": "Icicle Blue",
+        "voice": "af_heart"
+      }
+    },
+    "item:aurora_string": {
+      "narrator": {
+        "path": "assets/audio/voices/item/aurora_string.mp3",
+        "text": "Aurora String",
+        "voice": "af_heart"
+      }
+    },
+    "item:candy_glow": {
+      "narrator": {
+        "path": "assets/audio/voices/item/candy_glow.mp3",
+        "text": "Candy Glow",
+        "voice": "af_heart"
+      }
+    },
+    "item:no_icicles": {
+      "narrator": {
+        "path": "assets/audio/voices/item/no_icicles.mp3",
+        "text": "No Icicles",
+        "voice": "af_heart"
+      }
+    },
+    "item:crystal_ice_icicles": {
+      "narrator": {
+        "path": "assets/audio/voices/item/crystal_ice_icicles.mp3",
+        "text": "Crystal Ice Icicles",
+        "voice": "af_heart"
+      }
+    },
+    "item:rainbow_dripping_icicles": {
+      "narrator": {
+        "path": "assets/audio/voices/item/rainbow_dripping_icicles.mp3",
+        "text": "Rainbow Dripping Icicles",
+        "voice": "af_heart"
+      }
+    },
+    "item:cabin_brass": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cabin_brass.mp3",
+        "text": "Cabin Brass",
+        "voice": "af_heart"
+      }
+    },
+    "item:frost_lantern": {
+      "narrator": {
+        "path": "assets/audio/voices/item/frost_lantern.mp3",
+        "text": "Frost Lantern",
+        "voice": "af_heart"
+      }
+    },
+    "item:crimson_glow": {
+      "narrator": {
+        "path": "assets/audio/voices/item/crimson_glow.mp3",
+        "text": "Crimson Glow",
+        "voice": "af_heart"
+      }
+    },
+    "item:cozy_woven": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cozy_woven.mp3",
+        "text": "Cozy Woven",
+        "voice": "af_heart"
+      }
+    },
+    "item:holly_welcome": {
+      "narrator": {
+        "path": "assets/audio/voices/item/holly_welcome.mp3",
+        "text": "Holly Welcome",
+        "voice": "af_heart"
+      }
+    },
+    "item:starry_mat": {
+      "narrator": {
+        "path": "assets/audio/voices/item/starry_mat.mp3",
+        "text": "Starry Mat",
+        "voice": "af_heart"
+      }
+    },
+    "item:classic_box": {
+      "narrator": {
+        "path": "assets/audio/voices/item/classic_box.mp3",
+        "text": "Classic Box",
+        "voice": "af_heart"
+      }
+    },
+    "item:snowman_post": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snowman_post.mp3",
+        "text": "Snowman Post",
+        "voice": "af_heart"
+      }
+    },
+    "item:cocoa_mug": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cocoa_mug.mp3",
+        "text": "Cocoa Mug",
+        "voice": "af_heart"
+      }
+    },
+    "item:star_rocket": {
+      "narrator": {
+        "path": "assets/audio/voices/item/star_rocket.mp3",
+        "text": "Star Rocket",
+        "voice": "af_heart"
+      }
+    },
+    "item:cozy_mini_pine": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cozy_mini_pine.mp3",
+        "text": "Cozy Mini Pine",
+        "voice": "af_heart"
+      }
+    },
+    "item:glowing_snow_lantern": {
+      "narrator": {
+        "path": "assets/audio/voices/item/glowing_snow_lantern.mp3",
+        "text": "Glowing Snow Lantern",
+        "voice": "af_heart"
+      }
+    },
+    "item:snow_puppy": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snow_puppy.mp3",
+        "text": "Snow Puppy",
+        "voice": "af_heart"
+      }
+    },
+    "item:friendly_snow_puppy": {
+      "narrator": {
+        "path": "assets/audio/voices/item/friendly_snow_puppy.mp3",
+        "text": "Friendly Snow Puppy",
+        "voice": "af_heart"
+      }
+    },
+    "item:holiday_gift_stack": {
+      "narrator": {
+        "path": "assets/audio/voices/item/holiday_gift_stack.mp3",
+        "text": "Holiday Gift Stack",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_inflatable_snowman": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_inflatable_snowman.mp3",
+        "text": "Giant Inflatable Snowman",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_inflatable_penguin": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_inflatable_penguin.mp3",
+        "text": "Giant Inflatable Penguin",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_inflatable_santa": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_inflatable_santa.mp3",
+        "text": "Giant Inflatable Santa",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_inflatable_reindeer": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_inflatable_reindeer.mp3",
+        "text": "Giant Inflatable Reindeer",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_inflatable_kitty": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_inflatable_kitty.mp3",
+        "text": "Giant Inflatable Kitty",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_inflatable_gingerbread": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_inflatable_gingerbread.mp3",
+        "text": "Giant Inflatable Gingerbread",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_inflatable_polar_bear": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_inflatable_polar_bear.mp3",
+        "text": "Giant Inflatable Polar Bear",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_inflatable_rudolph": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_inflatable_rudolph.mp3",
+        "text": "Giant Inflatable Rudolph",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_inflatable_winter_friend": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_inflatable_winter_friend.mp3",
+        "text": "Giant Inflatable Winter Friend",
+        "voice": "af_heart"
+      }
+    },
+    "item:golden_snowglobe": {
+      "narrator": {
+        "path": "assets/audio/voices/item/golden_snowglobe.mp3",
+        "text": "Golden Snowglobe",
+        "voice": "af_heart"
+      }
+    },
+    "item:empty_spot": {
+      "narrator": {
+        "path": "assets/audio/voices/item/empty_spot.mp3",
+        "text": "Empty Spot",
+        "voice": "af_heart"
+      }
+    },
+    "item:clear_spot": {
+      "narrator": {
+        "path": "assets/audio/voices/item/clear_spot.mp3",
+        "text": "Clear Spot",
+        "voice": "af_heart"
+      }
+    },
+    "item:red_pom_pom_hat": {
+      "narrator": {
+        "path": "assets/audio/voices/item/red_pom_pom_hat.mp3",
+        "text": "Red pom-pom hat",
+        "voice": "af_heart"
+      }
+    },
+    "item:red_winter_coat": {
+      "narrator": {
+        "path": "assets/audio/voices/item/red_winter_coat.mp3",
+        "text": "Red winter coat",
+        "voice": "af_heart"
+      }
+    },
+    "item:wave": {
+      "narrator": {
+        "path": "assets/audio/voices/item/wave.mp3",
+        "text": "Wave",
+        "voice": "af_heart"
+      }
+    },
+    "item:cheer": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cheer.mp3",
+        "text": "Cheer",
+        "voice": "af_heart"
+      }
+    },
+    "item:clap": {
+      "narrator": {
+        "path": "assets/audio/voices/item/clap.mp3",
+        "text": "Clap",
+        "voice": "af_heart"
+      }
+    },
+    "item:dance": {
+      "narrator": {
+        "path": "assets/audio/voices/item/dance.mp3",
+        "text": "Dance",
+        "voice": "af_heart"
+      }
+    },
+    "item:thumbs_up": {
+      "narrator": {
+        "path": "assets/audio/voices/item/thumbs_up.mp3",
+        "text": "Thumbs up",
+        "voice": "af_heart"
+      }
+    },
+    "item:hop": {
+      "narrator": {
+        "path": "assets/audio/voices/item/hop.mp3",
+        "text": "Hop",
+        "voice": "af_heart"
+      }
+    },
+    "item:snow_angel": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snow_angel.mp3",
+        "text": "Snow angel",
+        "voice": "af_heart"
+      }
+    },
+    "item:frost_comet": {
+      "narrator": {
+        "path": "assets/audio/voices/item/frost_comet.mp3",
+        "text": "Frost Comet",
+        "voice": "af_heart"
+      }
+    },
+    "item:backflip": {
+      "narrator": {
+        "path": "assets/audio/voices/item/backflip.mp3",
+        "text": "Backflip",
+        "voice": "af_heart"
+      }
+    },
+    "item:juggle": {
+      "narrator": {
+        "path": "assets/audio/voices/item/juggle.mp3",
+        "text": "Juggle",
+        "voice": "af_heart"
+      }
+    },
+    "item:waddle": {
+      "narrator": {
+        "path": "assets/audio/voices/item/waddle.mp3",
+        "text": "Waddle",
+        "voice": "af_heart"
+      }
+    },
+    "item:robot": {
+      "narrator": {
+        "path": "assets/audio/voices/item/robot.mp3",
+        "text": "Robot",
+        "voice": "af_heart"
+      }
+    },
+    "item:super_spin": {
+      "narrator": {
+        "path": "assets/audio/voices/item/super_spin.mp3",
+        "text": "Super Spin",
+        "voice": "af_heart"
+      }
+    },
+    "item:bunny_slope": {
+      "narrator": {
+        "path": "assets/audio/voices/item/bunny_slope.mp3",
+        "text": "Bunny Slope",
+        "voice": "af_heart"
+      }
+    },
+    "item:pine_run": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pine_run.mp3",
+        "text": "Pine Run",
+        "voice": "af_heart"
+      }
+    },
+    "item:avalanche_peak": {
+      "narrator": {
+        "path": "assets/audio/voices/item/avalanche_peak.mp3",
+        "text": "Avalanche Peak",
+        "voice": "af_heart"
+      }
+    },
+    "item:snow_many_firsts": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snow_many_firsts.mp3",
+        "text": "Snow Many Firsts!",
+        "voice": "af_heart"
+      }
+    },
+    "item:ice_to_meet_you": {
+      "narrator": {
+        "path": "assets/audio/voices/item/ice_to_meet_you.mp3",
+        "text": "Ice to Meet You!",
+        "voice": "af_heart"
+      }
+    },
+    "item:frost_comet_emote": {
+      "narrator": {
+        "path": "assets/audio/voices/item/frost_comet_emote.mp3",
+        "text": "Frost Comet Emote",
+        "voice": "af_heart"
+      }
+    },
+    "item:sleigh_my_name": {
+      "narrator": {
+        "path": "assets/audio/voices/item/sleigh_my_name.mp3",
+        "text": "Sleigh My Name!",
+        "voice": "af_heart"
+      }
+    },
+    "item:freeze_the_day": {
+      "narrator": {
+        "path": "assets/audio/voices/item/freeze_the_day.mp3",
+        "text": "Freeze the Day!",
+        "voice": "af_heart"
+      }
+    },
+    "item:you_re_snow_smart": {
+      "narrator": {
+        "path": "assets/audio/voices/item/you_re_snow_smart.mp3",
+        "text": "You're Snow Smart!",
+        "voice": "af_heart"
+      }
+    },
+    "item:special_delivery": {
+      "narrator": {
+        "path": "assets/audio/voices/item/special_delivery.mp3",
+        "text": "Special Delivery!",
+        "voice": "af_heart"
+      }
+    },
+    "item:no_pet": {
+      "narrator": {
+        "path": "assets/audio/voices/item/no_pet.mp3",
+        "text": "No pet",
+        "voice": "af_heart"
+      }
+    },
+    "item:baby_penguin": {
+      "narrator": {
+        "path": "assets/audio/voices/item/baby_penguin.mp3",
+        "text": "Baby Penguin",
+        "voice": "af_heart"
+      }
+    },
+    "item:husky_pup": {
+      "narrator": {
+        "path": "assets/audio/voices/item/husky_pup.mp3",
+        "text": "Husky Pup",
+        "voice": "af_heart"
+      }
+    },
+    "item:mini_snowman": {
+      "narrator": {
+        "path": "assets/audio/voices/item/mini_snowman.mp3",
+        "text": "Mini Snowman",
+        "voice": "af_heart"
+      }
+    },
+    "item:winter_bird": {
+      "narrator": {
+        "path": "assets/audio/voices/item/winter_bird.mp3",
+        "text": "Winter Bird",
+        "voice": "af_heart"
+      }
+    },
+    "item:baby_yeti": {
+      "narrator": {
+        "path": "assets/audio/voices/item/baby_yeti.mp3",
+        "text": "Baby Yeti",
+        "voice": "af_heart"
+      }
+    },
+    "item:mini_rudolph": {
+      "narrator": {
+        "path": "assets/audio/voices/item/mini_rudolph.mp3",
+        "text": "Mini Rudolph",
+        "voice": "af_heart"
+      }
+    },
+    "item:grey_tabby": {
+      "narrator": {
+        "path": "assets/audio/voices/item/grey_tabby.mp3",
+        "text": "Grey Tabby",
+        "voice": "af_heart"
+      }
+    },
+    "item:orange_tabby": {
+      "narrator": {
+        "path": "assets/audio/voices/item/orange_tabby.mp3",
+        "text": "Orange Tabby",
+        "voice": "af_heart"
+      }
+    },
+    "item:snow_white": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snow_white.mp3",
+        "text": "Snow White",
+        "voice": "af_heart"
+      }
+    },
+    "item:midnight_black": {
+      "narrator": {
+        "path": "assets/audio/voices/item/midnight_black.mp3",
+        "text": "Midnight Black",
+        "voice": "af_heart"
+      }
+    },
+    "item:calico": {
+      "narrator": {
+        "path": "assets/audio/voices/item/calico.mp3",
+        "text": "Calico",
+        "voice": "af_heart"
+      }
+    },
+    "item:red_cardinal": {
+      "narrator": {
+        "path": "assets/audio/voices/item/red_cardinal.mp3",
+        "text": "Red Cardinal",
+        "voice": "af_heart"
+      }
+    },
+    "item:tropical_parrot": {
+      "narrator": {
+        "path": "assets/audio/voices/item/tropical_parrot.mp3",
+        "text": "Tropical Parrot",
+        "voice": "af_heart"
+      }
+    },
+    "item:blue_jay": {
+      "narrator": {
+        "path": "assets/audio/voices/item/blue_jay.mp3",
+        "text": "Blue Jay",
+        "voice": "af_heart"
+      }
+    },
+    "item:gold_canary": {
+      "narrator": {
+        "path": "assets/audio/voices/item/gold_canary.mp3",
+        "text": "Gold Canary",
+        "voice": "af_heart"
+      }
+    },
+    "item:glacier_blue": {
+      "narrator": {
+        "path": "assets/audio/voices/item/glacier_blue.mp3",
+        "text": "Glacier Blue",
+        "voice": "af_heart"
+      }
+    },
+    "item:berry_purple": {
+      "narrator": {
+        "path": "assets/audio/voices/item/berry_purple.mp3",
+        "text": "Berry Purple",
+        "voice": "af_heart"
+      }
+    },
+    "item:golden": {
+      "narrator": {
+        "path": "assets/audio/voices/item/golden.mp3",
+        "text": "Golden",
+        "voice": "af_heart"
+      }
+    },
+    "item:chocolate": {
+      "narrator": {
+        "path": "assets/audio/voices/item/chocolate.mp3",
+        "text": "Chocolate",
+        "voice": "af_heart"
+      }
+    },
+    "item:spotted": {
+      "narrator": {
+        "path": "assets/audio/voices/item/spotted.mp3",
+        "text": "Spotted",
+        "voice": "af_heart"
+      }
+    },
+    "item:black_tan": {
+      "narrator": {
+        "path": "assets/audio/voices/item/black_tan.mp3",
+        "text": "Black & Tan",
+        "voice": "af_heart"
+      }
+    },
+    "item:grey_white": {
+      "narrator": {
+        "path": "assets/audio/voices/item/grey_white.mp3",
+        "text": "Grey & White",
+        "voice": "af_heart"
+      }
+    },
+    "item:copper_red": {
+      "narrator": {
+        "path": "assets/audio/voices/item/copper_red.mp3",
+        "text": "Copper Red",
+        "voice": "af_heart"
+      }
+    },
+    "item:pure_white": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pure_white.mp3",
+        "text": "Pure White",
+        "voice": "af_heart"
+      }
+    },
+    "item:black_silver": {
+      "narrator": {
+        "path": "assets/audio/voices/item/black_silver.mp3",
+        "text": "Black & Silver",
+        "voice": "af_heart"
+      }
+    },
+    "item:arctic_white": {
+      "narrator": {
+        "path": "assets/audio/voices/item/arctic_white.mp3",
+        "text": "Arctic White",
+        "voice": "af_heart"
+      }
+    },
+    "item:red_fox": {
+      "narrator": {
+        "path": "assets/audio/voices/item/red_fox.mp3",
+        "text": "Red Fox",
+        "voice": "af_heart"
+      }
+    },
+    "item:silver_fox": {
+      "narrator": {
+        "path": "assets/audio/voices/item/silver_fox.mp3",
+        "text": "Silver Fox",
+        "voice": "af_heart"
+      }
+    },
+    "item:frost_blue": {
+      "narrator": {
+        "path": "assets/audio/voices/item/frost_blue.mp3",
+        "text": "Frost Blue",
+        "voice": "af_heart"
+      }
+    },
+    "item:tawny_barn": {
+      "narrator": {
+        "path": "assets/audio/voices/item/tawny_barn.mp3",
+        "text": "Tawny Barn",
+        "voice": "af_heart"
+      }
+    },
+    "item:great_horned": {
+      "narrator": {
+        "path": "assets/audio/voices/item/great_horned.mp3",
+        "text": "Great Horned",
+        "voice": "af_heart"
+      }
+    },
+    "item:dutch_spotted": {
+      "narrator": {
+        "path": "assets/audio/voices/item/dutch_spotted.mp3",
+        "text": "Dutch Spotted",
+        "voice": "af_heart"
+      }
+    },
+    "item:cinnamon": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cinnamon.mp3",
+        "text": "Cinnamon",
+        "voice": "af_heart"
+      }
+    },
+    "item:lop_grey": {
+      "narrator": {
+        "path": "assets/audio/voices/item/lop_grey.mp3",
+        "text": "Lop Grey",
+        "voice": "af_heart"
+      }
+    },
+    "item:polar_white": {
+      "narrator": {
+        "path": "assets/audio/voices/item/polar_white.mp3",
+        "text": "Polar White",
+        "voice": "af_heart"
+      }
+    },
+    "item:grizzly_brown": {
+      "narrator": {
+        "path": "assets/audio/voices/item/grizzly_brown.mp3",
+        "text": "Grizzly Brown",
+        "voice": "af_heart"
+      }
+    },
+    "item:giant_panda": {
+      "narrator": {
+        "path": "assets/audio/voices/item/giant_panda.mp3",
+        "text": "Giant Panda",
+        "voice": "af_heart"
+      }
+    },
+    "item:emperor": {
+      "narrator": {
+        "path": "assets/audio/voices/item/emperor.mp3",
+        "text": "Emperor",
+        "voice": "af_heart"
+      }
+    },
+    "item:royal_blue": {
+      "narrator": {
+        "path": "assets/audio/voices/item/royal_blue.mp3",
+        "text": "Royal Blue",
+        "voice": "af_heart"
+      }
+    },
+    "item:frost_pink": {
+      "narrator": {
+        "path": "assets/audio/voices/item/frost_pink.mp3",
+        "text": "Frost Pink",
+        "voice": "af_heart"
+      }
+    },
+    "item:crimson_scarf": {
+      "narrator": {
+        "path": "assets/audio/voices/item/crimson_scarf.mp3",
+        "text": "Crimson Scarf",
+        "voice": "af_heart"
+      }
+    },
+    "item:glacier_scarf": {
+      "narrator": {
+        "path": "assets/audio/voices/item/glacier_scarf.mp3",
+        "text": "Glacier Scarf",
+        "voice": "af_heart"
+      }
+    },
+    "item:golden_scarf": {
+      "narrator": {
+        "path": "assets/audio/voices/item/golden_scarf.mp3",
+        "text": "Golden Scarf",
+        "voice": "af_heart"
+      }
+    },
+    "item:snowy": {
+      "narrator": {
+        "path": "assets/audio/voices/item/snowy.mp3",
+        "text": "Snowy",
+        "voice": "af_heart"
+      }
+    },
+    "item:frosty": {
+      "narrator": {
+        "path": "assets/audio/voices/item/frosty.mp3",
+        "text": "Frosty",
+        "voice": "af_heart"
+      }
+    },
+    "item:flurry": {
+      "narrator": {
+        "path": "assets/audio/voices/item/flurry.mp3",
+        "text": "Flurry",
+        "voice": "af_heart"
+      }
+    },
+    "item:sparkle": {
+      "narrator": {
+        "path": "assets/audio/voices/item/sparkle.mp3",
+        "text": "Sparkle",
+        "voice": "af_heart"
+      }
+    },
+    "item:maple": {
+      "narrator": {
+        "path": "assets/audio/voices/item/maple.mp3",
+        "text": "Maple",
+        "voice": "af_heart"
+      }
+    },
+    "item:clover": {
+      "narrator": {
+        "path": "assets/audio/voices/item/clover.mp3",
+        "text": "Clover",
+        "voice": "af_heart"
+      }
+    },
+    "item:cocoa": {
+      "narrator": {
+        "path": "assets/audio/voices/item/cocoa.mp3",
+        "text": "Cocoa",
+        "voice": "af_heart"
+      }
+    },
+    "item:breezy": {
+      "narrator": {
+        "path": "assets/audio/voices/item/breezy.mp3",
+        "text": "Breezy",
+        "voice": "af_heart"
+      }
+    },
+    "item:sunny": {
+      "narrator": {
+        "path": "assets/audio/voices/item/sunny.mp3",
+        "text": "Sunny",
+        "voice": "af_heart"
+      }
+    },
+    "item:berry": {
+      "narrator": {
+        "path": "assets/audio/voices/item/berry.mp3",
+        "text": "Berry",
+        "voice": "af_heart"
+      }
+    },
+    "item:acorn": {
+      "narrator": {
+        "path": "assets/audio/voices/item/acorn.mp3",
+        "text": "Acorn",
+        "voice": "af_heart"
+      }
+    },
+    "item:tinsel": {
+      "narrator": {
+        "path": "assets/audio/voices/item/tinsel.mp3",
+        "text": "Tinsel",
+        "voice": "af_heart"
+      }
+    },
+    "item:pebble": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pebble.mp3",
+        "text": "Pebble",
+        "voice": "af_heart"
+      }
+    },
+    "item:waffle": {
+      "narrator": {
+        "path": "assets/audio/voices/item/waffle.mp3",
+        "text": "Waffle",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_0": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_0.mp3",
+        "text": "Out on your own.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_1": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_1.mp3",
+        "text": "Waddles beside you and slides on snow!",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_2": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_2.mp3",
+        "text": "Fluffy white tail and playful snow hops.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_3": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_3.mp3",
+        "text": "Flutters softly beside your shoulder.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_4": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_4.mp3",
+        "text": "Happy tail wags in the deep snow.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_5": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_5.mp3",
+        "text": "A tiny bouncy buddy with a carrot nose!",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_6": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_6.mp3",
+        "text": "Cheerful feathered friend, pick cardinal red, tropical parrot, blue jay and more!",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_7": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_7.mp3",
+        "text": "Cozy blue fur and big friendly grins.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_8": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_8.mp3",
+        "text": "Soft cream fur, tabby stripes, and happy purrs.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_9": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_9.mp3",
+        "text": "Warm caramel coat, floppy ears, and happy tail wags.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_10": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_10.mp3",
+        "text": "Fluffy ivory fur, tall snow-tipped ears, and bouncy hops.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_11": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_11.mp3",
+        "text": "Chunky snowy fur, round ears, and a cozy red scarf.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_12": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_12.mp3",
+        "text": "Santa's favorite scout with a bright glowing ruby nose and jingle bell!",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_13": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_13.mp3",
+        "text": "Soft silver-grey coat, charcoal tabby stripes, and happy purrs.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_14": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_14.mp3",
+        "text": "Warm marmalade fur, ginger tabby stripes, and happy purrs.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_15": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_15.mp3",
+        "text": "Snowy white plush fur, rosy ears, and happy purrs.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_16": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_16.mp3",
+        "text": "Sleek midnight-black fur, bright emerald eyes, and cozy purrs.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_17": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_17.mp3",
+        "text": "Playful patched orange, cream, and charcoal calico fur.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_18": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_18.mp3",
+        "text": "Bright crimson crest and cheerful winter songbird chirps.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_19": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_19.mp3",
+        "text": "Vibrant emerald, ruby, and gold tropical plumage!",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_20": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_20.mp3",
+        "text": "Crisp sky-blue feathers, snowy chest, and jaunty crest.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_21": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_21.mp3",
+        "text": "Sunny golden-yellow feathers and bright happy tweets!",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_22": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_22.mp3",
+        "text": "Cozy glacier-blue fur and big friendly grins.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_23": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_23.mp3",
+        "text": "Fluffy snow-white fur, icy-blue nose, and big friendly grins.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_24": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_24.mp3",
+        "text": "Playful berry-purple fur and big cozy grins.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_25": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_25.mp3",
+        "text": "Cool frost-mint fur and cheerful snow-day grins.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_26": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_26.mp3",
+        "text": "Rich chocolate-brown coat, floppy ears, and cozy cuddles.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_27": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_27.mp3",
+        "text": "Crisp snowy coat with playful black spots and a red collar.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_28": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_28.mp3",
+        "text": "Sleek black-and-tan coat with perky brows and happy wags.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_29": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_29.mp3",
+        "text": "Silver-grey and white sled coat with happy tail wags.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_30": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_30.mp3",
+        "text": "Warm copper-red and cream coat built for snowy trails.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_31": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_31.mp3",
+        "text": "Pure snow-white husky fur and icy-blue sled-pup spirit.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_32": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_32.mp3",
+        "text": "Bold black-and-silver sled coat with bright snowy markings.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_33": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_33.mp3",
+        "text": "Fluffy snow-white tail and playful arctic hops.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_34": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_34.mp3",
+        "text": "Classic russet-red coat, snowy chest, and black-tipped paws.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_35": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_35.mp3",
+        "text": "Shimmering silver-slate coat with a snowy tail tip.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_36": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_36.mp3",
+        "text": "Cool frost-blue coat and a fluffy snow-white tail.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_37": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_37.mp3",
+        "text": "Snowy white plumage that flutters softly beside your shoulder.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_38": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_38.mp3",
+        "text": "Warm tawny-brown barn feathers and soft golden eyes.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_39": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_39.mp3",
+        "text": "Rich woodland-brown feathers and classic tufted ear horns.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_40": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_40.mp3",
+        "text": "Fluffy snow-white fur, tall rosy ears, and bouncy hops.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_41": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_41.mp3",
+        "text": "Classic Dutch-spotted slate and white fur with bouncy hops.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_42": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_42.mp3",
+        "text": "Warm cinnamon-brown fur, creamy tummy, and happy hops.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_43": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_43.mp3",
+        "text": "Soft misty-grey fur, snowy ear tips, and cozy hops.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_44": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_44.mp3",
+        "text": "Chunky snowy-white fur, round ears, and a cozy red scarf.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_45": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_45.mp3",
+        "text": "Warm grizzly-brown fur, round cub ears, and a cozy scarf.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_46": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_46.mp3",
+        "text": "Playful black-and-white panda markings and a cozy red scarf.",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_47": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_47.mp3",
+        "text": "Classic tuxedo coat, rosy cheeks, and a cozy red scarf!",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_48": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_48.mp3",
+        "text": "Bright royal-blue plumage and playful snow slides!",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_49": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_49.mp3",
+        "text": "Sweet frost-pink coat and happy waddles beside you!",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_50": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_50.mp3",
+        "text": "A tiny bouncy snow buddy wrapped in a crimson scarf!",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_51": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_51.mp3",
+        "text": "A tiny bouncy snow buddy wearing a cool glacier-blue scarf!",
+        "voice": "af_heart"
+      }
+    },
+    "item:pet_blurb_52": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pet_blurb_52.mp3",
+        "text": "A tiny bouncy snow buddy bundled in a sunny golden scarf!",
+        "voice": "af_heart"
+      }
     }
   },
   "phrases": {
+    "0": "num:0",
+    "1": "num:1",
     "2": "ui:code_2",
     "3": "ui:code_3",
     "4": "ui:code_4",
+    "5": "num:5",
     "6": "ui:code_6",
     "7": "ui:code_7",
+    "8": "num:8",
     "9": "ui:code_9",
+    "10": "num:10",
+    "11": "num:11",
+    "12": "num:12",
+    "13": "num:13",
+    "14": "num:14",
+    "15": "num:15",
+    "16": "num:16",
+    "17": "num:17",
+    "18": "num:18",
+    "19": "num:19",
+    "20": "num:20",
+    "21": "num:21",
+    "22": "num:22",
+    "23": "num:23",
+    "24": "num:24",
+    "25": "num:25",
+    "26": "num:26",
+    "27": "num:27",
+    "28": "num:28",
+    "29": "num:29",
+    "30": "num:30",
+    "31": "num:31",
+    "32": "num:32",
+    "33": "num:33",
+    "34": "num:34",
+    "35": "num:35",
+    "36": "num:36",
+    "37": "num:37",
+    "38": "num:38",
+    "39": "num:39",
+    "40": "num:40",
+    "41": "num:41",
+    "42": "num:42",
+    "43": "num:43",
+    "44": "num:44",
+    "45": "num:45",
+    "46": "num:46",
+    "47": "num:47",
+    "48": "num:48",
+    "49": "num:49",
+    "50": "num:50",
+    "51": "num:51",
+    "52": "num:52",
+    "53": "num:53",
+    "54": "num:54",
+    "55": "num:55",
+    "56": "num:56",
+    "57": "num:57",
+    "58": "num:58",
+    "59": "num:59",
+    "60": "num:60",
+    "61": "num:61",
+    "62": "num:62",
+    "63": "num:63",
+    "64": "num:64",
+    "65": "num:65",
+    "66": "num:66",
+    "67": "num:67",
+    "68": "num:68",
+    "69": "num:69",
+    "70": "num:70",
+    "71": "num:71",
+    "72": "num:72",
+    "73": "num:73",
+    "74": "num:74",
+    "75": "num:75",
+    "76": "num:76",
+    "77": "num:77",
+    "78": "num:78",
+    "79": "num:79",
+    "80": "num:80",
+    "81": "num:81",
+    "82": "num:82",
+    "83": "num:83",
+    "84": "num:84",
+    "85": "num:85",
+    "86": "num:86",
+    "87": "num:87",
+    "88": "num:88",
+    "89": "num:89",
+    "90": "num:90",
+    "91": "num:91",
+    "92": "num:92",
+    "93": "num:93",
+    "94": "num:94",
+    "95": "num:95",
+    "96": "num:96",
+    "97": "num:97",
+    "98": "num:98",
+    "99": "num:99",
+    "100": "num:100",
     "it looks like you might not be too sure about this kind of problem. let's take a look real quick together": "narrator:remed_intro",
     "nice work! you've got it! let's get back to the snow": "narrator:remed_praise",
     "no worries at all! let's try looking at how it works one more time together": "narrator:remed_retry",
@@ -3907,6 +7320,377 @@
     "round 2! get ready for your next question": "games:adv_gen_2",
     "round 3! get ready for your next question": "games:adv_gen_3",
     "round 4! get ready for your next question": "games:adv_gen_4",
-    "round 5! get ready for your next question": "games:adv_gen_5"
+    "round 5! get ready for your next question": "games:adv_gen_5",
+    "hundred": "word:hundred",
+    "thousand": "word:thousand",
+    "minus": "word:minus",
+    "and": "word:and",
+    "of": "word:of",
+    "more": "word:more",
+    "left": "word:left",
+    "for": "word:for",
+    "grade": "word:grade",
+    "goals": "word:goals",
+    "secret rewards": "word:secret_rewards",
+    "coin": "word:coin",
+    "coins": "word:coins",
+    "stars": "word:stars",
+    "dollar": "word:dollar",
+    "dollars": "word:dollars",
+    "cent": "word:cent",
+    "cents": "word:cents",
+    "you got": "glue:you_got",
+    "got": "glue:got",
+    "equipped": "glue:equipped",
+    "placed in your yard": "glue:placed_in_yard",
+    "placed on your porch": "glue:placed_on_porch",
+    "placed": "glue:placed",
+    "put away": "glue:put_away",
+    "is following you": "glue:is_following_you",
+    "you adopted": "glue:you_adopted",
+    "you unlocked": "glue:you_unlocked",
+    "your name is": "glue:your_name_is",
+    "you joined": "glue:you_joined",
+    "pick a name for your": "glue:pick_name_for_your",
+    "pick a spot to swap for": "glue:pick_spot_swap_for",
+    "snowmobile color": "glue:snowmobile_color",
+    "you need": "glue:you_need",
+    "you will have": "glue:you_will_have",
+    "buy": "glue:buy",
+    "adopt": "glue:adopt",
+    "plus": "glue:plus",
+    "warm-up bonus, plus": "glue:warmup_bonus_plus",
+    "it costs": "glue:it_costs",
+    "you keep your": "glue:you_keep_your",
+    "get it right for": "glue:get_it_right_for",
+    "unlock it for": "glue:unlock_it_for",
+    "get": "glue:get",
+    "first": "glue:first",
+    "is locked": "glue:is_locked",
+    "is ready for your yard": "glue:ready_for_yard",
+    "needs": "glue:needs",
+    "the answer is": "glue:the_answer_is",
+    "welcome": "glue:welcome",
+    "meet": "glue:meet",
+    "nice": "glue:nice",
+    "cocoa parcels": "glue:cocoa_parcels",
+    "order": "glue:order",
+    "right": "glue:right",
+    "look at your": "glue:look_at_your",
+    "cookies": "glue:cookies",
+    "turn your phone sideways": "ui:ui_phone_sideways",
+    "tap ride to use it": "ui:ui_ride_tap_ride",
+    "tap equip to use it": "ui:ui_ride_tap_equip",
+    "it's yours": "ui:ui_its_yours",
+    "you have a decoration waiting": "ui:ui_deco_waiting_one",
+    "you have decorations waiting": "ui:ui_deco_waiting_many",
+    "your yard is full": "ui:ui_yard_full",
+    "pick a new name, or tap done": "ui:ui_pick_new_name_done",
+    "tap go": "ui:ui_tap_go_short",
+    "goal unlocked": "ui:cel_goal",
+    "badge earned": "ui:cel_badge",
+    "secret reward": "ui:cel_reward",
+    "hot streak": "ui:cel_streak",
+    "snow star moment": "ui:cel_milestone",
+    "you found a golden snowflake": "ui:town_found_flake",
+    "you found every golden snowflake today": "ui:town_found_all_flakes",
+    "nice and cozy": "ui:town_nice_cozy",
+    "great thinking": "ui:town_great_thinking",
+    "big snow flurry! head to the lodge or home for a warm-up bonus, or find a golden snowflake": "ui:town_snow_flurry",
+    "winter lodge! warm up and shop for pets, clothes, rides and porch flair": "ui:town_lodge_blurb",
+    "santa dropped three presents. pick one": "ui:town_santa_pick",
+    "a present is waiting by your door": "ui:town_santa_waits",
+    "a present from santa": "ui:town_santa_got",
+    "a shiny ornament from santa": "ui:town_santa_extra",
+    "santa has a question for you": "ui:town_santa_ask",
+    "a present is waiting for you! say open your present": "ui:town_santa_menu",
+    "look up! the mail plane is flying overhead": "ui:town_plane_look",
+    "the mail plane dropped three supply packages. pick one": "ui:town_plane_pick",
+    "a supply package is waiting by your door": "ui:town_plane_waits",
+    "a supply package from the mail plane": "ui:town_plane_got",
+    "a letter with a pretty stamp from the mail plane": "ui:town_plane_extra",
+    "the mail plane has a question for you": "ui:town_plane_ask",
+    "a supply package is waiting for you! say open your package": "ui:town_plane_menu",
+    "not quite. keep riding": "ui:games_sled_keep_riding",
+    "tap go! steer with left and right": "ui:games_sled_tap_go",
+    "tap go when you are ready! steer left and right, or tap a gate": "ui:games_sled_tap_go_long",
+    "drag or use left and right to steer": "ui:games_sled_drag_steer",
+    "snowmobile rally! drag or use left and right to steer": "ui:games_rally_drag_steer",
+    "not quite. on to the next cabin": "ui:games_rally_next_cabin",
+    "warm cocoa delivered": "ui:games_rally_delivered",
+    "bakery box showcase! look at your 5 cookies": "ui:games_bakery_showcase",
+    "welcome to the cookie bakery! bake 5 cozy orders": "ui:games_bakery_welcome",
+    "fresh out of the oven! frost and decorate your cookie": "ui:games_bakery_frost",
+    "nice try! you can still frost it and add sprinkles": "ui:games_bakery_nice_try",
+    "not quite. haha, an old boot": "ui:games_fishing_boot",
+    "ice fishing! right answers catch fish": "ui:games_fishing_intro_short",
+    "not quite. keep skating": "ui:games_skating_keep",
+    "now it's too big. tap squish": "ui:games_snowman_too_big",
+    "roll it a little bigger first": "ui:games_snowman_bigger",
+    "make a big one for the bottom! packing on more snow": "ui:games_snowman_bottom",
+    "five snowballs! what a tall snowman": "ui:games_snowman_five",
+    "too big for on top! tap squish": "ui:games_snowman_top_big",
+    "now it fits! tap the stand to stack it": "ui:games_snowman_fits",
+    "took one off! roll it, or tap the stand to put it back": "ui:games_snowman_took_off",
+    "tap the snow or drag the ball to roll it. it gets bigger": "ui:games_snowman_roll",
+    "say cheese": "ui:games_snowman_cheese",
+    "answer 3 questions to unlock new instruments": "ui:games_studio_unlock",
+    "time to compose your porch jingle": "ui:games_studio_compose",
+    "not quite, but it still smells good": "ui:games_cocoa_wrong",
+    "boots": "item:boots",
+    "ice skates": "item:ice_skates",
+    "skis": "item:skis",
+    "a snowboard": "item:a_snowboard",
+    "snowboard": "item:snowboard",
+    "snowmobile": "item:snowmobile",
+    "holiday reindeer": "item:holiday_reindeer",
+    "candy-apple red": "item:candy_apple_red",
+    "midnight navy": "item:midnight_navy",
+    "glacier teal": "item:glacier_teal",
+    "cosmic violet": "item:cosmic_violet",
+    "frost mint": "item:frost_mint",
+    "sunbeam gold": "item:sunbeam_gold",
+    "evergreen pine": "item:evergreen_pine",
+    "classic tracks": "item:classic_tracks",
+    "frost sparkle": "item:frost_sparkle",
+    "starlight dust": "item:starlight_dust",
+    "aurora glow": "item:aurora_glow",
+    "rainbow ribbon": "item:rainbow_ribbon",
+    "none": "item:none",
+    "beanie": "item:beanie",
+    "earmuffs": "item:earmuffs",
+    "beanie + muffs": "item:beanie_muffs",
+    "bear ears": "item:bear_ears",
+    "cat ears": "item:cat_ears",
+    "trapper hat": "item:trapper_hat",
+    "antlers": "item:antlers",
+    "santa hat": "item:santa_hat",
+    "elf hat": "item:elf_hat",
+    "snowman top hat": "item:snowman_top_hat",
+    "crown": "item:crown",
+    "wizard hat": "item:wizard_hat",
+    "starlight halo": "item:starlight_halo",
+    "ice crown": "item:ice_crown",
+    "aurora crown": "item:aurora_crown",
+    "puffer": "item:puffer",
+    "parka": "item:parka",
+    "vest": "item:vest",
+    "hoodie": "item:hoodie",
+    "color block": "item:color_block",
+    "sporty": "item:sporty",
+    "knit sweater": "item:knit_sweater",
+    "winter cape": "item:winter_cape",
+    "holiday sweater": "item:holiday_sweater",
+    "gingerbread coat": "item:gingerbread_coat",
+    "candy stripe coat": "item:candy_stripe_coat",
+    "elf tunic": "item:elf_tunic",
+    "santa coat": "item:santa_coat",
+    "starlight cape": "item:starlight_cape",
+    "northern lights cape": "item:northern_lights_cape",
+    "backpack": "item:backpack",
+    "penguin pack": "item:penguin_pack",
+    "kitty pack": "item:kitty_pack",
+    "cocoa pack": "item:cocoa_pack",
+    "rocket pack": "item:rocket_pack",
+    "giant present": "item:giant_present",
+    "giant candy cane": "item:giant_candy_cane",
+    "jingle bells": "item:jingle_bells",
+    "giant lollipop": "item:giant_lollipop",
+    "gingerbread pack": "item:gingerbread_pack",
+    "mini xmas tree": "item:mini_xmas_tree",
+    "snowglobe pack": "item:snowglobe_pack",
+    "frost wings": "item:frost_wings",
+    "galaxy jetpack": "item:galaxy_jetpack",
+    "normal clothes": "item:normal_clothes",
+    "snow kitty": "item:snow_kitty",
+    "cozy puppy": "item:cozy_puppy",
+    "arctic fox": "item:arctic_fox",
+    "snowy owl": "item:snowy_owl",
+    "sled husky": "item:sled_husky",
+    "cardinal": "item:cardinal",
+    "cozy yeti": "item:cozy_yeti",
+    "snow bunny": "item:snow_bunny",
+    "polar cub": "item:polar_cub",
+    "reindeer": "item:reindeer",
+    "forest pine": "item:forest_pine",
+    "holly red": "item:holly_red",
+    "sunburst gold": "item:sunburst_gold",
+    "midnight star": "item:midnight_star",
+    "classic pine": "item:classic_pine",
+    "winter berry": "item:winter_berry",
+    "golden bell": "item:golden_bell",
+    "frosted ice": "item:frosted_ice",
+    "twinkle wreath": "item:twinkle_wreath",
+    "party bulbs": "item:party_bulbs",
+    "warm amber": "item:warm_amber",
+    "icicle blue": "item:icicle_blue",
+    "aurora string": "item:aurora_string",
+    "candy glow": "item:candy_glow",
+    "no icicles": "item:no_icicles",
+    "crystal ice icicles": "item:crystal_ice_icicles",
+    "rainbow dripping icicles": "item:rainbow_dripping_icicles",
+    "cabin brass": "item:cabin_brass",
+    "frost lantern": "item:frost_lantern",
+    "crimson glow": "item:crimson_glow",
+    "cozy woven": "item:cozy_woven",
+    "holly welcome": "item:holly_welcome",
+    "starry mat": "item:starry_mat",
+    "classic box": "item:classic_box",
+    "snowman post": "item:snowman_post",
+    "cocoa mug": "item:cocoa_mug",
+    "star rocket": "item:star_rocket",
+    "cozy mini pine": "item:cozy_mini_pine",
+    "glowing snow lantern": "item:glowing_snow_lantern",
+    "snow puppy": "item:snow_puppy",
+    "friendly snow puppy": "item:friendly_snow_puppy",
+    "holiday gift stack": "item:holiday_gift_stack",
+    "giant inflatable snowman": "item:giant_inflatable_snowman",
+    "giant inflatable penguin": "item:giant_inflatable_penguin",
+    "giant inflatable santa": "item:giant_inflatable_santa",
+    "giant inflatable reindeer": "item:giant_inflatable_reindeer",
+    "giant inflatable kitty": "item:giant_inflatable_kitty",
+    "giant inflatable gingerbread": "item:giant_inflatable_gingerbread",
+    "giant inflatable polar bear": "item:giant_inflatable_polar_bear",
+    "giant inflatable rudolph": "item:giant_inflatable_rudolph",
+    "giant inflatable winter friend": "item:giant_inflatable_winter_friend",
+    "golden snowglobe": "item:golden_snowglobe",
+    "empty spot": "item:empty_spot",
+    "clear spot": "item:clear_spot",
+    "red pom-pom hat": "item:red_pom_pom_hat",
+    "red winter coat": "item:red_winter_coat",
+    "wave": "item:wave",
+    "cheer": "item:cheer",
+    "clap": "item:clap",
+    "dance": "item:dance",
+    "thumbs up": "item:thumbs_up",
+    "hop": "item:hop",
+    "snow angel": "item:snow_angel",
+    "frost comet": "item:frost_comet",
+    "backflip": "item:backflip",
+    "juggle": "item:juggle",
+    "waddle": "item:waddle",
+    "robot": "item:robot",
+    "super spin": "item:super_spin",
+    "bunny slope": "item:bunny_slope",
+    "pine run": "item:pine_run",
+    "avalanche peak": "item:avalanche_peak",
+    "snow many firsts": "item:snow_many_firsts",
+    "ice to meet you": "item:ice_to_meet_you",
+    "frost comet emote": "item:frost_comet_emote",
+    "sleigh my name": "item:sleigh_my_name",
+    "freeze the day": "item:freeze_the_day",
+    "you're snow smart": "item:you_re_snow_smart",
+    "special delivery": "item:special_delivery",
+    "no pet": "item:no_pet",
+    "baby penguin": "item:baby_penguin",
+    "husky pup": "item:husky_pup",
+    "mini snowman": "item:mini_snowman",
+    "winter bird": "item:winter_bird",
+    "baby yeti": "item:baby_yeti",
+    "mini rudolph": "item:mini_rudolph",
+    "grey tabby": "item:grey_tabby",
+    "orange tabby": "item:orange_tabby",
+    "snow white": "item:snow_white",
+    "midnight black": "item:midnight_black",
+    "calico": "item:calico",
+    "red cardinal": "item:red_cardinal",
+    "tropical parrot": "item:tropical_parrot",
+    "blue jay": "item:blue_jay",
+    "gold canary": "item:gold_canary",
+    "glacier blue": "item:glacier_blue",
+    "berry purple": "item:berry_purple",
+    "golden": "item:golden",
+    "chocolate": "item:chocolate",
+    "spotted": "item:spotted",
+    "black & tan": "item:black_tan",
+    "grey & white": "item:grey_white",
+    "copper red": "item:copper_red",
+    "pure white": "item:pure_white",
+    "black & silver": "item:black_silver",
+    "arctic white": "item:arctic_white",
+    "red fox": "item:red_fox",
+    "silver fox": "item:silver_fox",
+    "frost blue": "item:frost_blue",
+    "tawny barn": "item:tawny_barn",
+    "great horned": "item:great_horned",
+    "dutch spotted": "item:dutch_spotted",
+    "cinnamon": "item:cinnamon",
+    "lop grey": "item:lop_grey",
+    "polar white": "item:polar_white",
+    "grizzly brown": "item:grizzly_brown",
+    "giant panda": "item:giant_panda",
+    "emperor": "item:emperor",
+    "royal blue": "item:royal_blue",
+    "frost pink": "item:frost_pink",
+    "crimson scarf": "item:crimson_scarf",
+    "glacier scarf": "item:glacier_scarf",
+    "golden scarf": "item:golden_scarf",
+    "snowy": "item:snowy",
+    "frosty": "item:frosty",
+    "flurry": "item:flurry",
+    "sparkle": "item:sparkle",
+    "maple": "item:maple",
+    "clover": "item:clover",
+    "cocoa": "item:cocoa",
+    "breezy": "item:breezy",
+    "sunny": "item:sunny",
+    "berry": "item:berry",
+    "acorn": "item:acorn",
+    "tinsel": "item:tinsel",
+    "pebble": "item:pebble",
+    "waffle": "item:waffle",
+    "out on your own": "item:pet_blurb_0",
+    "waddles beside you and slides on snow": "item:pet_blurb_1",
+    "fluffy white tail and playful snow hops": "item:pet_blurb_2",
+    "flutters softly beside your shoulder": "item:pet_blurb_3",
+    "happy tail wags in the deep snow": "item:pet_blurb_4",
+    "a tiny bouncy buddy with a carrot nose": "item:pet_blurb_5",
+    "cheerful feathered friend, pick cardinal red, tropical parrot, blue jay and more": "item:pet_blurb_6",
+    "cozy blue fur and big friendly grins": "item:pet_blurb_7",
+    "soft cream fur, tabby stripes, and happy purrs": "item:pet_blurb_8",
+    "warm caramel coat, floppy ears, and happy tail wags": "item:pet_blurb_9",
+    "fluffy ivory fur, tall snow-tipped ears, and bouncy hops": "item:pet_blurb_10",
+    "chunky snowy fur, round ears, and a cozy red scarf": "item:pet_blurb_11",
+    "santa's favorite scout with a bright glowing ruby nose and jingle bell": "item:pet_blurb_12",
+    "soft silver-grey coat, charcoal tabby stripes, and happy purrs": "item:pet_blurb_13",
+    "warm marmalade fur, ginger tabby stripes, and happy purrs": "item:pet_blurb_14",
+    "snowy white plush fur, rosy ears, and happy purrs": "item:pet_blurb_15",
+    "sleek midnight-black fur, bright emerald eyes, and cozy purrs": "item:pet_blurb_16",
+    "playful patched orange, cream, and charcoal calico fur": "item:pet_blurb_17",
+    "bright crimson crest and cheerful winter songbird chirps": "item:pet_blurb_18",
+    "vibrant emerald, ruby, and gold tropical plumage": "item:pet_blurb_19",
+    "crisp sky-blue feathers, snowy chest, and jaunty crest": "item:pet_blurb_20",
+    "sunny golden-yellow feathers and bright happy tweets": "item:pet_blurb_21",
+    "cozy glacier-blue fur and big friendly grins": "item:pet_blurb_22",
+    "fluffy snow-white fur, icy-blue nose, and big friendly grins": "item:pet_blurb_23",
+    "playful berry-purple fur and big cozy grins": "item:pet_blurb_24",
+    "cool frost-mint fur and cheerful snow-day grins": "item:pet_blurb_25",
+    "rich chocolate-brown coat, floppy ears, and cozy cuddles": "item:pet_blurb_26",
+    "crisp snowy coat with playful black spots and a red collar": "item:pet_blurb_27",
+    "sleek black-and-tan coat with perky brows and happy wags": "item:pet_blurb_28",
+    "silver-grey and white sled coat with happy tail wags": "item:pet_blurb_29",
+    "warm copper-red and cream coat built for snowy trails": "item:pet_blurb_30",
+    "pure snow-white husky fur and icy-blue sled-pup spirit": "item:pet_blurb_31",
+    "bold black-and-silver sled coat with bright snowy markings": "item:pet_blurb_32",
+    "fluffy snow-white tail and playful arctic hops": "item:pet_blurb_33",
+    "classic russet-red coat, snowy chest, and black-tipped paws": "item:pet_blurb_34",
+    "shimmering silver-slate coat with a snowy tail tip": "item:pet_blurb_35",
+    "cool frost-blue coat and a fluffy snow-white tail": "item:pet_blurb_36",
+    "snowy white plumage that flutters softly beside your shoulder": "item:pet_blurb_37",
+    "warm tawny-brown barn feathers and soft golden eyes": "item:pet_blurb_38",
+    "rich woodland-brown feathers and classic tufted ear horns": "item:pet_blurb_39",
+    "fluffy snow-white fur, tall rosy ears, and bouncy hops": "item:pet_blurb_40",
+    "classic dutch-spotted slate and white fur with bouncy hops": "item:pet_blurb_41",
+    "warm cinnamon-brown fur, creamy tummy, and happy hops": "item:pet_blurb_42",
+    "soft misty-grey fur, snowy ear tips, and cozy hops": "item:pet_blurb_43",
+    "chunky snowy-white fur, round ears, and a cozy red scarf": "item:pet_blurb_44",
+    "warm grizzly-brown fur, round cub ears, and a cozy scarf": "item:pet_blurb_45",
+    "playful black-and-white panda markings and a cozy red scarf": "item:pet_blurb_46",
+    "classic tuxedo coat, rosy cheeks, and a cozy red scarf": "item:pet_blurb_47",
+    "bright royal-blue plumage and playful snow slides": "item:pet_blurb_48",
+    "sweet frost-pink coat and happy waddles beside you": "item:pet_blurb_49",
+    "a tiny bouncy snow buddy wrapped in a crimson scarf": "item:pet_blurb_50",
+    "a tiny bouncy snow buddy wearing a cool glacier-blue scarf": "item:pet_blurb_51",
+    "a tiny bouncy snow buddy bundled in a sunny golden scarf": "item:pet_blurb_52"
   }
 }

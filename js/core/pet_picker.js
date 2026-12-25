@@ -79,7 +79,7 @@
       o = Object.assign({}, opts); back = document.activeElement;
       const i = NAMES.indexOf(o.name); page = i >= 0 ? Math.floor(i / PAGE) : Math.floor(Math.random() * PAGES);
       $q(".pn-pic").innerHTML = o.pic || ""; box.hidden = false; draw(); $q(".pn-mix").focus({ preventScroll: true });
-      A.say(o.name ? `${o.name}. Pick a new name, or tap Done.` : `Pick a name for your ${o.kind}!`, true);
+      A.say(o.name ? [o.name, "Pick a new name, or tap Done."] : `Pick a name for your ${o.kind}!`, true);
     },
     close, isOpen: () => !!box && !box.hidden
   };

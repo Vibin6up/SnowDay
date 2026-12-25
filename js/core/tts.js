@@ -4,7 +4,11 @@
  *
  * Exports SD.TTS:
  *   playClip(clipKey, gender?, fallbackText?, opts?) -> Promise<boolean>
+ *   playSequence(entries, opts?)                      -> Promise<boolean>
  *   findPhrase(text, gender?)                         -> {key,path,text}|null
+ *   resolveStitch(text, gender?)                      -> Array<{key,path,text,pauseAfter}>|null
+ *   normPhrase(text)                                  -> string
+ *   splitSentences(text)                              -> string[]
  *   speak(textOrParts, opts?)                         -> token (number)
  *   stop()                                            -> void
  *   isSpeaking()                                      -> boolean
@@ -92,13 +96,49 @@
       .replace(/[\u201c\u201d]/g, '"')
       .replace(/\u2026/g, "...")
       .replace(/[\u2014\u2013]/g, " ")
+      .replace(/\u2190\s*\u2192/g, " left and right ")
+      .replace(/\u2190/g, " left ")
+      .replace(/\u2192/g, " right ")
+      .replace(/\s*&\s*/g, " and ")
+      .replace(/\s*\+\s*/g, " plus ")
       .replace(/[^\x20-\x7e]/g, " ")
       .replace(/\s+/g, " ")
       .toLowerCase()
       .trim()
+      .replace(/^[.!?,:;"']+/, "")
       .replace(/[.!?,:;"']+$/, "")
       .replace(/\s+/g, " ")
       .trim();
+  }
+
+  function splitSentences(text) {
+    const raw = String(text || "")
+      .replace(/[\u2019\u2018]/g, "'")
+      .replace(/[\u201c\u201d]/g, '"')
+      .replace(/\u2026/g, "...")
+      .replace(/[\u2014\u2013]/g, " ")
+      .replace(/[^\x20-\x7e]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!raw) return [];
+    const out = [];
+    let buf = "";
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i];
+      buf += ch;
+      if ((ch === "." || ch === "!" || ch === "?") && (i + 1 >= raw.length || /\s/.test(raw[i + 1]))) {
+        // Avoid splitting decimal numbers like "2.5"
+        const prev = i > 0 ? raw[i - 1] : "";
+        const next = i + 1 < raw.length ? raw[i + 1] : "";
+        if (ch === "." && /\d/.test(prev) && /\d/.test(next)) continue;
+        const t = buf.trim();
+        if (t) out.push(t);
+        buf = "";
+      }
+    }
+    const tail = buf.trim();
+    if (tail) out.push(tail);
+    return out;
   }
 
   function buildPhraseIndex(data) {
@@ -180,6 +220,431 @@
     return null;
   }
 
+  /* ---------- Compositional Kokoro Phrase Stitcher ---------- */
+  const WORD_GAP_MS = 45;
+  const CLAUSE_GAP_MS = 95;
+  const ORD_MAP = {
+    "1": "first", "1st": "first", "first": "first",
+    "2": "second", "2nd": "second", "second": "second",
+    "3": "third", "3rd": "third", "third": "third",
+    "4": "fourth", "4th": "fourth", "fourth": "fourth",
+    "5": "fifth", "5th": "fifth", "fifth": "fifth"
+  };
+
+  function getClipRef(key, gender, fallbackText, pauseAfter) {
+    if (!manifest || !manifest.clips || !manifest.clips[key]) return null;
+    const entry = resolveClipEntry(key, gender);
+    if (!entry || !entry.path) return null;
+    return {
+      key,
+      path: entry.path,
+      text: entry.text || fallbackText || "",
+      pauseAfter: pauseAfter != null ? pauseAfter : WORD_GAP_MS
+    };
+  }
+
+  function withPause(segs, pauseAfter) {
+    if (!segs || !segs.length) return segs;
+    const copy = segs.slice();
+    copy[copy.length - 1] = Object.assign({}, copy[copy.length - 1], { pauseAfter });
+    return copy;
+  }
+
+  function resolveNumberClips(n, gender) {
+    const val = Math.round(Number(n));
+    if (!Number.isFinite(val) || Math.abs(val) > 999999) return null;
+    if (val < 0) {
+      const m = getClipRef("word:minus", gender, "minus", WORD_GAP_MS);
+      const rest = resolveNumberClips(-val, gender);
+      return m && rest ? [m].concat(rest) : null;
+    }
+    if (val <= 100) {
+      const c = getClipRef("num:" + val, gender, String(val), WORD_GAP_MS);
+      return c ? [c] : null;
+    }
+    if (val < 1000) {
+      const h = Math.floor(val / 100);
+      const r = val % 100;
+      const hs = resolveNumberClips(h, gender);
+      const hw = getClipRef("word:hundred", gender, "hundred", WORD_GAP_MS);
+      if (!hs || !hw) return null;
+      if (r === 0) return hs.concat([hw]);
+      const rs = resolveNumberClips(r, gender);
+      return rs ? hs.concat([hw], rs) : null;
+    }
+    const th = Math.floor(val / 1000);
+    const rem = val % 1000;
+    const ts = resolveNumberClips(th, gender);
+    const tw = getClipRef("word:thousand", gender, "thousand", WORD_GAP_MS);
+    if (!ts || !tw) return null;
+    if (rem === 0) return ts.concat([tw]);
+    const rs = resolveNumberClips(rem, gender);
+    return rs ? ts.concat([tw], rs) : null;
+  }
+
+  function resolveMoneyOrCount(raw, gender) {
+    const s = normPhrase(raw).replace(/(\d),(\d)/g, "$1$2");
+    if (!s) return null;
+    const exact = findPhrase(s, gender);
+    if (exact) return [Object.assign({}, exact, { pauseAfter: WORD_GAP_MS })];
+
+    let m = s.match(/^minus\s+(.+)$/);
+    if (m) {
+      const mw = getClipRef("word:minus", gender, "minus", WORD_GAP_MS);
+      const rest = resolveMoneyOrCount(m[1], gender);
+      return mw && rest ? [mw].concat(rest) : null;
+    }
+    m = s.match(/^plus\s+(.+)$/);
+    if (m) {
+      const pw = getClipRef("glue:plus", gender, "plus", WORD_GAP_MS);
+      const rest = resolveMoneyOrCount(m[1], gender);
+      return pw && rest ? [pw].concat(rest) : null;
+    }
+    // "$7.50" or "7.50"
+    m = s.match(/^\$?(\d+)\.(\d{2})$/);
+    if (m) {
+      const d = parseInt(m[1], 10);
+      const c = parseInt(m[2], 10);
+      const ds = resolveNumberClips(d, gender);
+      const dw = getClipRef(d === 1 ? "word:dollar" : "word:dollars", gender, d === 1 ? "dollar" : "dollars", WORD_GAP_MS);
+      if (!ds || !dw) return null;
+      if (c === 0) return ds.concat([dw]);
+      const aw = getClipRef("word:and", gender, "and", WORD_GAP_MS);
+      const cs = resolveNumberClips(c, gender);
+      const cw = getClipRef(c === 1 ? "word:cent" : "word:cents", gender, c === 1 ? "cent" : "cents", WORD_GAP_MS);
+      return aw && cs && cw ? ds.concat([dw, aw], cs, [cw]) : null;
+    }
+    // "7 dollars and 50 cents"
+    m = s.match(/^(\d+)\s+dollars?\s+and\s+(\d+)\s+cents?$/);
+    if (m) {
+      const d = parseInt(m[1], 10);
+      const c = parseInt(m[2], 10);
+      const ds = resolveNumberClips(d, gender);
+      const dw = getClipRef(d === 1 ? "word:dollar" : "word:dollars", gender, d === 1 ? "dollar" : "dollars", WORD_GAP_MS);
+      const aw = getClipRef("word:and", gender, "and", WORD_GAP_MS);
+      const cs = resolveNumberClips(c, gender);
+      const cw = getClipRef(c === 1 ? "word:cent" : "word:cents", gender, c === 1 ? "cent" : "cents", WORD_GAP_MS);
+      return ds && dw && aw && cs && cw ? ds.concat([dw, aw], cs, [cw]) : null;
+    }
+    // "30 coins", "1 coin", "3 stars", "15 dollars", "50 cents"
+    m = s.match(/^(\d+)\s+(coin|coins|star|stars|dollar|dollars|cent|cents)$/);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      const unit = m[2];
+      const ns = resolveNumberClips(n, gender);
+      const uw = getClipRef("word:" + unit, gender, unit, WORD_GAP_MS);
+      return ns && uw ? ns.concat([uw]) : null;
+    }
+    // Bare "$20"
+    m = s.match(/^\$(\d+)$/);
+    if (m) {
+      const d = parseInt(m[1], 10);
+      const ds = resolveNumberClips(d, gender);
+      const dw = getClipRef(d === 1 ? "word:dollar" : "word:dollars", gender, d === 1 ? "dollar" : "dollars", WORD_GAP_MS);
+      return ds && dw ? ds.concat([dw]) : null;
+    }
+    // Bare integer "42"
+    if (/^\d+$/.test(s)) {
+      return resolveNumberClips(parseInt(s, 10), gender);
+    }
+    return null;
+  }
+
+  function resolveAtom(raw, gender) {
+    const s = normPhrase(raw).replace(/(\d),(\d)/g, "$1$2");
+    if (!s) return null;
+    const hit = findPhrase(s, gender);
+    if (hit) return [Object.assign({}, hit, { pauseAfter: WORD_GAP_MS })];
+    const mc = resolveMoneyOrCount(s, gender);
+    if (mc) return mc;
+    return null;
+  }
+
+  function joinClips(parts) {
+    const out = [];
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (!p) return null;
+      if (Array.isArray(p)) {
+        for (let j = 0; j < p.length; j++) out.push(p[j]);
+      } else {
+        out.push(p);
+      }
+    }
+    return out.length ? out : null;
+  }
+
+  function resolveClause(raw, gender, depth) {
+    if ((depth || 0) > 3) return null;
+    const s = normPhrase(raw).replace(/(\d),(\d)/g, "$1$2");
+    if (!s) return null;
+
+    // 1. Exact single-clip match
+    const exact = findPhrase(s, gender);
+    if (exact) return [Object.assign({}, exact, { pauseAfter: CLAUSE_GAP_MS })];
+
+    // 2. Money / counts / numbers
+    const mc = resolveMoneyOrCount(s, gender);
+    if (mc) return withPause(mc, CLAUSE_GAP_MS);
+
+    let m;
+    // 3. "<ord> grade"
+    m = s.match(/^(\d+(?:st|nd|rd|th)?|first|second|third|fourth|fifth)\s+grade$/);
+    if (m) {
+      const ord = ORD_MAP[m[1]];
+      if (ord) {
+        const gHit = findPhrase(ord + " grade", gender);
+        if (gHit) return [Object.assign({}, gHit, { pauseAfter: CLAUSE_GAP_MS })];
+      }
+      const num = m[1].replace(/(?:st|nd|rd|th)$/, "");
+      const ns = resolveNumberClips(num, gender);
+      const gw = getClipRef("word:grade", gender, "grade", CLAUSE_GAP_MS);
+      if (ns && gw) return ns.concat([gw]);
+    }
+
+    // 4. "You have unlocked <N> of <M> goals, and <K> secret rewards."
+    m = s.match(/^you have unlocked\s+(\d+)\s+of\s+(\d+)\s+goals,?\s+and\s+(\d+)\s+secret rewards?$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef("glue:you_unlocked", gender, "You unlocked"),
+        resolveNumberClips(m[1], gender),
+        getClipRef("word:of", gender, "of"),
+        resolveNumberClips(m[2], gender),
+        getClipRef("word:goals", gender, "goals"),
+        getClipRef("word:and", gender, "and"),
+        resolveNumberClips(m[3], gender),
+        getClipRef("word:secret_rewards", gender, "secret rewards", CLAUSE_GAP_MS)
+      ]);
+      if (seq) return seq;
+    }
+
+    // 5. "You need <N> more coins." / "You need <money> more."
+    m = s.match(/^you need\s+(.+?)\s+more(?:\s+coins)?$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef("glue:you_need", gender, "You need"),
+        resolveMoneyOrCount(m[1], gender) || resolveAtom(m[1], gender),
+        getClipRef("word:more", gender, "more", CLAUSE_GAP_MS)
+      ]);
+      if (seq) return seq;
+    }
+
+    // 6. "You will have <money> left."
+    m = s.match(/^you will have\s+(.+?)\s+left$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef("glue:you_will_have", gender, "You will have"),
+        resolveMoneyOrCount(m[1], gender),
+        getClipRef("word:left", gender, "left", CLAUSE_GAP_MS)
+      ]);
+      if (seq) return seq;
+    }
+
+    // 7. "Buy <X> for <money>" / "Adopt <X> for <money>"
+    m = s.match(/^(buy|adopt)\s+(.+?)\s+for\s+(.+)$/);
+    if (m) {
+      const verbClip = getClipRef(m[1] === "adopt" ? "glue:adopt" : "glue:buy", gender, m[1]);
+      const seq = joinClips([
+        verbClip,
+        resolveAtom(m[2], gender),
+        getClipRef("word:for", gender, "for"),
+        resolveMoneyOrCount(m[3], gender)
+      ]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+
+    // 8. "Plus <money>" / "Warm-up bonus, plus <money>"
+    m = s.match(/^warm[- ]up bonus,?\s+plus\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef("glue:warmup_bonus_plus", gender, "Warm-up bonus, plus"),
+        resolveMoneyOrCount(m[1], gender)
+      ]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^plus\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef("glue:plus", gender, "Plus"),
+        resolveMoneyOrCount(m[1], gender)
+      ]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+
+    // 9. "It costs <money>" / "You keep your <money>" / "Get it right for <money> more" / "Unlock it for <money>"
+    m = s.match(/^it costs\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:it_costs", gender, "It costs"), resolveMoneyOrCount(m[1], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^you keep your\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:you_keep_your", gender, "You keep your"), resolveMoneyOrCount(m[1], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^get it right for\s+(.+?)\s+more$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef("glue:get_it_right_for", gender, "Get it right for"),
+        resolveMoneyOrCount(m[1], gender),
+        getClipRef("word:more", gender, "more", CLAUSE_GAP_MS)
+      ]);
+      if (seq) return seq;
+    }
+    m = s.match(/^unlock it for\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:unlock_it_for", gender, "Unlock it for"), resolveMoneyOrCount(m[1], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+
+    // 10. Core prefix templates
+    const PREFIX_RULES = [
+      [/^you got\s+(.+)$/, "glue:you_got", "You got"],
+      [/^got\s+(.+)$/, "glue:got", "Got"],
+      [/^you adopted\s+(.+)$/, "glue:you_adopted", "You adopted"],
+      [/^you unlocked\s+(.+)$/, "glue:you_unlocked", "You unlocked"],
+      [/^your name is\s+(.+)$/, "glue:your_name_is", "Your name is"],
+      [/^you joined\s+(.+)$/, "glue:you_joined", "You joined"],
+      [/^pick a name for your\s+(.+)$/, "glue:pick_name_for_your", "Pick a name for your"],
+      [/^pick a spot to swap for\s+(.+)$/, "glue:pick_spot_swap_for", "Pick a spot to swap for"],
+      [/^the answer is\s+(.+)$/, "glue:the_answer_is", "The answer is"],
+      [/^welcome,?\s+(.+)$/, "glue:welcome", "Welcome"],
+      [/^meet\s+(.+)$/, "glue:meet", "Meet"],
+      [/^nice\s+(.+)$/, "glue:nice", "Nice"]
+    ];
+    for (let i = 0; i < PREFIX_RULES.length; i++) {
+      const rule = PREFIX_RULES[i];
+      m = s.match(rule[0]);
+      if (m) {
+        const pre = getClipRef(rule[1], gender, rule[2]);
+        const body = resolveAtom(m[1], gender);
+        if (pre && body) return withPause([pre].concat(body), CLAUSE_GAP_MS);
+      }
+    }
+
+    // 11. "Get <X> first"
+    m = s.match(/^get\s+(.+?)\s+first$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef("glue:get", gender, "Get"),
+        resolveAtom(m[1], gender),
+        getClipRef("glue:first", gender, "first", CLAUSE_GAP_MS)
+      ]);
+      if (seq) return seq;
+    }
+
+    // 12. Suffix templates
+    const SUFFIX_RULES = [
+      [/^(.+)\s+equipped$/, "glue:equipped", "equipped"],
+      [/^(.+)\s+placed in your yard$/, "glue:placed_in_yard", "placed in your yard"],
+      [/^(.+)\s+placed on your porch$/, "glue:placed_on_porch", "placed on your porch"],
+      [/^(.+)\s+placed$/, "glue:placed", "placed"],
+      [/^(.+)\s+put away$/, "glue:put_away", "put away"],
+      [/^(.+)\s+is following you$/, "glue:is_following_you", "is following you"],
+      [/^(.+)\s+snowmobile color$/, "glue:snowmobile_color", "snowmobile color"],
+      [/^(.+)\s+is locked$/, "glue:is_locked", "is locked"],
+      [/^(.+)\s+is ready for your yard$/, "glue:ready_for_yard", "is ready for your yard"]
+    ];
+    for (let i = 0; i < SUFFIX_RULES.length; i++) {
+      const rule = SUFFIX_RULES[i];
+      m = s.match(rule[0]);
+      if (m) {
+        const body = resolveAtom(m[1], gender);
+        const suf = getClipRef(rule[1], gender, rule[2], CLAUSE_GAP_MS);
+        if (body && suf) return body.concat([suf]);
+      }
+    }
+
+    // 13. "<X> needs <Y>" (sled slopes)
+    m = s.match(/^(.+?)\s+needs\s+(.+)$/);
+    if (m) {
+      const left = resolveAtom(m[1], gender);
+      const mid = getClipRef("glue:needs", gender, "needs");
+      const rightRaw = m[2].replace(/^a\s+/, "");
+      const right = resolveAtom(m[2], gender) || resolveAtom(rightRaw, gender);
+      if (left && mid && right) return withPause(left.concat([mid], right), CLAUSE_GAP_MS);
+    }
+
+    // 14. "<N> cocoa parcels", "Order <N> of <M>", "<N> of <M> right", "Look at your <N> cookies"
+    m = s.match(/^(\d+)\s+cocoa parcels?$/);
+    if (m) {
+      const seq = joinClips([resolveNumberClips(m[1], gender), getClipRef("glue:cocoa_parcels", gender, "cocoa parcels", CLAUSE_GAP_MS)]);
+      if (seq) return seq;
+    }
+    m = s.match(/^order\s+(\d+)\s+of\s+(\d+)$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef("glue:order", gender, "Order"),
+        resolveNumberClips(m[1], gender),
+        getClipRef("word:of", gender, "of"),
+        resolveNumberClips(m[2], gender)
+      ]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^(\d+)\s*(?:\/|(?:out\s+)?of)\s*(\d+)\s+right$/);
+    if (m) {
+      const seq = joinClips([
+        resolveNumberClips(m[1], gender),
+        getClipRef("word:of", gender, "of"),
+        resolveNumberClips(m[2], gender),
+        getClipRef("glue:right", gender, "right", CLAUSE_GAP_MS)
+      ]);
+      if (seq) return seq;
+    }
+    m = s.match(/^look at your\s+(\d+)\s+cookies?$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef("glue:look_at_your", gender, "Look at your"),
+        resolveNumberClips(m[1], gender),
+        getClipRef("glue:cookies", gender, "cookies", CLAUSE_GAP_MS)
+      ]);
+      if (seq) return seq;
+    }
+
+    // 15. Comma-separated sub-clauses like "You got X, Y" or "Red Cardinal. ..."
+    const commaIdx = raw.indexOf(", ");
+    if (commaIdx > 0 && commaIdx < raw.length - 2) {
+      const left = raw.slice(0, commaIdx);
+      const right = raw.slice(commaIdx + 2);
+      const lp = resolveClause(left, gender, (depth || 0) + 1);
+      const rp = resolveClause(right, gender, (depth || 0) + 1);
+      if (lp && rp) return withPause(lp, WORD_GAP_MS).concat(rp);
+    }
+
+    return null;
+  }
+
+  /**
+   * Decompose a static or dynamic UI phrase into chained pre-recorded Kokoro MP3 segments.
+   * Returns null unless EVERY piece resolves to a valid pre-recorded MP3 clip.
+   */
+  function resolveStitch(text, gender) {
+    if (!manifest || !manifest.clips) return null;
+    const raw = String(text || "").trim();
+    if (!raw) return null;
+
+    // Fast path: whole phrase exact match
+    const whole = findPhrase(raw, gender);
+    if (whole) return [Object.assign({}, whole, { pauseAfter: 0 })];
+
+    // Single-clause stitch
+    const single = resolveClause(raw, gender, 0);
+    if (single) return single;
+
+    // Multi-sentence split & stitch (e.g. "<item>. <blurb>", "You got <X>! <speed>", "<X> put away. You still have it!")
+    const sents = splitSentences(raw);
+    if (sents.length > 1) {
+      const combined = [];
+      for (let i = 0; i < sents.length; i++) {
+        const seg = resolveClause(sents[i], gender, 0);
+        if (!seg || !seg.length) return null;
+        for (let j = 0; j < seg.length; j++) combined.push(seg[j]);
+      }
+      return combined.length ? combined : null;
+    }
+    return null;
+  }
+
   function resolveClipEntry(clipKey, gender) {
     const raw = String(clipKey || "").trim();
     if (!raw) return null;
@@ -247,7 +712,7 @@
     if (cat === "q" && /^[a-z0-9_-]+\.mp3$/i.test(name)) {
       return { path: "assets/audio/q/" + name, text: "" };
     }
-    if (cat === "narrator" || cat === "ui" || cat === "town" || cat === "games" || cat === "npc") {
+    if (cat === "narrator" || cat === "ui" || cat === "town" || cat === "games" || cat === "npc" || cat === "num" || cat === "word" || cat === "glue" || cat === "item") {
       return { path: `assets/audio/voices/${cat}/${name}.mp3`, text: "" };
     }
     return null;
@@ -420,6 +885,82 @@
     return false;
   }
 
+  /**
+   * Play a chained sequence of pre-recorded Kokoro MP3 segments back-to-back with natural ~45-95ms gaps.
+   * Honors activeToken cancellation, AudioBuffer decoding with HTMLAudio fallback, and never hits speechSynthesis.
+   */
+  async function playSequence(entries, opts) {
+    opts = opts || {};
+    const list = Array.isArray(entries) ? entries.filter((e) => e && e.path) : [];
+    if (!list.length) {
+      if (opts.onDone) { try { opts.onDone(); } catch (e) {} }
+      if (opts.onEnd) { try { opts.onEnd(); } catch (e) {} }
+      return false;
+    }
+
+    const keepTok = !!opts._keepToken && opts._token != null;
+    const myToken = keepTok ? opts._token : ++activeToken;
+    if (!keepTok) {
+      stopCurrentPlayback();
+      activeToken = myToken;
+    }
+
+    const ctx = getAudioCtx();
+    const rate = opts.rate ? Math.max(0.85, Math.min(1.2, +opts.rate)) : 1;
+    let playedAny = false;
+    let started = false;
+    activeSpeaking = true;
+
+    try {
+      for (let i = 0; i < list.length; i++) {
+        if (myToken !== activeToken) return false;
+        const item = list[i];
+        let ok = false;
+        const onSegStart = !started ? () => { started = true; if (opts.onStart) { try { opts.onStart(); } catch (e) {} } } : null;
+        if (ctx && ctx.state === "running" && typeof fetch === "function") {
+          try {
+            const buf = await loadClipBuffer(item.path, ctx);
+            if (myToken !== activeToken) return false;
+            ok = await playAudioBuffer(ctx, buf, {
+              playbackRate: rate,
+              volume: opts.volume,
+              onStart: onSegStart
+            }, myToken);
+          } catch (e) {
+            ok = false;
+          }
+        }
+        if (!ok && myToken === activeToken) {
+          ok = await playHtmlAudio(item.path, {
+            playbackRate: rate,
+            volume: opts.volume,
+            onStart: onSegStart
+          }, myToken);
+        }
+        if (!ok) {
+          // If an early clip fails to decode/play, abort sequence so caller can handle cleanly
+          if (myToken === activeToken) activeSpeaking = false;
+          return false;
+        }
+        playedAny = true;
+        if (i < list.length - 1 && myToken === activeToken) {
+          const gap = item.pauseAfter != null ? +item.pauseAfter : WORD_GAP_MS;
+          if (gap > 0) {
+            activeSpeaking = true;
+            await new Promise((r) => setTimeout(r, gap));
+          }
+        }
+      }
+    } finally {
+      if (myToken === activeToken) {
+        activeSpeaking = false;
+        if (opts.onDone && !opts._suppressDone) { try { opts.onDone(); } catch (e) {} }
+        if (opts.onEnd && !opts._suppressDone) { try { opts.onEnd(); } catch (e) {} }
+      }
+    }
+    return playedAny;
+  }
+
   function browserSpeakSingle(text, opts, token) {
     return new Promise((resolve) => {
       if (token !== activeToken || typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -502,35 +1043,23 @@
           if (opts.onPart) { try { opts.onPart(i); } catch (e) {} }
 
           const str = String(p);
-          let match = !opts.noClipMatch ? findPhrase(str, opts.gender) : null;
-          if (!match && !opts.noClipMatch && !qIndex) {
+          let seq = !opts.noClipMatch ? resolveStitch(str, opts.gender) : null;
+          if (!seq && !opts.noClipMatch && !qIndex) {
             await Promise.race([loadQIndex(), new Promise((r) => setTimeout(r, 150))]);
             if (myToken !== activeToken) return;
-            match = findPhrase(str, opts.gender);
+            seq = resolveStitch(str, opts.gender);
           }
-          if (match && match.path) {
-            let clipPlayed = false;
-            if (ctx && ctx.state === "running" && typeof fetch === "function") {
-              try {
-                const buf = await loadClipBuffer(match.path, ctx);
-                if (myToken !== activeToken) return;
-                clipPlayed = await playAudioBuffer(ctx, buf, {
-                  playbackRate: clipRate,
-                  volume: opts.volume,
-                  onStart: i === 0 ? opts.onStart : null
-                }, myToken);
-              } catch (e) {
-                clipPlayed = false;
-              }
-            }
-            if (!clipPlayed && myToken === activeToken) {
-              clipPlayed = await playHtmlAudio(match.path, {
-                playbackRate: clipRate,
-                volume: opts.volume,
-                onStart: i === 0 ? opts.onStart : null
-              }, myToken);
-            }
-            if (clipPlayed) continue;
+          if (seq && seq.length) {
+            const seqOk = await playSequence(seq, {
+              rate: clipRate,
+              volume: opts.volume,
+              onStart: i === 0 ? opts.onStart : null,
+              _keepToken: true,
+              _token: myToken,
+              _suppressDone: true
+            });
+            if (myToken !== activeToken) return;
+            if (seqOk) continue;
           }
 
           await browserSpeakSingle(str, opts, myToken);
@@ -570,7 +1099,11 @@
 
   SD.TTS = {
     playClip,
+    playSequence,
     findPhrase,
+    resolveStitch,
+    normPhrase,
+    splitSentences,
     loadQIndex,
     speak,
     stop,
