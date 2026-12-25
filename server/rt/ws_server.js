@@ -288,8 +288,10 @@ export function resolveClientIp(req) {
   if (isLoopbackAddress(remote)) {
     const xff = req?.headers && req.headers["x-forwarded-for"];
     if (typeof xff === "string" && xff.trim()) {
-      const first = xff.split(",")[0].trim();
-      if (first && first.length <= 64) return first;
+      // Take the rightmost entry appended by our trusted loopback proxy (Caddy), not spoofable leftmost entries.
+      const parts = xff.split(",").map((p) => p.trim()).filter(Boolean);
+      const last = parts[parts.length - 1];
+      if (last && last.length <= 64) return last;
     }
   }
   return remote;
@@ -304,6 +306,7 @@ export function createWsHttpServer({
   maxTotal = 2000,
   allowedOrigins = [],
   allowNoOrigin = false,
+  devAnyOrigin = false,
   hashIp = (ip) => crypto.createHash("sha256").update(ip || "").digest("hex").slice(0, 12),
   onHttp = () => {},
   onConnection = () => {},
@@ -317,8 +320,10 @@ export function createWsHttpServer({
   const perIpRate = new Map(); // ipKey -> { count, windowMs }
 
   function isOriginAllowed(origin) {
-    if (!origin) return allowNoOrigin || originSet.size === 0;
-    if (originSet.size === 0) return true;
+    // Fail closed when RT_ALLOWED_ORIGINS is empty unless explicit dev/test opt-in is enabled.
+    if (originSet.size === 0 && !devAnyOrigin) return false;
+    if (!origin) return allowNoOrigin;
+    if (originSet.size === 0) return Boolean(devAnyOrigin);
     return originSet.has(origin.trim().replace(/\/+$/, ""));
   }
 

@@ -24,7 +24,8 @@ import { makeEventSignature, signTicket } from "../ticket.js";
 import { createRoom } from "../room.js";
 import { averageTimedShares, calculateBonusSeconds, createMatchController } from "../match.js";
 import { decodeBatch, encodeBatch } from "../poll.js";
-import { createDailyHasher, createRelayServer, signInternalRequest } from "../index.js";
+import { createDailyHasher, createInternalReplayCache, createRelayServer, signInternalRequest, verifyInternalRequest } from "../index.js";
+import { resolveClientIp } from "../ws_server.js";
 import { connectWsClient, runSwarm } from "../tools/swarm.js";
 
 function makeKeyPair() {
@@ -536,5 +537,170 @@ describe("Snow Day RT relay", () => {
     assert.ok(report.snapsRecv >= 50);
     const st = server.stats();
     assert.ok(st.tickP99Ms < 50);
+  });
+
+  it("fails closed when allowedOrigins is empty unless devAnyOrigin is explicitly enabled", async () => {
+    const closedSrv = createRelayServer({
+      host: "127.0.0.1",
+      port: 0,
+      publicKeys: { k1: keys.pubPem },
+      hmacSecret: testHmac,
+      allowedOrigins: [],
+      allowNoOrigin: true,
+      quietLogs: true,
+    });
+    await closedSrv.start();
+    try {
+      const pNoOrigin = await fetch(`${closedSrv.httpUrl}/poll`, { method: "POST", body: Buffer.alloc(0) });
+      assert.equal(pNoOrigin.status, 403);
+      const pWithOrigin = await fetch(`${closedSrv.httpUrl}/poll`, {
+        method: "POST",
+        headers: { Origin: "https://evil.example" },
+        body: Buffer.alloc(0),
+      });
+      assert.equal(pWithOrigin.status, 403);
+      await assert.rejects(() => connectWsClient(closedSrv.url));
+    } finally {
+      await closedSrv.shutdown();
+    }
+
+    const devSrv = createRelayServer({
+      host: "127.0.0.1",
+      port: 0,
+      publicKeys: { k1: keys.pubPem },
+      hmacSecret: testHmac,
+      allowedOrigins: [],
+      allowNoOrigin: false,
+      devAnyOrigin: true,
+      quietLogs: true,
+    });
+    await devSrv.start();
+    try {
+      const ws = await connectWsClient(devSrv.url, { origin: "https://dev-local.example" });
+      ws.close(1000);
+      await assert.rejects(() => connectWsClient(devSrv.url)); // still respects allowNoOrigin: false
+    } finally {
+      await devSrv.shutdown();
+    }
+  });
+
+  it("excludes visible staff from applyMod target='all' (eyes_up, quiet, kick)", () => {
+    let nowMs = 50_000;
+    const room = createRoom({ nid: 9, cid: "cls1", cap: 10, hmacSecret: testHmac, nowFn: () => nowMs });
+    let staffClosed = false;
+    let studentClosed = false;
+    const staffMsgs = [];
+    const stuMsgs = [];
+    const jStaff = room.join({
+      claims: makeClaims({ uid: "teach_vis", role: "staff", vis: 0 }),
+      transport: { send: (b) => staffMsgs.push(decodeServerFrame(b)), close: () => { staffClosed = true; } },
+    });
+    const jStu = room.join({
+      claims: makeClaims({ uid: "kid_vis", role: "student", vis: 0 }),
+      transport: { send: (b) => stuMsgs.push(decodeServerFrame(b)), close: () => { studentClosed = true; } },
+    });
+
+    const eyesRes = room.applyMod({ target: "all", act: "eyes_up", ttl: 30, nowMs });
+    assert.equal(eyesRes.ok, true);
+    assert.equal(eyesRes.count, 1);
+    assert.equal(jStu.session.frozen, true);
+    assert.equal(jStaff.session.frozen, false);
+
+    // Staff can still move while room-wide eyes_up is active; student is frozen
+    room.handleFrame(jStaff.session, { op: OP_C2S.MOVE, x: 100, z: 0, yaw: 0, flags: MOVE_FLAGS.MOVE, speed: 50 }, nowMs + 1000);
+    room.handleFrame(jStu.session, { op: OP_C2S.MOVE, x: 100, z: 0, yaw: 0, flags: MOVE_FLAGS.MOVE, speed: 50 }, nowMs + 1000);
+    assert.equal(jStaff.session.x, 100);
+    assert.equal(jStu.session.x, 0);
+
+    const quietRes = room.applyMod({ target: "all", act: "quiet", ttl: 30, nowMs });
+    assert.equal(quietRes.count, 1);
+    assert.ok(jStu.session.quietUntil > nowMs);
+    assert.equal(jStaff.session.quietUntil, 0);
+
+    const kickRes = room.applyMod({ target: "all", act: "kick", nowMs });
+    assert.equal(kickRes.count, 1);
+    assert.equal(studentClosed, true);
+    assert.equal(staffClosed, false);
+    room.destroy();
+  });
+
+  it("rejects replayed internal HMAC requests within the skew window and bounds cache size", async () => {
+    const body = JSON.stringify({ cid: "cls1", nid: 1, uid: "kid-replay" });
+    const hdrs = signInternalRequest(testHmac, "POST", "/internal/kick", body);
+
+    const r1 = await fetch(`${server.httpUrl}/internal/kick`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...hdrs },
+      body,
+    });
+    assert.equal(r1.status, 200);
+
+    // Exact replay inside ±60 s window must be rejected
+    const r2 = await fetch(`${server.httpUrl}/internal/kick`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...hdrs },
+      body,
+    });
+    assert.equal(r2.status, 401);
+
+    // Unit check bounded replay cache eviction and expiry
+    const cache = createInternalReplayCache({ maxEntries: 2 });
+    const nowSec = 10_000;
+    const h1 = signInternalRequest(testHmac, "POST", "/internal/kick", '{"a":1}', nowSec);
+    const h2 = signInternalRequest(testHmac, "POST", "/internal/kick", '{"a":2}', nowSec);
+    const h3 = signInternalRequest(testHmac, "POST", "/internal/kick", '{"a":3}', nowSec);
+    assert.equal(verifyInternalRequest(testHmac, { method: "POST", headers: { "x-sd-timestamp": h1["X-SD-Timestamp"], "x-sd-signature": h1["X-SD-Signature"] } }, "/internal/kick", '{"a":1}', nowSec, cache), true);
+    assert.equal(verifyInternalRequest(testHmac, { method: "POST", headers: { "x-sd-timestamp": h1["X-SD-Timestamp"], "x-sd-signature": h1["X-SD-Signature"] } }, "/internal/kick", '{"a":1}', nowSec + 30, cache), false);
+    assert.equal(verifyInternalRequest(testHmac, { method: "POST", headers: { "x-sd-timestamp": h2["X-SD-Timestamp"], "x-sd-signature": h2["X-SD-Signature"] } }, "/internal/kick", '{"a":2}', nowSec, cache), true);
+    assert.equal(verifyInternalRequest(testHmac, { method: "POST", headers: { "x-sd-timestamp": h3["X-SD-Timestamp"], "x-sd-signature": h3["X-SD-Signature"] } }, "/internal/kick", '{"a":3}', nowSec, cache), true);
+    assert.equal(cache.size(), 2);
+  });
+
+  it("hashes nid in relay logs (zero raw DB ints) and takes rightmost XFF on loopback", async () => {
+    assert.equal(
+      resolveClientIp({
+        socket: { remoteAddress: "127.0.0.1" },
+        headers: { "x-forwarded-for": "203.0.113.9, 198.51.100.42" },
+      }),
+      "198.51.100.42"
+    );
+    assert.equal(
+      resolveClientIp({
+        socket: { remoteAddress: "192.0.2.5" },
+        headers: { "x-forwarded-for": "203.0.113.9" },
+      }),
+      "192.0.2.5"
+    );
+
+    const lines = [];
+    const origWrite = process.stdout.write;
+    process.stdout.write = (chunk) => {
+      lines.push(String(chunk));
+      return true;
+    };
+    const loggedSrv = createRelayServer({
+      host: "127.0.0.1",
+      port: 0,
+      publicKeys: { k1: keys.pubPem },
+      hmacSecret: testHmac,
+      allowedOrigins: ["https://play.snowday.example"],
+      allowNoOrigin: true,
+      quietLogs: false,
+    });
+    try {
+      await loggedSrv.start();
+      const ws = await connectWsClient(loggedSrv.url);
+      const c = attachCollector(ws);
+      ws.sendBinary(encodeClientFrame(OP_C2S.HELLO, { v: PROTO_VERSION, sub: 1, vis: 0, ticket: signTicket(makeClaims({ nid: 987654, uid: "logkid1" }), keys.privateKey, "k1") }));
+      await c.waitMsg((m) => m.op === OP_S2C.WELCOME);
+      ws.close(1000);
+      await c.waitClose();
+    } finally {
+      await loggedSrv.shutdown();
+      process.stdout.write = origWrite;
+    }
+    const joined = lines.join("");
+    assert.equal(joined.includes("987654"), false, "raw nid must not appear in logs");
+    assert.equal(joined.includes("logkid1"), false, "raw uid must not appear in logs");
   });
 });

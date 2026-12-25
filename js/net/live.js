@@ -911,6 +911,9 @@
 
     function decodeTicketBytes(tk) {
       if (tk instanceof Uint8Array) return tk;
+      if (tk && typeof tk === "object" && typeof tk.byteLength === "number" && tk.BYTES_PER_ELEMENT === 1 && typeof ArrayBuffer === "function" && ArrayBuffer.isView(tk)) {
+        return new Uint8Array(tk.buffer, tk.byteOffset, tk.byteLength);
+      }
       if (typeof tk === "string") {
         // Opaque token string from PHP ticket endpoint converted to raw bytes solely inside auth-only HELLO/TICKET.
         if (typeof atob === "function") {
@@ -951,9 +954,16 @@
       return { url: data.url, ticketBytes: decodeTicketBytes(data.ticket) };
     }
 
+    function fallbackToPoll() {
+      // Never reuse WS ticketBytes after a WS attempt: relay single-use jti cache rejects replays.
+      transport = "poll";
+      mode = "poll";
+      requestTicketAndConnect(false, true);
+    }
+
     function openWs(url, ticketBytes) {
       if (!WS) {
-        openPoll(derivePollUrl(url), ticketBytes);
+        fallbackToPoll();
         return;
       }
       transport = "ws";
@@ -963,7 +973,7 @@
       setState("connecting");
       let sock;
       try { sock = new WS(url); } catch (e) {
-        if (recordWsFailure()) openPoll(derivePollUrl(url), ticketBytes);
+        if (recordWsFailure()) fallbackToPoll();
         else scheduleReconnect();
         return;
       }
@@ -997,7 +1007,7 @@
         }
         if (code === proto.CLOSE.BAD_TICKET) clearResume();
         if (recordWsFailure() && fetchFn && pollUrl) {
-          openPoll(pollUrl, ticketBytes);
+          fallbackToPoll();
           return;
         }
         scheduleReconnect();
@@ -1113,7 +1123,7 @@
       runPollOnce();
     }
 
-    async function requestTicketAndConnect(forceWs) {
+    async function requestTicketAndConnect(forceWs, forcePoll) {
       if (intentionalStop || !proto) return;
       setState("ticket");
       try {
@@ -1121,7 +1131,7 @@
         if (intentionalStop) return;
         relayUrl = tk.url;
         pollUrl = derivePollUrl(tk.url);
-        if (!forceWs && transport === "poll") openPoll(pollUrl, tk.ticketBytes);
+        if (forcePoll || !WS || (!forceWs && transport === "poll")) openPoll(pollUrl, tk.ticketBytes);
         else openWs(relayUrl, tk.ticketBytes);
       } catch (e) {
         if (intentionalStop) return;

@@ -698,8 +698,8 @@ test("loopback relay: Ed25519 ticket accept/reject/replay + text reject + vis=1 
 });
 
 test("ws_server polish: X-Forwarded-For loopback-only trust and non-hanging shutdown", async () => {
-  // Loopback trusts X-Forwarded-For; non-loopback ignores spoofed X-Forwarded-For.
-  assert.equal(resolveClientIp({ socket: { remoteAddress: "127.0.0.1" }, headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" } }), "203.0.113.10");
+  // Loopback trusts rightmost X-Forwarded-For entry (proxy-appended); non-loopback ignores spoofed X-Forwarded-For.
+  assert.equal(resolveClientIp({ socket: { remoteAddress: "127.0.0.1" }, headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" } }), "10.0.0.1");
   assert.equal(resolveClientIp({ socket: { remoteAddress: "::1" }, headers: { "x-forwarded-for": "198.51.100.7" } }), "198.51.100.7");
   assert.equal(resolveClientIp({ socket: { remoteAddress: "::ffff:127.0.0.1" }, headers: { "x-forwarded-for": "192.0.2.5" } }), "192.0.2.5");
   assert.equal(resolveClientIp({ socket: { remoteAddress: "203.0.113.99" }, headers: { "x-forwarded-for": "198.51.100.1" } }), "203.0.113.99");

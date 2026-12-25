@@ -221,6 +221,8 @@ export function createRoom({
   }
 
   function isFrozen(session) {
+    // Room-wide eyes_up freezes students only; visible staff are only frozen if explicitly targeted.
+    if (session.claims.role === "staff") return Boolean(session.frozen);
     return roomFrozen || session.frozen;
   }
 
@@ -611,7 +613,7 @@ export function createRoom({
   function applyMod({ target = "all", act, ttl = 0, arg = 0, nowMs = nowFn() }) {
     const isAll = target === "all" || !target;
     const targets = isAll
-      ? Array.from(players.values())
+      ? Array.from(players.values()).filter((p) => p.claims.role !== "staff")
       : players.has(target)
         ? [players.get(target)]
         : [];
@@ -619,8 +621,12 @@ export function createRoom({
     if (!isAll && !targetSingle) return { ok: false, reason: "target_not_found" };
 
     if (act === "eyes_up") {
-      if (isAll) roomFrozen = true;
-      else targetSingle.frozen = true;
+      if (isAll) {
+        roomFrozen = true;
+        for (const t of targets) t.frozen = true;
+      } else {
+        targetSingle.frozen = true;
+      }
       emitSignedEvent({ k: EVENT_KIND.EYES_UP, dur: ttl, arg, targetSession: targetSingle, nowMs });
       return { ok: true, act, count: targets.length };
     }

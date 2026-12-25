@@ -317,3 +317,35 @@ test("Neighborhood Tree scales for 3-10 residents, has zero per-child ranking, a
   assert.equal(next.full, false);
   assert.equal(next.celebrationPending, false);
 });
+
+test("browser/client runtime ignores hmacKey and keeps flyby/squall claim payouts inert", () => {
+  const vmSE = loadInVm();
+  const sched = vmSE.createStreetScheduler({ nid: 1, hmacKey: FAKE_KEY });
+  const flyby = sched.triggerFlyby(1000, { seed: 42 });
+  assert.equal(flyby.ok, true);
+  assert.equal(flyby.event.sig, undefined, "client scheduler must never sign events with an hmacKey");
+
+  const ledger = vmSE.createClaimLedger();
+  const tok = SE.signClaimToken(flyby.event, FAKE_KEY);
+  const fRes = ledger.claimFlyby({
+    childId: "kid1",
+    event: flyby.event,
+    token: tok,
+    hmacKey: FAKE_KEY,
+    serverNowS: 1005,
+    dayKey: "2026-12-24",
+  });
+  assert.deepEqual({ ...fRes }, { ok: false, paid: false, reason: "server_only", coins: 0, bonusCoinsEligible: 0 });
+
+  const squall = { k: "squall", id: 99, nid: 1, seed: 7, t0: 1000, dur: 50, arg: 0 };
+  const sRes = ledger.claimSquall({
+    childId: "kid1",
+    event: squall,
+    token: SE.signClaimToken(squall, FAKE_KEY),
+    hmacKey: FAKE_KEY,
+    serverNowS: 1005,
+    dayKey: "2026-12-24",
+  });
+  assert.deepEqual({ ...sRes }, { ok: false, paid: false, reason: "server_only", coins: 0 });
+  assert.deepEqual({ ...ledger.getPaidToday("kid1", "2026-12-24") }, { flyby: 0, squall: 0 });
+});

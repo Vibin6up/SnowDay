@@ -184,7 +184,7 @@ if (is_file($ticketJsPath)) {
 
 echo "- 10-lot auto-rotation across 3 layouts & 409 claim race\n";
 $s1 = Neighborhoods::ensureDefaultStreet($db, 1, $now);
-mt_same([1, 0], [$s1['seq'], $s1['layout_idx']], 'street 1 starts at layout_idx 0');
+mt_same([1, 1], [$s1['seq'], $s1['layout_idx']], 'street 1 starts at layout_idx = 1 % 3 = 1');
 
 // Fill street 1 lots 1..9 (no street 2 yet)
 for ($lot = 1; $lot <= 9; $lot++) {
@@ -195,21 +195,21 @@ for ($lot = 1; $lot <= 9; $lot++) {
 $raceErr = caught_api(fn () => Neighborhoods::claimLot($db, 1, $s1['id'], 5, 110, $now));
 mt_ok($raceErr !== null && $raceErr->status === 409 && $raceErr->errorCode === 'lot_taken', 'duplicate lot claim returns 409 lot_taken');
 
-// Claim lot 10 -> auto-opens street 2 (layout_idx = 1)
+// Claim lot 10 -> auto-opens street 2 (layout_idx = 2 % 3 = 2)
 $last1 = Neighborhoods::claimLot($db, 1, $s1['id'], 10, 110, $now);
-mt_ok($last1['opened_street'] !== null && $last1['opened_street']['seq'] === 2 && $last1['opened_street']['layout_idx'] === 1, '10th lot opens street 2 at layout_idx 1');
+mt_ok($last1['opened_street'] !== null && $last1['opened_street']['seq'] === 2 && $last1['opened_street']['layout_idx'] === 2, '10th lot opens street 2 at layout_idx 2');
 $s2 = $last1['opened_street'];
 
-// Fill street 2 lots 1..10 -> auto-opens street 3 (layout_idx = 2)
+// Fill street 2 lots 1..10 -> auto-opens street 3 (layout_idx = 3 % 3 = 0)
 for ($lot = 1; $lot <= 10; $lot++) {
     $last2 = Neighborhoods::claimLot($db, 1, $s2['id'], $lot, 110 + $lot, $now);
 }
-mt_ok($last2['opened_street'] !== null && $last2['opened_street']['seq'] === 3 && $last2['opened_street']['layout_idx'] === 2, '20th lot opens street 3 at layout_idx 2');
+mt_ok($last2['opened_street'] !== null && $last2['opened_street']['seq'] === 3 && $last2['opened_street']['layout_idx'] === 0, '20th lot opens street 3 at layout_idx 0');
 $s3 = $last2['opened_street'];
 
-// Teacher early-open street 4 wraps back to layout_idx 0
+// Teacher early-open street 4 rotates to layout_idx = 4 % 3 = 1
 $s4 = Neighborhoods::openExtraStreet($db, 1, $now);
-mt_same([4, 0], [$s4['seq'], $s4['layout_idx']], 'teacher early-open street 4 rotates back to layout_idx 0');
+mt_same([4, 1], [$s4['seq'], $s4['layout_idx']], 'teacher early-open street 4 rotates to layout_idx 1');
 
 // Teacher switches layout of street 1 while residents keep their lot_no
 $before = Neighborhoods::getStreet($db, 1, $s1['id']);
@@ -259,21 +259,61 @@ mt_ok(!isset($after['street']['lots'][0]['house']['sticker_count']), 'public str
 
 $phpSig = TicketSigner::signEventSig('test_only_hmac_placeholder_0123456789', 7, 3, 42, 1337, 1700000000, 180, 2);
 mt_same(16, strlen($phpSig), 'TicketSigner::signEventSig emits 16-byte truncated HMAC-SHA256');
+mt_same(15, TicketSigner::EVENT_KIND['KICK'], 'TicketSigner::EVENT_KIND matches canonical 1..15 table');
 
-echo "- RtCalls flag gating & controller responses\n";
+echo "- RtCalls flag gating, routes table, and controller responses\n";
+$router = SnowDay\Core\Router::fromFolders(dirname(__DIR__, 2) . '/src');
+$allRoutes = $router->all();
+$expectedRtRoutes = [
+    'POST /rt/ticket',
+    'GET /me/class/people',
+    'GET /neighborhoods',
+    'GET /neighborhoods/{nid}',
+    'GET /neighborhoods/{nid}/houses',
+    'POST /neighborhoods/{nid}/claim',
+    'POST /houses/move',
+    'POST /houses/{house}/sticker',
+    'GET /me/house/stickers',
+    'POST /teacher/classes/{cid}/neighborhoods',
+    'PATCH /teacher/classes/{cid}/neighborhoods/{nid}/layout',
+    'POST /teacher/classes/{cid}/students/{sid}/house/move',
+    'POST /teacher/classes/{cid}/mod',
+];
+foreach ($expectedRtRoutes as $rtName) {
+    mt_ok(isset($allRoutes[$rtName]) && is_callable($allRoutes[$rtName]->handler), "route mounted: $rtName");
+}
+mt_ok(!method_exists(RtCalls::class, 'claimLot') && !method_exists(RtCalls::class, 'leaveSticker'), 'duplicate RtCalls claimLot/leaveSticker removed');
+
+// Verify accounts_mode=off refuses mounted Rt routes before flag check (default config).
 $app = make_app($pdo, $cfg);
 $stuCaller = new Caller('student', 1, 101, 'student');
 $offErr = caught_api(fn () => RtCalls::ticket(new Call($app, new Request('POST', '/rt/ticket'), [], [], $stuCaller, null, null)));
 mt_ok($offErr !== null && $offErr->status === 503 && $offErr->errorCode === 'neighborhoods_off', 'neighborhoods=off blocks ticket');
+$modOffErr = caught_api(fn () => RtCalls::mod(new Call($app, new Request('POST', '/teacher/classes/class0000001/mod'), ['cid' => 'class0000001'], ['all' => true, 'act' => 'eyes_up'], new Caller('staff', 2, 1, 'teacher', 'approved'), ['id' => 1], null)));
+mt_ok($modOffErr !== null && $modOffErr->status === 503 && $modOffErr->errorCode === 'neighborhoods_off', 'neighborhoods=off blocks mod');
+$peopleOffErr = caught_api(fn () => RtCalls::classPeople(new Call($app, new Request('GET', '/me/class/people'), [], [], $stuCaller, null, null)));
+mt_ok($peopleOffErr !== null && $peopleOffErr->status === 503 && $peopleOffErr->errorCode === 'neighborhoods_off', 'neighborhoods=off blocks classPeople');
+
+// Enable saved mode -> ticket and mod return 503 neighborhoods_saved; reads work.
+$pdo->prepare("INSERT INTO app_kv (k, v, updated_at) VALUES ('flag.neighborhoods', 'saved', ?)")->execute([$now]);
+$appSaved = make_app($pdo, $cfg);
+$savedErr = caught_api(fn () => RtCalls::ticket(new Call($appSaved, new Request('POST', '/rt/ticket'), [], [], $stuCaller, null, null)));
+mt_ok($savedErr !== null && $savedErr->status === 503 && $savedErr->errorCode === 'neighborhoods_saved', 'neighborhoods=saved blocks ticket with neighborhoods_saved');
+$modSavedErr = caught_api(fn () => RtCalls::mod(new Call($appSaved, new Request('POST', '/teacher/classes/class0000001/mod'), ['cid' => 'class0000001'], ['all' => true, 'act' => 'eyes_up'], new Caller('staff', 2, 1, 'teacher', 'approved'), ['id' => 1], null)));
+mt_ok($modSavedErr !== null && $modSavedErr->status === 503 && $modSavedErr->errorCode === 'neighborhoods_saved', 'neighborhoods=saved blocks mod with neighborhoods_saved');
 
 // Enable live mode directly in SQLite app_kv
-$pdo->prepare("INSERT INTO app_kv (k, v, updated_at) VALUES ('flag.neighborhoods', 'live', ?)")->execute([$now]);
+$pdo->prepare("UPDATE app_kv SET v = 'live' WHERE k = 'flag.neighborhoods'")->execute();
 // Reset Flags cached rows via a fresh App instance
 $appLive = make_app($pdo, $cfg);
 $ticketRes = RtCalls::ticket(new Call($appLive, new Request('POST', '/rt/ticket'), [], ['neighborhood_id' => $s3['id'], 'vis' => 1], $stuCaller, null, null));
 mt_same(200, $ticketRes->status, 'RtCalls::ticket succeeds when neighborhoods=live');
 $tBody = json_decode($ticketRes->body, true);
 mt_same(0, $tBody['vis'], 'RtCalls::ticket clamps student vis to 0');
+$swapErr = caught_api(fn () => RtCalls::listStreets(new Call($appLive, new Request('GET', '/neighborhoods', [], ['class' => 'class0000001']), [], [], $stuCaller, null, null)));
+mt_ok($swapErr !== null && $swapErr->status === 403, 'student cannot pass ?class= to switch classes');
+$waitingErr = caught_api(fn () => RtCalls::listStreets(new Call($appLive, new Request('GET', '/neighborhoods'), [], [], new Caller('staff', 99, 1, 'teacher', 'pending'), null, null)));
+mt_ok($waitingErr !== null && $waitingErr->status === 403, 'unapproved staff rejected with 403');
 $peopleRes = RtCalls::classPeople(new Call($appLive, new Request('GET', '/me/class/people'), [], [], $stuCaller, null, null));
 mt_same(200, $peopleRes->status, 'RtCalls::classPeople returns 200');
 $pBody = json_decode($peopleRes->body, true);
@@ -283,6 +323,8 @@ $people304 = RtCalls::classPeople(new Call($appLive, new Request('GET', '/me/cla
 mt_same(304, $people304->status, 'classPeople returns 304 on matching ETag');
 $streetRes = RtCalls::getStreet(new Call($appLive, new Request('GET', '/neighborhoods/' . $s1['id']), ['nid' => (string) $s1['id']], [], $stuCaller, null, null));
 mt_same(200, $streetRes->status, 'getStreet returns 200 with ETag');
+$streetJson = json_decode($streetRes->body, true);
+mt_ok(!array_key_exists('moved_at', $streetJson['lots'][1]['house']) && !array_key_exists('updated_at', $streetJson['lots'][1]['house']), 'getStreet omits other residents timestamps');
 $street304 = RtCalls::getStreet(new Call($appLive, new Request('GET', '/neighborhoods/' . $s1['id'], ['If-None-Match' => $streetRes->headers['ETag']]), ['nid' => (string) $s1['id']], [], $stuCaller, null, null));
 mt_same(304, $street304->status, 'getStreet returns 304 on matching ETag');
 $staffCaller = new Caller('staff', 2, 1, 'teacher', 'approved');
@@ -293,6 +335,21 @@ $layoutRes = RtCalls::setLayout(new Call($appLive, new Request('PATCH', '/teache
 mt_same(1, json_decode($layoutRes->body, true)['layout_idx'], 'RtCalls::setLayout switches layout');
 $openRes = RtCalls::openStreet(new Call($appLive, new Request('POST', '/teacher/classes/class0000001/neighborhoods'), ['cid' => 'class0000001'], [], $staffCaller, ['id' => 1], null));
 mt_same(201, $openRes->status, 'RtCalls::openStreet returns 201');
-mt_same([5, 1], [json_decode($openRes->body, true)['seq'], json_decode($openRes->body, true)['layout_idx']], 'RtCalls::openStreet rotates street 5 to layout 1');
+mt_same([5, 2], [json_decode($openRes->body, true)['seq'], json_decode($openRes->body, true)['layout_idx']], 'RtCalls::openStreet rotates street 5 to layout 5 % 3 = 2');
+$modBadAct = caught_api(fn () => RtCalls::mod(new Call($appLive, new Request('POST', '/teacher/classes/class0000001/mod'), ['cid' => 'class0000001'], ['all' => true, 'act' => 'ban_forever'], $staffCaller, ['id' => 1, 'public_id' => 'class0000001'], null)));
+mt_ok($modBadAct !== null && $modBadAct->status === 422, 'RtCalls::mod rejects unknown action');
+$modNoCfg = caught_api(fn () => RtCalls::mod(new Call($appLive, new Request('POST', '/teacher/classes/class0000001/mod'), ['cid' => 'class0000001'], ['cid' => 'class0000001', 'all' => true, 'act' => 'eyes_up', 'ttl' => 300], $staffCaller, ['id' => 1, 'public_id' => 'class0000001'], null)));
+mt_ok($modNoCfg !== null && $modNoCfg->status === 503 && $modNoCfg->errorCode === 'rt_not_configured', 'RtCalls::mod fails closed with 503 rt_not_configured when relay internal URL/secret absent');
+
+// Also verify App returns 503 accounts_off on default config before touching neighborhoods flag.
+$appOff = new SnowDay\Core\App($cfg, $router, new class implements SnowDay\Core\Sessions {
+    public function current(Request $request): ?Caller { return null; }
+    public function csrfIsGood(Request $request, Caller $caller): bool { return true; }
+});
+(new ReflectionProperty(Db::class, 'pdo'))->setValue($appOff->db, $pdo);
+$pdo->prepare("INSERT INTO app_kv (k, v, updated_at) VALUES ('flag.accounts_mode', 'off', ?)")->execute([$now]);
+$rAccountsOff = $appOff->handle(new Request('GET', '/neighborhoods'));
+mt_same(503, $rAccountsOff->status, 'App refuses GET /neighborhoods with 503 when accounts_mode=off');
+mt_same('accounts_off', json_decode($rAccountsOff->body, true)['error']['code'] ?? '', 'error code is accounts_off');
 
 mt_finish();

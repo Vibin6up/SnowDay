@@ -1,6 +1,9 @@
 /* Snow Day shared street events (M-23, M-24, M-33): deterministic clock evaluators, HMAC claim tokens,
    teacher class events, Santa / mail-plane fly-by scheduler (D70, D77, D78), snow squalls, and Neighborhood Tree.
-   Classic script on window.SD.StreetEvents with CommonJS module.exports for Node/server/unit tests. */
+   Classic script on window.SD.StreetEvents with CommonJS module.exports for Node/server/unit tests.
+   SECURITY BOUNDARY: HMAC signing keys belong ONLY on the server (Node relay / PHP). Client runtimes
+   must never receive or pass an hmacKey, and flyby/squall claim payouts remain inert client-side
+   (no coins credited from local claims) until a server-authoritative claim endpoint exists. */
 (function (root) {
   "use strict";
 
@@ -873,7 +876,16 @@
     return out;
   }
 
-  /* ---------------- Shared-clock Street Scheduler + Claim Ledger (M-23, D78) ---------------- */
+  /* ---------------- Shared-clock Street Scheduler + Claim Ledger (M-23, D78) ----------------
+     Server-only signing & payout contract: in browser/client runtimes (window defined or no Node process),
+     hmacKey is ignored and createClaimLedger() stays inert (paid: false, coins: 0) so clients cannot
+     self-mint coins or hold relay/PHP HMAC secrets. */
+  var IS_SERVER_RUNTIME = (
+    typeof window === "undefined" &&
+    typeof process !== "undefined" &&
+    !!(process && process.versions && process.versions.node)
+  );
+
   function createStreetScheduler(cfg) {
     cfg = cfg || {};
     var nextId = toUint32(cfg.startId || 1);
@@ -885,7 +897,7 @@
     var lastFlybyAt = cfg.lastFlybyAt != null ? Number(cfg.lastFlybyAt) : -1e9;
     var nextFlybyAt = cfg.nextFlybyAt != null ? Number(cfg.nextFlybyAt) : null;
     var nextSquallAt = cfg.nextSquallAt != null ? Number(cfg.nextSquallAt) : SQUALL_INTERVAL_S;
-    var hmacKey = cfg.hmacKey || "";
+    var hmacKey = IS_SERVER_RUNTIME ? (cfg.hmacKey || "") : "";
     var active = [];
 
     function nextSeed(t0, salt) {
@@ -998,6 +1010,20 @@
   }
 
   function createClaimLedger() {
+    if (!IS_SERVER_RUNTIME) {
+      // Client-side guard: flyby/squall claims are server-authoritative only; never pay coins locally.
+      return {
+        claimFlyby: function () {
+          return { ok: false, paid: false, reason: "server_only", coins: 0, bonusCoinsEligible: 0 };
+        },
+        claimSquall: function () {
+          return { ok: false, paid: false, reason: "server_only", coins: 0 };
+        },
+        getPaidToday: function () {
+          return { flyby: 0, squall: 0 };
+        }
+      };
+    }
     var byChild = Object.create(null);
 
     function childRec(childId, dayKey) {

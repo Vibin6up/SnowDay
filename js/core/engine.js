@@ -1349,6 +1349,12 @@
   /** Run fn(dt, time) every frame until it returns "done" or E.offUpdate(fn). */
   E.onUpdate = (fn) => { updaters.push(fn); return fn; };
   E.offUpdate = (fn) => { const i = updaters.indexOf(fn); if (i >= 0) updaters.splice(i, 1); };
+  /* Live updaters (multiplayer, M-3A): other children keep walking while a question card holds this child's game time
+     (E.paused), so these get the real dt then too. Only a lost picture or the phone card (E.lost / E.held) stops them.
+     Same contract as E.onUpdate: fn(dt, time), return "done" or E.offLiveUpdate(fn) to stop. Empty unless js/net is loaded. */
+  const liveUpdaters = [];
+  E.onLiveUpdate = (fn) => { liveUpdaters.push(fn); return fn; };
+  E.offLiveUpdate = (fn) => { const i = liveUpdaters.indexOf(fn); if (i >= 0) liveUpdaters.splice(i, 1); };
 
   /* ---------- Pointer: one handler at a time (the hub or the current game) ---------- */
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), tmp = new THREE.Vector3();
@@ -1495,6 +1501,13 @@
     for (let i = updaters.length - 1; i >= 0; i--) {
       const fn = updaters[i]; if (!fn) continue;   // one that ran before took others off the list
       try { if (fn(E.paused || E.lost || E.held ? 0 : dt, E.time) === "done") E.offUpdate(fn); } catch (e) { SD.Diag.caught("updater", e); }
+    }
+    if (liveUpdaters.length) {
+      const liveDt = (E.lost || E.held) ? 0 : dt;
+      for (let i = liveUpdaters.length - 1; i >= 0; i--) {
+        const fn = liveUpdaters[i]; if (!fn) continue;
+        try { if (fn(liveDt, E.time) === "done") E.offLiveUpdate(fn); } catch (e) { SD.Diag.caught("live updater", e); }
+      }
     }
     uTime.value += dt;
     sdSunDirU.value.copy(sun.position).normalize();

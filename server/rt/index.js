@@ -22,12 +22,13 @@ import {
 } from "./proto.js";
 import { createTicketVerifier } from "./ticket.js";
 import { createRoom } from "./room.js";
-import { createWsHttpServer } from "./ws_server.js";
+import { createWsHttpServer, resolveClientIp } from "./ws_server.js";
 import { createPollManager } from "./poll.js";
 
 const DEFAULT_HELLO_TIMEOUT_MS = 5_000;
 const DEFAULT_REFRESH_REQUIRED_MS = 15 * 60 * 1000;
 const HMAC_SKEW_SEC = 60;
+const INTERNAL_REPLAY_MAX = 4096;
 const TICK_SAMPLE_CAP = 1024;
 
 function readJsonBody(req, maxBytes = 16_384) {
@@ -87,7 +88,42 @@ export function signInternalRequest(hmacSecret, method, path, bodyStr, tsSec = M
   return { "X-SD-Timestamp": String(tsSec), "X-SD-Signature": sig };
 }
 
-export function verifyInternalRequest(hmacSecret, req, path, bodyStr, nowSec = Math.floor(Date.now() / 1000)) {
+export function createInternalReplayCache({ maxEntries = INTERNAL_REPLAY_MAX } = {}) {
+  const seen = new Map(); // sigLowerHex -> expiresAtSec
+
+  function prune(nowSec) {
+    for (const [k, exp] of seen) {
+      if (exp <= nowSec) seen.delete(k);
+    }
+  }
+
+  return {
+    checkAndRecord(sigHex, expiresAtSec, nowSec = Math.floor(Date.now() / 1000)) {
+      prune(nowSec);
+      const key = String(sigHex || "").toLowerCase();
+      if (!key || seen.has(key)) return false;
+      while (seen.size >= maxEntries) {
+        const oldest = seen.keys().next().value;
+        if (oldest === undefined) break;
+        seen.delete(oldest);
+      }
+      seen.set(key, expiresAtSec);
+      return true;
+    },
+    size() {
+      return seen.size;
+    },
+  };
+}
+
+export function verifyInternalRequest(
+  hmacSecret,
+  req,
+  path,
+  bodyStr,
+  nowSec = Math.floor(Date.now() / 1000),
+  replayCache = null
+) {
   const tsRaw = String(req.headers["x-sd-timestamp"] || "");
   const sigRaw = String(req.headers["x-sd-signature"] || "");
   if (!/^\d+$/.test(tsRaw) || !/^[0-9a-f]{64}$/i.test(sigRaw)) return false;
@@ -97,7 +133,12 @@ export function verifyInternalRequest(hmacSecret, req, path, bodyStr, nowSec = M
   const expected = crypto.createHmac("sha256", hmacSecret).update(canonical).digest();
   const actual = Buffer.from(sigRaw, "hex");
   if (expected.length !== actual.length) return false;
-  return crypto.timingSafeEqual(expected, actual);
+  if (!crypto.timingSafeEqual(expected, actual)) return false;
+  if (replayCache) {
+    const expiresAtSec = ts + HMAC_SKEW_SEC + 1;
+    if (!replayCache.checkAndRecord(sigRaw, expiresAtSec, nowSec)) return false;
+  }
+  return true;
 }
 
 export function createRelayServer({
@@ -107,6 +148,7 @@ export function createRelayServer({
   hmacSecret = "",
   allowedOrigins = [],
   allowNoOrigin = false,
+  devAnyOrigin = false,
   perIpMax = 300,
   newConnPerSecPerIp = 20,
   maxTotal = 2000,
@@ -127,6 +169,7 @@ export function createRelayServer({
   assertNoTextSchema();
 
   const effectiveHmac = hmacSecret || crypto.randomBytes(32).toString("hex");
+  const internalReplay = createInternalReplayCache();
   const verifier = createTicketVerifier({ publicKeys, nowFn });
   const hashDaily = createDailyHasher();
   const startedAt = Date.now();
@@ -138,7 +181,7 @@ export function createRelayServer({
   function logEvent(evt, meta = {}) {
     if (quietLogs) return;
     const safe = { t: new Date().toISOString(), evt };
-    if (meta.nid !== undefined) safe.nid = meta.nid;
+    if (meta.nid !== undefined) safe.n = hashDaily(`nid:${meta.nid}`);
     if (meta.why !== undefined) safe.why = meta.why;
     if (meta.code !== undefined) safe.code = meta.code;
     if (meta.uid) safe.u = hashDaily(meta.uid);
@@ -298,6 +341,9 @@ export function createRelayServer({
     holdMs: pollHoldMs,
     coalesceMs: pollCoalesceMs,
     deadTimeoutMs: pollDeadTimeoutMs,
+    perIpMax,
+    maxTotal,
+    getIpKey: (req) => hashDaily(resolveClientIp(req)),
     onConnection: onTransportOpen,
     onMessage: onTransportMessage,
     onClose: onTransportClose,
@@ -357,7 +403,7 @@ export function createRelayServer({
     }
 
     if (pathname === "/stats" && req.method === "GET") {
-      if (!verifyInternalRequest(effectiveHmac, req, pathname, "")) {
+      if (!verifyInternalRequest(effectiveHmac, req, pathname, "", Math.floor(nowFn() / 1000), internalReplay)) {
         return writeJson(res, 401, { ok: false, error: "unauthorized" });
       }
       return writeJson(res, 200, collectStats());
@@ -374,7 +420,7 @@ export function createRelayServer({
       } catch {
         return writeJson(res, 400, { ok: false, error: "bad_json" });
       }
-      if (!verifyInternalRequest(effectiveHmac, req, pathname, raw)) {
+      if (!verifyInternalRequest(effectiveHmac, req, pathname, raw, Math.floor(nowFn() / 1000), internalReplay)) {
         return writeJson(res, 401, { ok: false, error: "unauthorized" });
       }
 
@@ -439,6 +485,7 @@ export function createRelayServer({
     maxTotal,
     allowedOrigins,
     allowNoOrigin,
+    devAnyOrigin,
     hashIp: (ip) => hashDaily(ip),
     onHttp: handleHttp,
     onConnection: onTransportOpen,
@@ -552,6 +599,7 @@ function loadConfigFromEnv() {
     hmacSecret: process.env.RT_HMAC_SECRET || "",
     allowedOrigins,
     allowNoOrigin: process.env.RT_ALLOW_NO_ORIGIN === "1",
+    devAnyOrigin: process.env.RT_DEV_ANY_ORIGIN === "1",
     perIpMax: Number(process.env.RT_PER_IP_MAX || 300),
     newConnPerSecPerIp: Number(process.env.RT_NEW_CONN_PER_SEC_IP || 20),
     maxTotal: Number(process.env.RT_MAX_TOTAL || 2000),

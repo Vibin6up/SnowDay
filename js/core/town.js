@@ -3747,6 +3747,7 @@
     kid.root.visible = true;
     E.snowAt(0, 0);
     s.upd = E.onUpdate((dt, t) => update(s, dt, t));
+    s.liveUpd = typeof E.onLiveUpdate === "function" ? E.onLiveUpdate((dt, t) => updateRemotes(s, dt, t)) : null;
     E.pointerHandler = (e) => pointer(s, e);
     hud(true); refreshMap(s); Town.refreshEmotes(player); refreshRides(s);
 
@@ -3780,7 +3781,7 @@
     s.kid.onEmote = null;
     if (s.pet) { try { s.pet.dispose(); } catch (e) { console.error(e); } s.pet = null; }
     st = null; s.token = null; s.snowAngel = null; s.porchAnchor = null; s.door = null; s.porchExtras = null; s.trailPts = null;
-    E.offUpdate(s.upd); E.pointerHandler = null;
+    E.offUpdate(s.upd); if (s.liveUpd && typeof E.offLiveUpdate === "function") E.offLiveUpdate(s.liveUpd); E.pointerHandler = null;
     if (s.kid) {
       s.kid.speed = s.kidSpeed; s.kid.goal = null; s.kid.root.position.y = 0; s.kid.shivering = false;
       s.kid.airY = 0; s.kid.airVy = 0; s.kid.landSquash = 0;
@@ -3790,6 +3791,9 @@
     if (A.rideAudio) A.rideAudio(null, 0); else if (A.rideHum) A.rideHum(0);
     if (s.fakeT) clearInterval(s.fakeT);
     remotes.forEach((r) => unmountRemote(r));
+    dropCapKit(s);
+    if (s.porchAudio) { try { s.porchAudio.dispose(); } catch (e) { SD.Diag.caught("porch audio", e); } s.porchAudio = null; }
+    s.teacherMod = null;
     if (STATIC.root.parent) STATIC.root.parent.remove(STATIC.root);
     if (s.keeper) { try { s.keeper.kid.dispose(); } catch (e) { console.error(e); } s.keeper = null; }
     if (STATIC.fades) STATIC.fades.forEach((f) => { f.o = f.shown = 1; f.mats.forEach((m) => { m.opacity = 1; m.transparent = false; }); });
@@ -4417,7 +4421,9 @@
         A.ambient("fireplace", fireLvl);
       }
     }
-    if (A.porchJingle) {
+    if (s.porchAudio) {
+      s.porchAudio.update(p.x, p.z, dt);
+    } else if (A.porchJingle) {
       const jingle = s.player && s.player.porch && s.player.porch.jingle;
       const dHome = Math.hypot(p.x - HOME.x, p.z - HOME.z);
       const jLvl = jingle && dHome < 14 ? U.clamp((14 - dHome) / 10, 0, 1) : 0;
@@ -4611,7 +4617,6 @@
       }
     }
 
-    updateRemotes(s, dt, t);
     s.rideK += ((s.rideCam || 0) - s.rideK) * Math.min(1, dt * 1.6);
     if (s.keeper) {
       const K = s.keeper.kid, dk = Math.hypot(p.x - LODGE.x, p.z - LODGE.z), on = Math.hypot(E.camera.position.x - LODGE.x, E.camera.position.z - LODGE.z) < 34;
@@ -5142,10 +5147,59 @@
     update(o, dt, t) { const a = o.obj.userData.arm; if (o.t > 0) { o.t -= dt; const k = Math.min(1, o.t, (2.4 - o.t) * 4); a.rotation.z = -1.0 + k * (0.75 + Math.sin(t * 11) * 0.35); o.obj.rotation.z = Math.sin(t * 5) * 0.04 * k; } else { a.rotation.z = -1.0; o.obj.rotation.z = 0; } }
   });
 
-  /* ---------------- Remotes (multiplayer-ready) ---------------- */
-  Town.addRemote = function (id, look, name) {
+  /* ---------------- Remotes (multiplayer) ----------------
+     Two looks. Plain addRemote(id, look, name): the full kid, by level of detail (fakeRemotes, the perf tests).
+     addRemote(id, look, name, { capsule: true, appearanceGrade, role, vis, seated }) with SD.Capsules loaded (js/net,
+     only when neighborhoods is on or ?rt=loop): a greybox band capsule (k1 1.55 / g23 1.80 / g45 2.073 u, pivot at
+     y = 0, facing +Z; the band comes from the appearance grade alone, never a question level) whose name shares ONE
+     instanced atlas draw with every other capsule's. An invisible teacher (vis 1) gets nothing on screen at all.
+     A remote stands where the other child's own game put it: no blocked()/nearestFree() here (that made them jump).
+     They only lean apart, 0.9 u at 10 Hz, and not at all within 3 u of a door. They move on during a question card
+     (E.onLiveUpdate): it holds this child's game, not the others. */
+  const SEP_RADIUS = 0.9, SEP_HZ = 0.1;
+  let remoteDoors = null;
+  const placeDoors = () => Object.keys(PLACES).map((k) => PLACES[k].ent);
+  /** The street's lot doors join the town's (SD.TownLayouts, D74): nobody is pushed aside in a doorway. */
+  /** Shared-street porch audio (SD.PorchAudio): plays at most one jingle when standing on a porch, never street-wide. */
+  Town.setPorchLots = function (lots, opts) {
+    const s = st, PA = SD.PorchAudio;
+    if (!s || !PA || typeof PA.create !== "function") return false;
+    if (s.porchAudio && typeof s.porchAudio.setLots === "function") { s.porchAudio.setLots(lots || []); return true; }
+    s.porchAudio = PA.create(Object.assign({
+      lots: lots || [],
+      audio: A,
+      isEyesUp: () => !!(s.teacherMod && typeof s.teacherMod.isEyesUp === "function" && s.teacherMod.isEyesUp())
+    }, opts || {}));
+    return true;
+  };
+  /** Attach a live moderation controller (SD.TeacherMod) so porch audio & events respect Eyes Up / Ghost Mode. */
+  Town.setTeacherMod = function (ctrl) { if (st) st.teacherMod = ctrl || null; return !!ctrl; };
+  /** Apply a signed 0x8B street or moderation event via SD.TeacherMod / SD.StreetEvents (no coin payout client-side). */
+  Town.applyLiveEvent = function (ev, serverNowS) {
+    const s = st; if (!s || !ev) return false;
+    if (s.teacherMod && typeof s.teacherMod.handleEvent === "function") {
+      try { const r = s.teacherMod.handleEvent(ev); if (r && r.handled) return true; } catch (e) { SD.Diag.caught("teacher mod", e); }
+    }
+    const SE = SD.StreetEvents;
+    if (!SE || typeof SE.evaluateEvent !== "function") return false;
+    const nowS = serverNowS != null ? serverNowS : (Date.now() / 1000);
+    const kind = ev.kind || (SE.KIND_NAMES && SE.KIND_NAMES[ev.k]);
+    if (kind === "flyby" && SD.save.player) { return startFlyby({ seed: ev.seed, ago: Math.max(0, nowS - (ev.t0 || nowS)) }); }
+    if (kind === "squall") { if (!s.squall) startSquall(s); return true; }
+    return false;
+  };
+  Town.setStreetLayout = function (layoutIdx) {
+    const L = SD.TownLayouts;
+    remoteDoors = placeDoors();
+    if (L && typeof L.allEntrances === "function" && layoutIdx != null) { try { remoteDoors = remoteDoors.concat(L.allEntrances(layoutIdx)); } catch (e) { SD.Diag.caught("street layout", e); } }
+    return remoteDoors.length;
+  };
+  const capsulesOn = () => !!(SD.Capsules && typeof SD.Capsules.createCapsulePool === "function");
+  Town.addRemote = function (id, look, name, opts) {
     if (remotes.has(id)) Town.removeRemote(id);
-    const r = { id, look: SD.Kid.normLook(look), name: String(name || "").slice(0, 14), x: PLACES.home.ent[0], z: PLACES.home.ent[1], f: 0, tx: 0, tz: 0, tf: 0, ox: 0, oz: 0, ph: remotes.size * 2.4 + 0.7, placed: false, kid: null, far: null, low: null, tier: -1, tag: null, full: false, emote: null, hop: 0, mv: 0, snowAngel: null };
+    const o = opts || {}, cap = !!o.capsule && capsulesOn();
+    const r = { id, look: cap ? null : SD.Kid.normLook(look), name: String(name || "").slice(0, 14), x: PLACES.home.ent[0], z: PLACES.home.ent[1], f: 0, tx: 0, tz: 0, tf: 0, ox: 0, oz: 0, ph: remotes.size * 2.4 + 0.7, placed: false, kid: null, far: null, low: null, tier: -1, tag: null, full: false, emote: null, hop: 0, mv: 0, snowAngel: null,
+      cap, capH: null, person: cap ? { role: o.role === "staff" || o.role === "teacher" ? "staff" : "student", appearance_grade: o.appearanceGrade != null ? o.appearanceGrade : o.appearance_grade, vis: o.vis === 1 ? 1 : 0, seated: !!o.seated } : null };
     r.tx = r.x; r.tz = r.z; remotes.set(id, r); if (st) mountRemote(r); return r;
   };
   Town.updateRemote = function (id, x, z, facing, emote) {
@@ -5154,24 +5208,60 @@
     if (!r.placed) { r.placed = true; r.x = x; r.z = z; r.f = r.tf; if (r.kid) r.kid.place(x, z, r.f); if (r.far) r.far.place(x, z, r.f); }
   };
   Town.removeRemote = function (id) { const r = remotes.get(id); if (!r) return; unmountRemote(r); remotes.delete(id); };
+  Town.remoteIds = () => Array.from(remotes.keys());
+  /** The capsule look shares one pool of geometries/materials and one name atlas for the whole visit. */
+  function capKit(s) {
+    if (!s.capKit) {
+      const C = SD.Capsules, tier = E.lite || E.quality === "low" ? "low" : E.fx ? "high" : "mid";
+      const big = !!(SD.Access && SD.Access.is && (SD.Access.is("largePrint") || SD.Access.is("highContrast")));
+      s.capKit = { pool: C.createCapsulePool(T3), atlas: C.createNameTagAtlas(T3, { parent: s.dyn, tier, largePrint: big, highContrast: big }), items: [], proj: new T3.Vector3() };
+    }
+    return s.capKit;
+  }
+  function dropCapKit(s) {
+    const k = s && s.capKit; if (!k) return;
+    try { k.atlas.dispose(); } catch (e) { SD.Diag.caught("tag atlas", e); }
+    try { k.pool.dispose(); } catch (e) { SD.Diag.caught("capsules", e); }
+    k.items.length = 0; s.capKit = null;
+  }
+  /** A sprite name tag owns its canvas texture: free it by name (E.dispose alone left the canvas behind). */
+  function disposeTag(tag) {
+    const m = tag.material, map = m && m.map;
+    if (map) { map.dispose(); if (map.image && map.image.width) { map.image.width = 0; map.image.height = 0; } m.map = null; }
+    E.dispose(tag);
+  }
   function mountRemote(r) {
+    r.full = false; r.tier = -1; r.kid = r.far = null; r.snowAngel = null;
+    if (r.cap) {
+      const k = capKit(st);
+      r.capH = k.pool.build(r.person, { phase: r.ph });
+      if (r.capH) { st.dyn.add(r.capH.root); if (r.name) k.atlas.setTag(r.id, r.name, { isTeacher: r.person.role === "staff" }); }
+      return;
+    }
     r.low = lowFigure(r.look); r.low.visible = false; st.dyn.add(r.low);
     if (r.name) { r.tag = new T3.Sprite(new T3.SpriteMaterial({ map: tagTex(r.name), transparent: true, depthWrite: false })); r.tag.scale.set(2.3, 0.575, 1); r.tag.renderOrder = 6; st.dyn.add(r.tag); }
-    r.full = false; r.tier = -1; r.kid = r.far = null; r.snowAngel = null;
   }
   function unmountRemote(r) {
+    if (r.capH) { r.capH.dispose(); r.capH = null; if (st && st.capKit) st.capKit.atlas.removeTag(r.id); }
     if (r.kid) { r.kid.dispose(); r.kid = null; } if (r.far) { r.far.dispose(); r.far = null; }
-    if (r.low) { E.dispose(r.low); r.low = null; } if (r.tag) { E.dispose(r.tag); r.tag = null; }
+    if (r.low) { E.dispose(r.low); r.low = null; } if (r.tag) { disposeTag(r.tag); r.tag = null; }
     if (r.snowAngel) { E.dispose(r.snowAngel); r.snowAngel = null; }
     r.full = false;
   }
-  const lodList = [], SEP_P = 1.25, SEP_R = 0.95, TAG_PX = [14 * 64 / 34, 22 * 64 / 34];
+  const lodList = [], sepList = [], TAG_PX = [14 * 64 / 34, 22 * 64 / 34];
+  /** Screen position of a capsule's tag point, for the atlas layout (pixels, y down). */
+  function projectTag(it, out) {
+    const k = st && st.capKit; if (!k) { out.visible = false; return; }
+    const v = k.proj.set(it.x, it.y, it.z).project(E.camera);
+    out.visible = v.z < 1 && v.z > -1; out.depth = 1 - v.z;
+    out.sx = (v.x + 1) / 2 * window.innerWidth; out.sy = (1 - v.y) / 2 * window.innerHeight;
+  }
   function updateRemotes(s, dt, t) {
-    if (!remotes.size) return;
-    const kp = s.kid.root.position, cam = E.camera.position;
+    if (!remotes.size || st !== s) return;
+    const kp = s.kid.root.position, cam = E.camera.position, C = SD.Capsules;
     s.lodT -= dt;
     if (s.lodT <= 0) {
-      s.lodT = 0.4; lodList.length = 0; remotes.forEach((r) => { r.d = Math.hypot(r.x - kp.x, r.z - kp.z); lodList.push(r); }); lodList.sort((a, b) => a.d - b.d);
+      s.lodT = 0.4; lodList.length = 0; remotes.forEach((r) => { if (r.cap) return; r.d = Math.hypot(r.x - kp.x, r.z - kp.z); lodList.push(r); }); lodList.sort((a, b) => a.d - b.d);
       lodList.forEach((r, i) => {
         const tier = i < FULL_MAX && r.d < FULL_DIST ? 0 : i < KID_MAX ? 1 : 2;
         if (tier === r.tier) return;
@@ -5183,33 +5273,46 @@
         r.tier = tier; r.full = tier === 0; r.mv = 0;
       });
     }
+    // 10 Hz soft separation: offsets only (never blocks anyone), clamped to 0 near doors.
+    s.sepT = (s.sepT || 0) - dt;
+    if (s.sepT <= 0) {
+      s.sepT = SEP_HZ; sepList.length = 0; remotes.forEach((r) => { if (r.low || r.capH) sepList.push(r); });
+      if (!remoteDoors) remoteDoors = placeDoors();
+      if (C && typeof C.solveSeparation === "function") C.solveSeparation(sepList, remoteDoors, { x: kp.x, z: kp.z }, { radius: SEP_RADIUS, maxOffset: SEP_RADIUS });
+      else sepList.forEach((r) => { r.ox = r.oz = 0; });
+    }
     const F = window.innerHeight / (2 * Math.tan(E.camera.fov * Math.PI / 360));
+    let tags = 0; const kit = s.capKit;
     remotes.forEach((r) => {
-      if (!r.low) return;
-      let sx = 0, sz = 0;
-      const push = (ox, oz, R, w) => { const ex = r.x - ox, ez = r.z - oz, e = Math.hypot(ex, ez); if (e >= R) return; const k = (R - e) / R * w; if (e > 0.03) { sx += ex / e * k; sz += ez / e * k; } else { sx += Math.sin(r.ph) * k; sz += Math.cos(r.ph) * k; } };
-      push(kp.x, kp.z, SEP_P, 2); remotes.forEach((q) => { if (q !== r && q.low) push(q.x, q.z, SEP_R, 1); });
-      const dec = 1 - Math.min(1, dt * 0.5); r.ox = U.clamp((r.ox + sx * dt * 3) * dec, -1.8, 1.8); r.oz = U.clamp((r.oz + sz * dt * 3) * dec, -1.8, 1.8);
-      let gx = r.tx + r.ox, gz = r.tz + r.oz; if (blocked(gx, gz)) { gx = r.tx; gz = r.tz; }
+      if (!r.low && !r.capH) return;
+      const gx = r.tx + r.ox, gz = r.tz + r.oz;
       const dx = gx - r.x, dz = gz - r.z, d = Math.hypot(dx, dz);
       const K = r.tier === 0 ? r.kid : r.tier === 1 ? r.far : null;
-      if (r.emote === "snowangel") placeSnowAngel(r, r.x, r.z, r.f, s.dyn, K);
+      if (r.emote === "snowangel" && !r.cap) placeSnowAngel(r, r.x, r.z, r.f, s.dyn, K);
       if (K) {
         if (d > 12) K.place(gx, gz, r.tf);
         else if (d > 0.15) { K.speed = U.clamp(d / 0.3, 2.2, 9.5); if (!K.goal) K.goal = { x: gx, z: gz, r: NOOP }; else { K.goal.x = gx; K.goal.z = gz; } }
         else if (!K.goal) K.faceTo(r.tf);
         if (r.emote) { if (typeof K.emote === "function") K.emote(r.emote); else K.react(/^(cheer|hop|wave|oops|sad)$/.test(r.emote) ? r.emote : "wave"); r.emote = null; }
         K.update(dt); r.x = K.root.position.x; r.z = K.root.position.z; r.f = K.facing;
-        if (blocked(r.x, r.z)) { const f = nearestFree(r.x, r.z); r.x = K.root.position.x = f[0]; r.z = K.root.position.z = f[1]; }
         K.root.position.y = groundHeight(r.x, r.z);
       } else {
         if (d > 12) { r.x = gx; r.z = gz; } else { const k = Math.min(1, dt * 5); r.x += dx * k; r.z += dz * k; }
         if (d > 0.15) r.f += angDiff(Math.atan2(dx, dz), r.f) * Math.min(1, dt * 8); else r.f += angDiff(r.tf, r.f) * Math.min(1, dt * 8);
         r.mv += ((d > 0.15 ? 1 : 0) - r.mv) * Math.min(1, dt * 8);
-        if (blocked(r.x, r.z)) { const f = nearestFree(r.x, r.z); r.x = f[0]; r.z = f[1]; }
         if (r.emote) { r.hop = 0.5; r.emote = null; } if (r.hop > 0) r.hop -= dt;
-        const ry = groundHeight(r.x, r.z);
-        r.low.position.set(r.x, ry + Math.abs(Math.sin(t * 9 + r.tx)) * 0.09 * r.mv + (r.hop > 0 ? Math.sin((0.5 - r.hop) / 0.5 * Math.PI) * 0.5 : 0), r.z); r.low.rotation.y = r.f;
+        const ry = groundHeight(r.x, r.z), hopY = r.hop > 0 ? Math.sin((0.5 - r.hop) / 0.5 * Math.PI) * 0.5 : 0;
+        if (r.capH) {
+          C.updateCapsuleTransform(r.capH, r.x, ry, r.z, r.f, E.reduceMotion ? 0 : r.mv, hopY, t);
+          if (kit && r.name) {
+            const it = kit.items[tags] || (kit.items[tags] = { id: "", name: "", x: 0, y: 0, z: 0, dist: 0, isTeacher: false });
+            it.id = String(r.id); it.name = r.name; it.isTeacher = r.person.role === "staff";
+            it.x = r.x; it.y = ry + hopY + r.capH.spec.tagY; it.z = r.z; it.dist = Math.hypot(r.x - cam.x, it.y - cam.y, r.z - cam.z);
+            tags++;
+          }
+        } else {
+          r.low.position.set(r.x, ry + Math.abs(Math.sin(t * 9 + r.tx)) * 0.09 * r.mv + hopY, r.z); r.low.rotation.y = r.f;
+        }
       }
       if (r.tag) {
         const ry = K ? K.root.position.y : r.low.position.y;
@@ -5217,6 +5320,7 @@
         if (r.tag.visible) { const dc = Math.max(0.5, Math.hypot(r.x - cam.x, hy - cam.y, r.z - cam.z)), h = U.clamp(0.575 / dc * F, TAG_PX[0], TAG_PX[1]) * dc / F; r.tag.scale.set(h * 4, h, 1); r.tag.position.set(r.x, hy + h * 0.5, r.z); }
       }
     });
+    if (kit) { kit.items.length = tags; kit.atlas.update(dt, kit.items, projectTag, window.innerWidth, window.innerHeight); }
   }
 
   Town.stats = function () { const i = E.renderer.info.render; let full = 0; remotes.forEach((r) => { if (r.full) full++; }); return { calls: i.calls, triangles: i.triangles, remotes: remotes.size, full }; };

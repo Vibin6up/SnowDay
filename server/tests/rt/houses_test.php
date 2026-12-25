@@ -89,7 +89,7 @@ $e1 = hc_catch(fn () => HouseCalls::houses(new Call($appOff, new Request('GET', 
 mt_ok($e1 !== null && $e1->status === 503 && $e1->errorCode === 'neighborhoods_off', 'GET houses blocked when neighborhoods=off');
 $e2 = hc_catch(fn () => HouseCalls::claim(new Call($appOff, new Request('POST', '/neighborhoods/' . $s1['id'] . '/claim'), ['nid' => (string) $s1['id']], ['lot' => 0], $stu1, null, null)));
 mt_ok($e2 !== null && $e2->status === 503 && $e2->errorCode === 'neighborhoods_off', 'POST claim blocked when neighborhoods=off');
-$e3 = hc_catch(fn () => HouseCalls::sticker(new Call($appOff, new Request('POST', '/houses/1/sticker'), ['hid' => '1'], ['sticker' => 'star'], $stu1, null, null)));
+$e3 = hc_catch(fn () => HouseCalls::sticker(new Call($appOff, new Request('POST', '/houses/1/sticker'), ['house' => '1'], ['sticker' => 'star'], $stu1, null, null)));
 mt_ok($e3 !== null && $e3->status === 503 && $e3->errorCode === 'neighborhoods_off', 'POST sticker blocked when neighborhoods=off');
 
 // saved mode is !== 'off' so reads/writes work for ghost-street saves and porch visits.
@@ -97,7 +97,7 @@ $pdo->prepare("INSERT INTO app_kv (k, v, updated_at) VALUES ('flag.neighborhoods
 $appSaved = hc_app($pdo, $cfg);
 $emptyRes = HouseCalls::houses(new Call($appSaved, new Request('GET', '/neighborhoods/' . $s1['id'] . '/houses'), ['nid' => (string) $s1['id']], [], $stu1, null, null));
 mt_same(200, $emptyRes->status, 'GET houses allowed when neighborhoods=saved');
-mt_same('private, no-store', $emptyRes->headers['Cache-Control'] ?? '', 'GET houses sends private no-store header');
+mt_ok(!isset($emptyRes->headers['Cache-Control']), 'GET houses relies on Headers::api Cache-Control: no-store');
 $emptyBody = json_decode($emptyRes->body, true);
 mt_same(range(0, 9), array_column($emptyBody['lots'], 'lot'), 'returns lots 0..9');
 
@@ -184,10 +184,10 @@ $pdo->prepare("UPDATE houses SET colour = 'ice', roof = 'pine', theme = 'classic
 
 $badStickers = ['poop', 'fire', 'tree', '', 'SNOWFLAKE', 'custom_svg'];
 foreach ($badStickers as $bad) {
-    $err = hc_catch(fn () => HouseCalls::sticker(new Call($app, new Request('POST', "/houses/$targetHouseId/sticker"), ['hid' => (string) $targetHouseId], ['sticker' => $bad], $stu2, null, null)));
+    $err = hc_catch(fn () => HouseCalls::sticker(new Call($app, new Request('POST', "/houses/$targetHouseId/sticker"), ['house' => (string) $targetHouseId], ['sticker' => $bad], $stu2, null, null)));
     mt_ok($err !== null && $err->status === 422, "rejects non-whitelisted sticker '$bad'");
 }
-$freeTextErr = hc_catch(fn () => HouseCalls::sticker(new Call($app, new Request('POST', "/houses/$targetHouseId/sticker"), ['hid' => (string) $targetHouseId], ['sticker' => 'star', 'text' => 'hello'], $stu2, null, null)));
+$freeTextErr = hc_catch(fn () => HouseCalls::sticker(new Call($app, new Request('POST', "/houses/$targetHouseId/sticker"), ['house' => (string) $targetHouseId], ['sticker' => 'star', 'text' => 'hello'], $stu2, null, null)));
 mt_ok($freeTextErr !== null && $freeTextErr->status === 422, 'rejects free-text fields on sticker POST');
 $ownErr = hc_catch(fn () => HouseCalls::leaveSticker($db, 1, $targetHouseId, 101, 'star', '2027-01-15 17:05:00'));
 mt_ok($ownErr !== null && $ownErr->status === 422 && $ownErr->errorCode === 'own_house', 'rejects self-sticker');
@@ -213,7 +213,7 @@ $diffHouse = HouseCalls::leaveSticker($db, 1, $otherHouseId, 102, 'cocoa', '2027
 mt_same('cocoa', $diffHouse['sticker'], 'same giver can sticker a different house same UTC day');
 
 // Verify controller sticker POST omits counts/totals
-$ctrlSticker = HouseCalls::sticker(new Call($app, new Request('POST', "/houses/$targetHouseId/sticker"), ['hid' => (string) $targetHouseId], ['sticker' => 'bell'], new Caller('student', 31, 131, 'student'), null, null));
+$ctrlSticker = HouseCalls::sticker(new Call($app, new Request('POST', "/houses/$targetHouseId/sticker"), ['house' => (string) $targetHouseId], ['sticker' => 'bell'], new Caller('student', 31, 131, 'student'), null, null));
 mt_same(201, $ctrlSticker->status, 'controller sticker returns 201');
 $csBody = json_decode($ctrlSticker->body, true);
 mt_ok(!array_key_exists('total', $csBody) && !array_key_exists('counts', $csBody), 'sticker POST response omits totals/counts');
@@ -233,10 +233,12 @@ mt_same(['notes' => [60, 64, 67]], $ownerHouse['jingle'], 'house jingle returned
 mt_same(10, $ownerHouse['stickers']['total'], 'owner sees all 10 private stickers (8 + 1 next day + 1 controller)');
 mt_same(2, $ownerHouse['stickers']['counts']['sparkle'], 'owner sparkle count = 2');
 mt_same(2, $ownerHouse['stickers']['counts']['bell'], 'owner bell count = 2');
+mt_ok(array_key_exists('moved_at', $ownerHouse) && array_key_exists('updated_at', $ownerHouse), 'owner sees own moved_at/updated_at');
 
 $neighborViewOfOwner = $neighborJson['lots'][2]['house'];
 mt_same(false, $neighborViewOfOwner['is_mine'], 'neighbor sees is_mine=false');
 mt_ok(!array_key_exists('stickers', $neighborViewOfOwner), 'neighbor cannot see owner sticker counts');
+mt_ok(!array_key_exists('moved_at', $neighborViewOfOwner) && !array_key_exists('updated_at', $neighborViewOfOwner), 'neighbor cannot see owner moved_at/updated_at');
 
 // Zero PII scan across both responses
 foreach (['owner' => $ownerRes->body, 'neighbor' => $neighborRes->body] as $label => $raw) {

@@ -3,16 +3,35 @@ declare(strict_types=1);
 
 namespace SnowDay\Rt;
 
-use SnowDay\Core\{ApiError, Call, Response, SchoolDay};
+use SnowDay\Core\{ApiError, Call, Response};
 use SnowDay\Settings\{Resolver, Store};
 
 /**
- * Controller methods for realtime tickets, class people cache, neighborhoods, houses, and porch stickers.
- * Every endpoint is gated by Flags::get('neighborhoods') !== 'off' (respecting per-class overrides).
- * Ready for route registration in App/Router without editing existing core files.
+ * Controller methods for realtime tickets, class people cache, neighborhoods, house moving, teacher moderation,
+ * and private porch sticker inbox. Every endpoint is gated by Flags::get('neighborhoods') !== 'off' (per-class override aware).
  */
 final class RtCalls
 {
+    public const MOD_ACTIONS = [
+        'eyes_up',
+        'release',
+        'quiet',
+        'unquiet',
+        'send_home',
+        'gather',
+        'kick',
+    ];
+
+    private const MOD_DEFAULT_TTL = [
+        'eyes_up' => 300,
+        'release' => 0,
+        'quiet' => 300,
+        'unquiet' => 0,
+        'send_home' => 0,
+        'gather' => 60,
+        'kick' => 0,
+    ];
+
     /** POST /api/v1/rt/ticket */
     public static function ticket(Call $call): Response
     {
@@ -35,7 +54,7 @@ final class RtCalls
         $db = $call->app->db;
         $classId = (int) $class['id'];
         $street = ($nid !== null && $nid > 0)
-            ? Neighborhoods::getStreet($db, $classId, $nid)['street']
+            ? Neighborhoods::getStreet($db, $classId, $nid, $caller->userId)['street']
             : Neighborhoods::ensureDefaultStreet($db, $classId);
 
         $isStaff = self::isStaffInClass($call, $class);
@@ -160,39 +179,29 @@ final class RtCalls
         $class = self::resolveClass($call);
         self::requireEnabled($call, $class['flags_json'] ?? null);
         $nid = self::requireNid($call);
-        $res = Neighborhoods::getStreet($call->app->db, (int) $class['id'], $nid);
+        $res = Neighborhoods::getStreet($call->app->db, (int) $class['id'], $nid, $call->caller?->userId);
         if (trim($call->request->header('If-None-Match')) === $res['etag']) {
             return new Response(304, '', ['ETag' => $res['etag']]);
         }
         return Response::json($res['street'], 200, ['ETag' => $res['etag']]);
     }
 
-    /** POST /api/v1/neighborhoods/{nid}/claim */
-    public static function claimLot(Call $call): Response
-    {
-        $caller = $call->caller ?? throw ApiError::of('not_signed_in');
-        $class = self::resolveClass($call);
-        self::requireEnabled($call, $class['flags_json'] ?? null);
-        $f = $call->fields();
-        $nid = isset($call->ids['nid']) ? self::requireNid($call) : $f->number('neighborhood_id', 1, 0xffffffff);
-        $lotNo = $f->number('lot_no', 1, 30);
-        $f->done();
-        $res = Neighborhoods::claimLot($call->app->db, (int) $class['id'], (int) $nid, (int) $lotNo, $caller->userId);
-        return Response::json($res, 201);
-    }
-
-    /** POST /api/v1/houses/move (or staff endpoint with {sid} bypassing 60-min cooldown). */
+    /** POST /api/v1/houses/move and POST /api/v1/teacher/classes/{cid}/students/{sid}/house/move (staff bypasses cooldown). */
     public static function moveHouse(Call $call): Response
     {
         $caller = $call->caller ?? throw ApiError::of('not_signed_in');
         $class = self::resolveClass($call);
         self::requireEnabled($call, $class['flags_json'] ?? null);
+        $extra = array_diff(array_keys($call->body), ['neighborhood_id', 'lot_no']);
+        if ($extra !== []) {
+            throw ApiError::of('invalid', null, ['fields' => 'Unexpected fields are not allowed.']);
+        }
         $f = $call->fields();
         $targetNid = $f->number('neighborhood_id', 1, 0xffffffff);
         $targetLot = $f->number('lot_no', 1, 30);
         $f->done();
 
-        $isTeacher = self::isStaffInClass($call, $class) && $call->student !== null;
+        $isTeacher = $call->class !== null && $call->student !== null && self::isStaffInClass($call, $class);
         $targetUserId = $isTeacher ? (int) $call->student['id'] : $caller->userId;
         $res = Neighborhoods::moveHouse($call->app->db, (int) $class['id'], $targetUserId, (int) $targetNid, (int) $targetLot, $isTeacher);
         return Response::json($res);
@@ -224,19 +233,113 @@ final class RtCalls
         return Response::json(Neighborhoods::openExtraStreet($call->app->db, (int) $class['id']), 201);
     }
 
-    /** POST /api/v1/neighborhoods/stickers */
-    public static function leaveSticker(Call $call): Response
+    /** POST /api/v1/teacher/classes/{cid}/mod (forwards HMAC-signed moderation command to relay /internal/mod). */
+    public static function mod(Call $call): Response
     {
-        $caller = $call->caller ?? throw ApiError::of('not_signed_in');
         $class = self::resolveClass($call);
-        self::requireEnabled($call, $class['flags_json'] ?? null);
+        $mode = self::requireEnabled($call, $class['flags_json'] ?? null);
+        if ($mode !== 'live') {
+            throw new ApiError(503, 'neighborhoods_saved', 'Live play is resting right now.');
+        }
+        if (!self::isStaffInClass($call, $class)) {
+            throw ApiError::of('forbidden');
+        }
+
+        $extra = array_diff(array_keys($call->body), ['cid', 'all', 'target', 'act', 'ttl']);
+        if ($extra !== []) {
+            throw ApiError::of('invalid', null, ['fields' => 'Unexpected fields are not allowed.']);
+        }
+        if (array_key_exists('cid', $call->body) && $call->body['cid'] !== $class['public_id']) {
+            throw ApiError::of('not_found');
+        }
+
         $f = $call->fields();
-        $houseId = $f->number('house_id', 1, 0xffffffff);
-        $sticker = $f->choice('sticker', Neighborhoods::STICKERS);
+        $act = (string) $f->choice('act', self::MOD_ACTIONS);
+        $ttlInput = $f->number('ttl', 0, 3600, false);
+        $targetInput = $call->body['target'] ?? null;
+        $allInput = $call->body['all'] ?? null;
+        if ($allInput !== null && !is_bool($allInput)) {
+            $f->problem('all', 'Must be true or false.');
+        }
+        $target = 'all';
+        if ($targetInput !== null && $targetInput !== '' && $targetInput !== 'all') {
+            if (!is_string($targetInput) || !preg_match('/^[A-Za-z0-9_-]{1,24}$/D', $targetInput)) {
+                $f->problem('target', 'Invalid student id.');
+            } else {
+                $target = $targetInput;
+            }
+        }
         $f->done();
-        $day = SchoolDay::today($call->app->config);
-        $res = Neighborhoods::leaveSticker($call->app->db, (int) $class['id'], (int) $houseId, $caller->userId, (string) $sticker, $day);
-        return Response::json($res, 201);
+
+        if ($target !== 'all') {
+            // Confirm the target belongs to THIS class (never allow modding another class's student).
+            $stu = $call->app->guard->studentInClass($target, $class);
+            if (($stu['status'] ?? '') !== 'active') {
+                throw ApiError::of('not_found');
+            }
+        }
+
+        $ttl = $ttlInput !== null ? (int) $ttlInput : (self::MOD_DEFAULT_TTL[$act] ?? 0);
+        $internalUrl = $call->app->config->get('rt', 'internal_url');
+        $hmacSecret = $call->app->config->get('rt', 'hmac_secret');
+        if (!is_string($internalUrl) || trim($internalUrl) === '' || str_contains($internalUrl, 'CHANGE_ME')
+            || !is_string($hmacSecret) || strlen($hmacSecret) < 32 || str_contains($hmacSecret, 'CHANGE_ME')) {
+            throw new ApiError(503, 'rt_not_configured', 'Live moderation is not switched on right now.');
+        }
+
+        $baseUrl = rtrim(trim($internalUrl), '/');
+        $parts = parse_url($baseUrl);
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $isLoopback = in_array($host, ['127.0.0.1', 'localhost', '::1', '[::1]'], true);
+        if ($scheme !== 'https' && !($scheme === 'http' && $isLoopback)) {
+            throw new ApiError(503, 'rt_not_configured', 'Live moderation is not switched on right now.');
+        }
+
+        $payload = [
+            'cid' => (string) $class['public_id'],
+            'target' => $target,
+            'act' => $act,
+            'ttl' => $ttl,
+        ];
+        $rawBody = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        $ts = time();
+        $canonical = "$ts\nPOST\n/internal/mod\n$rawBody";
+        $sig = hash_hmac('sha256', $canonical, $hmacSecret);
+
+        $ctx = stream_context_create([
+            'http' => [
+                'method' => 'POST',
+                'header' => implode("\r\n", [
+                    'Content-Type: application/json',
+                    "X-SD-Timestamp: $ts",
+                    "X-SD-Signature: $sig",
+                    'Content-Length: ' . strlen($rawBody),
+                ]) . "\r\n",
+                'content' => $rawBody,
+                'timeout' => 3.0,
+                'ignore_errors' => true,
+            ],
+        ]);
+        $resp = @file_get_contents($baseUrl . '/internal/mod', false, $ctx);
+        if (!is_string($resp)) {
+            throw new ApiError(503, 'rt_unavailable', 'Live street could not be reached right now.');
+        }
+        $status = 0;
+        foreach ($http_response_header ?? [] as $line) {
+            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $m)) {
+                $status = (int) $m[1];
+            }
+        }
+        if ($status < 200 || $status >= 300) {
+            throw new ApiError(503, 'rt_unavailable', 'Live street could not be reached right now.');
+        }
+        $decoded = json_decode($resp, true);
+        return Response::json([
+            'ok' => true,
+            'act' => $act,
+            'applied' => is_array($decoded) ? (int) ($decoded['applied'] ?? 0) : 0,
+        ]);
     }
 
     /** GET /api/v1/me/house/stickers (private to house owner). */
@@ -249,7 +352,7 @@ final class RtCalls
     }
 
     /** Enforce Flags::get('neighborhoods') !== 'off' (with per-class flags_json override support). */
-    private static function requireEnabled(Call $call, ?string $classFlagsJson): string
+    public static function requireEnabled(Call $call, ?string $classFlagsJson): string
     {
         $mode = (string) $call->app->flags->forClass($classFlagsJson)['neighborhoods'];
         if ($mode === 'off') {
@@ -258,7 +361,7 @@ final class RtCalls
         return $mode;
     }
 
-    private static function resolveClass(Call $call): array
+    public static function resolveClass(Call $call): array
     {
         $db = $call->app->db;
         if ($call->class !== null) {
@@ -275,6 +378,9 @@ final class RtCalls
             return $db->one('SELECT id, public_id, flags_json, lots_per_neighborhood, presence_cap, move_cooldown_min, status FROM classes WHERE id = ?', [(int) $staffClass['id']])
                 ?? throw ApiError::of('not_found');
         }
+        if ($caller->role !== 'student' && !$caller->isApproved()) {
+            throw ApiError::of('forbidden');
+        }
         $row = $db->one(
             "SELECT c.id, c.public_id, c.flags_json, c.lots_per_neighborhood, c.presence_cap, c.move_cooldown_min, c.status
              FROM enrollments e
@@ -285,7 +391,7 @@ final class RtCalls
         return $row ?? throw new ApiError(404, 'no_class', 'Join a class to visit your neighborhood.');
     }
 
-    private static function isStaffInClass(Call $call, array $class): bool
+    public static function isStaffInClass(Call $call, array $class): bool
     {
         $caller = $call->caller;
         if ($caller === null || !$caller->isApproved()) {

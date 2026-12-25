@@ -73,7 +73,7 @@ final class TicketSigner
         ];
     }
 
-    /** Canonical shared EVENT_KIND table (1..14) matching js/net/proto.js, server/rt/proto.js, street_events.js, and teacher_mod.js. */
+    /** Canonical shared EVENT_KIND table (1..15) matching js/net/proto.js, server/rt/proto.js, street_events.js, and teacher_mod.js. */
     public const EVENT_KIND = [
         'SANTA' => 1,
         'SQUALL' => 2,
@@ -89,6 +89,7 @@ final class TicketSigner
         'GROUP_SNOWMAN' => 12,
         'GAME_ARROW' => 13,
         'GOAL_FIREWORKS' => 14,
+        'KICK' => 15,
     ];
 
     /** Canonical 16-byte truncated HMAC-SHA256 signature for 0x8B EVENT frames ("SD-EVT1" + 20 B LE struct). */

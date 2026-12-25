@@ -8,7 +8,7 @@ import vm from "node:vm";
 
 const housesCode = fs.readFileSync("js/net/houses.js", "utf8");
 const stickersCode = fs.readFileSync("js/net/stickers.js", "utf8");
-const phpCode = fs.readFileSync("server/src/Rt/HouseCalls.php", "utf8");
+const phpCode = fs.readFileSync("server/src/Rt/Neighborhoods.php", "utf8");
 
 function makeElement(tag) {
   const listeners = {};

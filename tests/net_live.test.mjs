@@ -406,3 +406,77 @@ test("close codes (4001/4003/4004/4009), stale dot after 5s, PING/PONG median of
   assert.equal(client.getMode(), "saved");
   assert.equal(client.getState(), "off");
 });
+
+test("WS->poll fallback and reconnect fetch a fresh single-use ticket after HELLO was sent", async () => {
+  FakeWS.instances = [];
+  const { P, Live, win } = loadLiveEnv();
+  const timers = fakeTimers();
+  const issuedTickets = [];
+  const pollHellos = [];
+  let tNow = 1000;
+  let seq = 0;
+
+  const client = Live.create({
+    proto: P,
+    window: win,
+    document: win.document,
+    location: win.location,
+    now: () => tNow,
+    random: () => 0.5,
+    WebSocket: FakeWS,
+    setTimeout: timers.setTimeout,
+    clearTimeout: timers.clearTimeout,
+    noDom: true,
+    fetchTicket: async () => {
+      seq += 1;
+      const bytes = new Uint8Array([0xa0, seq]);
+      issuedTickets.push(Array.from(bytes));
+      return { url: "wss://rt.example/ws", ticket: bytes };
+    },
+    fetch: async (url, init) => {
+      const frames = P.decodeBatch(init.body);
+      for (const f of frames) {
+        const msg = P.decode(f);
+        if (msg.op === P.OP.HELLO) pollHellos.push(Array.from(msg.ticket));
+      }
+      if (pollHellos.length === 1 && frames.length > 0) {
+        const welcome = P.encode("WELCOME", {
+          v: 1, you: 0, room: 1, tick: 0, now: 1000, hz: 5, cap: 10, flags: 0, key: key16, people: []
+        });
+        const batch = P.encodeBatch([welcome]);
+        return {
+          ok: true,
+          headers: { get: (k) => (k === "X-SD-Session" ? "sess-fresh" : null) },
+          arrayBuffer: async () => batch.buffer.slice(batch.byteOffset, batch.byteOffset + batch.byteLength)
+        };
+      }
+      return { ok: false, status: 503 };
+    }
+  });
+
+  client.start({ flag: "live" });
+  await new Promise((r) => setImmediate(r));
+  const ws1 = FakeWS.instances[0];
+  ws1.open();
+  const wsHello = P.decode(ws1.sent[0]);
+  assert.deepEqual(Array.from(wsHello.ticket), [0xa0, 1]);
+
+  // Pre-WELCOME close after HELLO was already sent -> fallback must fetch ticket #2, not reuse #1.
+  ws1.close(1006, "dropped_after_hello");
+  await new Promise((r) => setImmediate(r));
+
+  assert.equal(issuedTickets.length, 2);
+  assert.equal(client.getTransport(), "poll");
+  assert.equal(pollHellos.length, 1);
+  assert.deepEqual(pollHellos[0], [0xa0, 2]);
+  assert.notDeepEqual(pollHellos[0], Array.from(wsHello.ticket));
+
+  // Subsequent poll failure triggers reconnect -> fetches ticket #3.
+  assert.equal(client.getState(), "waiting");
+  timers.flushOne();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(issuedTickets.length, 3);
+  assert.equal(pollHellos.length, 2);
+  assert.deepEqual(pollHellos[1], [0xa0, 3]);
+  client.stop();
+});

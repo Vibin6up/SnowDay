@@ -44,16 +44,28 @@ export function createPollManager({
   holdMs = DEFAULT_HOLD_MS,
   coalesceMs = DEFAULT_COALESCE_MS,
   deadTimeoutMs = DEFAULT_DEAD_TIMEOUT_MS,
+  perIpMax = 300,
+  maxTotal = 2000,
+  getIpKey = () => "",
   onConnection = () => {},
   onMessage = () => {},
   onClose = () => {},
 } = {}) {
   const sessions = new Map(); // id -> PollSession
+  const perIpCount = new Map(); // ipKey -> active poll session count
 
-  function createSession() {
+  function releaseIpSlot(ipKey) {
+    if (!ipKey) return;
+    const n = (perIpCount.get(ipKey) || 1) - 1;
+    if (n <= 0) perIpCount.delete(ipKey);
+    else perIpCount.set(ipKey, n);
+  }
+
+  function createSession(ipKey = "") {
     const id = crypto.randomBytes(16).toString("hex");
     const ps = {
       id,
+      ipKey,
       queue: [],
       pendingRes: null,
       holdTimer: null,
@@ -85,12 +97,14 @@ export function createPollManager({
           ps.closed = true;
           flush(ps);
           if (sessions.delete(ps.id)) {
+            releaseIpSlot(ps.ipKey);
             onClose(ps.transport, code);
           }
         },
       },
     };
     sessions.set(id, ps);
+    if (ipKey) perIpCount.set(ipKey, (perIpCount.get(ipKey) || 0) + 1);
     onConnection(ps.transport);
     return ps;
   }
@@ -155,7 +169,18 @@ export function createPollManager({
         res.end("Unknown Session");
         return;
       }
-      ps = createSession();
+      const ipKey = getIpKey(req) || "";
+      if (maxTotal > 0 && sessions.size >= maxTotal) {
+        res.writeHead(503, { "Content-Type": "text/plain" });
+        res.end("Service Unavailable");
+        return;
+      }
+      if (perIpMax > 0 && ipKey && (perIpCount.get(ipKey) || 0) >= perIpMax) {
+        res.writeHead(429, { "Content-Type": "text/plain" });
+        res.end("Too Many Requests");
+        return;
+      }
+      ps = createSession(ipKey);
     }
 
     ps.lastSeenAt = Date.now();
@@ -199,6 +224,7 @@ export function createPollManager({
         ps.closed = true;
         clearWaiters(ps);
         sessions.delete(ps.id);
+        releaseIpSlot(ps.ipKey);
         onClose(ps.transport, 1006);
       }
     }
@@ -217,6 +243,7 @@ export function createPollManager({
         flush(ps);
       }
       sessions.clear();
+      perIpCount.clear();
     },
   };
 }

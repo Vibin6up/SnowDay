@@ -140,7 +140,7 @@ export function createStreetPanelState(initial = {}) {
       id: Number(s.id),
       seq: Number(s.seq) || 1,
       layout_idx: normalizeLayoutIdx(s.layout_idx),
-      lots_count: Math.max(1, Number(s.lots_count) || 10),
+      lots_count: Math.max(1, Number(s.lot_count ?? s.lots_count) || 10),
       present_count: Math.max(0, Number(s.present_count) || 0)
     }))
     : [];
@@ -182,7 +182,7 @@ export function reduceStreetState(state, action) {
         id: Number(s.id),
         seq: Number(s.seq) || (state.streets.length + 1),
         layout_idx: normalizeLayoutIdx(s.layout_idx),
-        lots_count: Math.max(1, Number(s.lots_count) || 10),
+        lots_count: Math.max(1, Number(s.lot_count ?? s.lots_count) || 10),
         present_count: Math.max(0, Number(s.present_count) || 0)
       };
       const streets = state.streets.some((x) => x.id === item.id)

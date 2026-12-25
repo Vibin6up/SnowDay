@@ -19,7 +19,7 @@ final class Neighborhoods
     public const DEFAULT_TREE_GOAL = 20;
     public const STICKERS = ['snowflake', 'heart', 'star', 'cocoa', 'snowman', 'mitten', 'bell', 'sparkle'];
 
-    /** Ensure street 1 exists at layout_idx = 0. Race-safe across concurrent callers. */
+    /** Ensure street 1 exists with layout_idx = seq % 3 (seq=1 -> 1). Race-safe across concurrent callers. */
     public static function ensureDefaultStreet(Db $db, int $classId, ?string $now = null): array
     {
         $existing = $db->one('SELECT id, class_id, seq, layout_idx, name_key, tree_lights, tree_goal, created_at FROM neighborhoods WHERE class_id = ? AND seq = 1', [$classId]);
@@ -27,10 +27,11 @@ final class Neighborhoods
             return self::formatRow($existing);
         }
         $now ??= Work::now();
+        $layoutIdx = 1 % self::LAYOUT_COUNT;
         try {
             $db->run(
-                'INSERT INTO neighborhoods (class_id, seq, layout_idx, name_key, tree_lights, tree_goal, created_at) VALUES (?, 1, 0, ?, 0, ?, ?)',
-                [$classId, 'street_1', self::DEFAULT_TREE_GOAL, $now]
+                'INSERT INTO neighborhoods (class_id, seq, layout_idx, name_key, tree_lights, tree_goal, created_at) VALUES (?, 1, ?, ?, 0, ?, ?)',
+                [$classId, $layoutIdx, 'street_1', self::DEFAULT_TREE_GOAL, $now]
             );
         } catch (\PDOException $e) {
             if (!self::isUniqueViolation($e)) {
@@ -70,9 +71,10 @@ final class Neighborhoods
 
     /**
      * Full street state with a deterministic ETag hash covering public street data (no viewer-private sticker data).
+     * Omits other residents' moved_at/updated_at timestamps when $viewerUserId is known.
      * @return array{etag:string, street:array<string,mixed>}
      */
-    public static function getStreet(Db $db, int $classId, int $nid): array
+    public static function getStreet(Db $db, int $classId, int $nid, ?int $viewerUserId = null): array
     {
         $row = $db->one(
             'SELECT id, class_id, seq, layout_idx, name_key, tree_lights, tree_goal, created_at FROM neighborhoods WHERE id = ? AND class_id = ?',
@@ -83,7 +85,7 @@ final class Neighborhoods
         }
         $lotCount = self::lotCount($db, $classId);
         $houseRows = $db->all(
-            'SELECT h.id, h.lot_no, u.public_id AS owner_id, h.tier, h.colour, h.roof, h.theme, h.porch_json, h.jingle_json, h.moved_at, h.updated_at
+            'SELECT h.id, h.lot_no, h.user_id, u.public_id AS owner_id, h.tier, h.colour, h.roof, h.theme, h.porch_json, h.jingle_json, h.moved_at, h.updated_at
              FROM houses h
              JOIN users u ON u.id = h.user_id
              WHERE h.neighborhood_id = ?
@@ -93,7 +95,7 @@ final class Neighborhoods
         $byLot = [];
         foreach ($houseRows as $h) {
             $lotNo = (int) $h['lot_no'];
-            $byLot[$lotNo] = [
+            $entry = [
                 'id' => (int) $h['id'],
                 'lot_no' => $lotNo,
                 'owner_id' => $h['owner_id'],
@@ -103,9 +105,12 @@ final class Neighborhoods
                 'theme' => $h['theme'],
                 'porch' => self::decodeJsonObj($h['porch_json']),
                 'jingle' => self::decodeJsonObj($h['jingle_json']),
-                'moved_at' => $h['moved_at'],
-                'updated_at' => $h['updated_at'],
             ];
+            if ($viewerUserId !== null && (int) $h['user_id'] === $viewerUserId) {
+                $entry['moved_at'] = $h['moved_at'];
+                $entry['updated_at'] = $h['updated_at'];
+            }
+            $byLot[$lotNo] = $entry;
         }
         $lots = [];
         for ($i = 1; $i <= $lotCount; $i++) {
@@ -124,7 +129,121 @@ final class Neighborhoods
         return ['etag' => $etag, 'street' => $street];
     }
 
-    /** Teacher early-open: creates next street rotating layout across 0, 1, 2 (1-based seq -> (seq - 1) % 3). */
+    /**
+     * Atomically claims or moves a user's house onto 1-based lot_no (1..lot_count).
+     * Returns 409 lot_taken if occupied, 429 move_cooldown if student moved within cooldown (teachers bypass),
+     * and transactionally auto-opens the next street with layout_idx = seq % 3 when all lots are filled.
+     * @return array{status:int, moved:bool, house:array<string,mixed>, opened_street:?array<string,mixed>, free_lots:int}
+     */
+    public static function claimOrMoveLot(
+        Db $db,
+        int $classId,
+        int $nid,
+        int $lotNo,
+        int $userId,
+        bool $isTeacher = false,
+        ?string $now = null,
+        ?string $lotField = 'lot_no',
+        int $displayOffset = 0,
+    ): array {
+        $now ??= Work::now();
+        $nowTs = strtotime($now . ' UTC');
+        return self::tx($db, static function (Db $db) use ($classId, $nid, $lotNo, $userId, $isTeacher, $now, $nowTs, $lotField, $displayOffset): array {
+            $class = self::lockClassRow($db, $classId);
+            $lotCount = self::clampLots((int) ($class['lots_per_neighborhood'] ?? self::DEFAULT_LOTS));
+            if ($lotNo < 1 || $lotNo > $lotCount) {
+                $lo = 1 + $displayOffset;
+                $hi = $lotCount + $displayOffset;
+                throw ApiError::of('invalid', null, [$lotField => "Lot must be between $lo and $hi."]);
+            }
+            $street = $db->one('SELECT id FROM neighborhoods WHERE id = ? AND class_id = ?', [$nid, $classId]);
+            if ($street === null) {
+                throw ApiError::of('not_found');
+            }
+            $occupant = $db->one(
+                'SELECT id, user_id FROM houses WHERE neighborhood_id = ? AND lot_no = ?',
+                [$nid, $lotNo]
+            );
+            if ($occupant !== null && (int) $occupant['user_id'] !== $userId) {
+                throw new ApiError(409, 'lot_taken', 'That lot was just taken. Pick another open lot.');
+            }
+            $mine = $db->one(
+                'SELECT h.id, h.neighborhood_id, h.lot_no, h.moved_at
+                 FROM houses h
+                 JOIN neighborhoods n ON n.id = h.neighborhood_id
+                 WHERE h.user_id = ? AND n.class_id = ?',
+                [$userId, $classId]
+            );
+            $opened = null;
+            if ($mine !== null && (int) $mine['neighborhood_id'] === $nid && (int) $mine['lot_no'] === $lotNo) {
+                $houseId = (int) $mine['id'];
+                $status = 200;
+                $moved = false;
+            } elseif ($mine !== null) {
+                $cooldownMin = isset($class['move_cooldown_min']) ? max(0, (int) $class['move_cooldown_min']) : self::DEFAULT_MOVE_COOLDOWN_MIN;
+                if (!$isTeacher && $cooldownMin > 0 && $mine['moved_at'] !== null) {
+                    $elapsed = $nowTs - strtotime($mine['moved_at'] . ' UTC');
+                    $cooldownSec = $cooldownMin * 60;
+                    if ($elapsed < $cooldownSec) {
+                        $wait = max(1, $cooldownSec - $elapsed);
+                        throw new ApiError(429, 'move_cooldown', 'Wait a little before moving your house again.', $wait);
+                    }
+                }
+                try {
+                    $db->run(
+                        'UPDATE houses SET neighborhood_id = ?, lot_no = ?, moved_at = ?, updated_at = ? WHERE id = ?',
+                        [$nid, $lotNo, $now, $now, (int) $mine['id']]
+                    );
+                } catch (\PDOException $e) {
+                    if (!self::isUniqueViolation($e)) {
+                        throw $e;
+                    }
+                    throw new ApiError(409, 'lot_taken', 'That lot was just taken. Pick another open lot.');
+                }
+                $houseId = (int) $mine['id'];
+                $status = 200;
+                $moved = true;
+                $opened = self::autoOpenIfFullLocked($db, $classId, $lotCount, $now);
+            } else {
+                try {
+                    $db->run(
+                        'INSERT INTO houses (neighborhood_id, lot_no, user_id, tier, moved_at, updated_at) VALUES (?, ?, ?, 0, NULL, ?)',
+                        [$nid, $lotNo, $userId, $now]
+                    );
+                } catch (\PDOException $e) {
+                    if (!self::isUniqueViolation($e)) {
+                        throw $e;
+                    }
+                    if ($db->one('SELECT id FROM houses WHERE neighborhood_id = ? AND lot_no = ?', [$nid, $lotNo]) !== null) {
+                        throw new ApiError(409, 'lot_taken', 'That lot was just taken. Pick another open lot.');
+                    }
+                    throw new ApiError(409, 'already_has_house', 'You already have a house in another neighborhood.');
+                }
+                $houseId = (int) $db->pdo()->lastInsertId();
+                $status = 201;
+                $moved = false;
+                $opened = self::autoOpenIfFullLocked($db, $classId, $lotCount, $now);
+            }
+            $house = $db->one(
+                'SELECT h.id, h.neighborhood_id, h.lot_no, u.public_id AS owner_id, h.tier, h.colour, h.roof, h.theme,
+                        h.porch_json, h.jingle_json, h.moved_at, h.updated_at
+                 FROM houses h
+                 JOIN users u ON u.id = h.user_id
+                 WHERE h.id = ?',
+                [$houseId]
+            );
+            $occupied = (int) ($db->one('SELECT COUNT(*) AS n FROM houses WHERE neighborhood_id = ?', [$nid])['n'] ?? 0);
+            return [
+                'status' => $status,
+                'moved' => $moved,
+                'house' => $house,
+                'opened_street' => $opened,
+                'free_lots' => max(0, $lotCount - $occupied),
+            ];
+        });
+    }
+
+    /** Teacher early-open: creates next street rotating layout across 0, 1, 2 (seq % 3, matching js/net/layouts.js). */
     public static function openExtraStreet(Db $db, int $classId, ?string $now = null): array
     {
         return self::tx($db, static function (Db $db) use ($classId, $now): array {
@@ -372,8 +491,8 @@ final class Neighborhoods
             return self::ensureDefaultStreet($db, $classId, $now);
         }
         $nextSeq = $max + 1;
-        // 1-based seq rotated across layouts 0, 1, 2 (seq=1 -> 0, seq=2 -> 1, seq=3 -> 2, seq=4 -> 0).
-        $layoutIdx = ($nextSeq - 1) % self::LAYOUT_COUNT;
+        // Rotate town layouts deterministically across 0, 1, 2 using seq % 3 (D74 / js/net/layouts.js).
+        $layoutIdx = $nextSeq % self::LAYOUT_COUNT;
         $nameKey = "street_$nextSeq";
         $db->run(
             'INSERT INTO neighborhoods (class_id, seq, layout_idx, name_key, tree_lights, tree_goal, created_at) VALUES (?, ?, ?, ?, 0, ?, ?)',

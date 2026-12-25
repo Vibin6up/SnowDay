@@ -11,12 +11,12 @@ final class Route
 
     /**
      * The only names an address may use, so that a class or a student cannot hide behind another word. Add a new kind here.
-     * cid class, sid student, uid any account, nid neighborhood; the rest are rows with an id of their own.
+     * cid class, sid student, uid any account, nid neighborhood, house neighborhood house; the rest are rows with an id of their own.
      */
-    private const IDS = ['cid', 'sid', 'uid', 'nid', 'alert', 'suggestion', 'code', 'rule', 'request', 'preset', 'school'];
+    private const IDS = ['cid', 'sid', 'uid', 'nid', 'house', 'alert', 'suggestion', 'code', 'rule', 'request', 'preset', 'school'];
 
     /** What follows these words is always that kind of id. */
-    private const AFTER = ['classes' => 'cid', 'students' => 'sid', 'neighborhoods' => 'nid'];
+    private const AFTER = ['classes' => 'cid', 'students' => 'sid', 'neighborhoods' => 'nid', 'houses' => 'house'];
 
     public const MAX_BODY = 262144;      // 256 KB: one full batch of a sync
 
