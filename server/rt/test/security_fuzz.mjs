@@ -408,16 +408,8 @@ function buildFuzzCorpus(rng, validTicket) {
     () => Buffer.from([OP_C2S.CHANGED, rng.int(0, 1) === 0 ? 0 : rng.int(6, 255), 0, 0]),
     () => Buffer.from([OP_C2S.SUB, rng.int(2, 255)]),
     () => Buffer.from([OP_C2S.LOBBY, rng.int(0, 1) === 0 ? 0 : rng.int(6, 255)]),
-    () => Buffer.from([OP_C2S.M_STATE, 0, rng.int(4, 255)]),
-    () => Buffer.from([OP_C2S.M_HIT, 0, 0, rng.int(11, 255), 0]),
-    () => Buffer.from([OP_C2S.M_HIT, 0, 0, 0, rng.int(11, 255)]),
-    () => Buffer.from([OP_C2S.M_BLOCK, 0, 0, rng.int(4, 255)]),
-    () => Buffer.from([OP_C2S.M_BOT, 0, rng.int(16, 255), 0]),
-    () => Buffer.from([OP_C2S.M_READY, rng.int(2, 255), 0, 0]),
-    () => Buffer.from([OP_C2S.M_READY, 0, rng.int(2, 255), 0]),
-    () => Buffer.from([OP_C2S.M_READY, 0, 0, rng.int(2, 255)]),
-    () => Buffer.from([OP_C2S.M_QPROG, rng.int(2, 255), 0]),
-    () => Buffer.from([OP_C2S.M_QPROG, 0, rng.int(51, 255)]),
+    () => Buffer.from([OP_C2S.M_HIT, 0, 0, rng.int(4, 255), 0]),
+    () => Buffer.from([OP_C2S.M_READY, rng.int(7, 255), 0, 0]),
   ];
   for (let i = 0; i < 255; i++) {
     cases.push({ kind: "bad_enum", phase: "post", buf: enumCases[i % enumCases.length](), expected: CLOSE.PROTO_ERR });

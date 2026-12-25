@@ -57,51 +57,7 @@ $pdo->exec('PRAGMA foreign_keys = ON');
 foreach (mt_to_sqlite(mt_migrations()) as $stmt) {
     $pdo->exec($stmt);
 }
-// Create neighborhoods/houses/house_stickers matching 0014_neighborhoods.sql with the 8-sticker closed whitelist.
-$pdo->exec("
-CREATE TABLE neighborhoods (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  class_id INTEGER NOT NULL,
-  seq INTEGER NOT NULL CHECK (seq >= 1),
-  layout_idx INTEGER NOT NULL DEFAULT 0 CHECK (layout_idx BETWEEN 0 AND 2),
-  name_key TEXT NOT NULL,
-  tree_lights INTEGER NOT NULL DEFAULT 0,
-  tree_goal INTEGER NOT NULL DEFAULT 20,
-  created_at TEXT NOT NULL,
-  UNIQUE (class_id, seq),
-  FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE CASCADE
-)");
-$pdo->exec("
-CREATE TABLE houses (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  neighborhood_id INTEGER NOT NULL,
-  lot_no INTEGER NOT NULL CHECK (lot_no BETWEEN 1 AND 30),
-  user_id INTEGER NOT NULL,
-  tier INTEGER NOT NULL DEFAULT 0,
-  colour TEXT NULL,
-  roof TEXT NULL,
-  theme TEXT NULL,
-  porch_json TEXT NULL CHECK (porch_json IS NULL OR json_valid(porch_json)),
-  jingle_json TEXT NULL CHECK (jingle_json IS NULL OR json_valid(jingle_json)),
-  moved_at TEXT NULL,
-  updated_at TEXT NOT NULL,
-  UNIQUE (neighborhood_id, lot_no),
-  UNIQUE (user_id),
-  FOREIGN KEY (neighborhood_id) REFERENCES neighborhoods (id) ON DELETE CASCADE,
-  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-)");
-$pdo->exec("
-CREATE TABLE house_stickers (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  house_id INTEGER NOT NULL,
-  giver_user_id INTEGER NOT NULL,
-  sticker TEXT NOT NULL CHECK (sticker IN ('snowflake','heart','star','cocoa','snowman','mitten','bell','sparkle')),
-  local_day TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  UNIQUE (house_id, giver_user_id, local_day),
-  FOREIGN KEY (house_id) REFERENCES houses (id) ON DELETE CASCADE,
-  FOREIGN KEY (giver_user_id) REFERENCES users (id) ON DELETE CASCADE
-)");
+// 0014_neighborhoods.sql is loaded above via mt_migrations(), including the 8-sticker closed whitelist.
 
 $now = '2027-01-15 15:00:00';
 $pdo->prepare("INSERT INTO users (id, public_id, google_sub, role, role_source, approval, display_name, email_hmac, created_at) VALUES (1, 'teacher00001', 'sub-t1', 'teacher', 'domain', 'approved', 'Teacher Example', ?, ?)")->execute([str_repeat('t', 32), $now]);

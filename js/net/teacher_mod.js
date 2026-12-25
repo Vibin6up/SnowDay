@@ -15,36 +15,49 @@
 
   var TRANSPARENCY_NOTE = "Your teacher can see who is playing and where";
 
+  var EVENT_SIG_PREFIX = "SD-EVT1";
+  var EVENT_SIG_PAYLOAD_BYTES = 27; // "SD-EVT1"(7) + nid(4) + k(1) + id(4) + seed(4) + t0(4) + dur(2) + arg(1) LE
+
+  // Canonical shared EVENT_KIND table (1..14) matching js/net/proto.js, server/rt/proto.js, and street_events.js.
+  // SEND_HOME aliases GO_HOME (6); slot 15 (KICK) is reserved within 0x8B's 1..15 range (relay kicks via BYE 4004).
   var EVENT_KIND = Object.freeze({
     SANTA: 1,
     SQUALL: 2,
-    EYES_UP: 10,
-    RELEASE: 11,
-    QUIET: 12,
-    UNQUIET: 13,
-    SEND_HOME: 14,
-    GATHER: 15,
-    KICK: 16
+    EYES_UP: 3,
+    RELEASE: 4,
+    GATHER: 5,
+    GO_HOME: 6,
+    SEND_HOME: 6,
+    TREE: 7,
+    QUIET: 8,
+    UNQUIET: 9,
+    AURORA: 10,
+    LANTERN_WALK: 11,
+    GROUP_SNOWMAN: 12,
+    GAME_ARROW: 13,
+    GOAL_FIREWORKS: 14,
+    KICK: 15
   });
 
   var KIND_TO_ACT = Object.freeze({
-    10: "eyes_up",
-    11: "release",
-    12: "quiet",
-    13: "unquiet",
-    14: "send_home",
-    15: "gather",
-    16: "kick"
+    3: "eyes_up",
+    4: "release",
+    5: "gather",
+    6: "send_home",
+    8: "quiet",
+    9: "unquiet",
+    15: "kick"
   });
 
   var ACT_TO_KIND = Object.freeze({
-    eyes_up: 10,
-    release: 11,
-    quiet: 12,
-    unquiet: 13,
-    send_home: 14,
-    gather: 15,
-    kick: 16
+    eyes_up: 3,
+    release: 4,
+    gather: 5,
+    send_home: 6,
+    go_home: 6,
+    quiet: 8,
+    unquiet: 9,
+    kick: 15
   });
 
   var MOD_ACTS = Object.freeze([
@@ -101,6 +114,24 @@
       return VIS_INVISIBLE;
     }
     return VIS_VISIBLE;
+  }
+
+  /** Canonical 27-byte HMAC-SHA256 input for 0x8B EVENT (shared with proto.js, relay, street_events.js, PHP). */
+  function buildEventSigPayload(ev) {
+    if (!ev || typeof ev !== "object") throw new TypeError("EVENT object required");
+    var k = Number.isInteger(ev.k) ? ev.k : (ACT_TO_KIND[ev.act] || 0);
+    if (k < 1 || k > 15) throw new RangeError("EVENT kind out of range");
+    var out = new Uint8Array(EVENT_SIG_PAYLOAD_BYTES);
+    var dv = new DataView(out.buffer);
+    for (var i = 0; i < 7; i++) out[i] = EVENT_SIG_PREFIX.charCodeAt(i);
+    dv.setUint32(7, (Number(ev.nid) || 0) >>> 0, true);
+    dv.setUint8(11, k & 0xFF);
+    dv.setUint32(12, (ev.id >>> 0), true);
+    dv.setUint32(16, (ev.seed >>> 0), true);
+    dv.setUint32(20, (ev.t0 >>> 0), true);
+    dv.setUint16(24, (ev.dur >>> 0) & 0xFFFF, true);
+    dv.setUint8(26, (ev.arg >>> 0) & 0xFF);
+    return out;
   }
 
   /** Parse a binary 0x8B EVENT frame (33 bytes little-endian: 1B op + 32B fields/sig). */
@@ -879,6 +910,8 @@
   SD.TeacherMod = Object.freeze({
     OP_EVENT: OP_EVENT,
     EVENT_FRAME_BYTES: EVENT_FRAME_BYTES,
+    EVENT_SIG_PREFIX: EVENT_SIG_PREFIX,
+    EVENT_SIG_PAYLOAD_BYTES: EVENT_SIG_PAYLOAD_BYTES,
     SIG_BYTES: SIG_BYTES,
     VIS_VISIBLE: VIS_VISIBLE,
     VIS_INVISIBLE: VIS_INVISIBLE,
@@ -889,6 +922,7 @@
     STAFF_HEIGHT_SCALE: STAFF_HEIGHT_SCALE,
     TRANSPARENCY_NOTE: TRANSPARENCY_NOTE,
     normalizeVis: normalizeVis,
+    buildEventSigPayload: buildEventSigPayload,
     parseEventFrame: parseEventFrame,
     encodeEventFrame: encodeEventFrame,
     validateModPayload: validateModPayload,

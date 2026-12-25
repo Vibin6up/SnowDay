@@ -8,6 +8,7 @@ export const PROTO_VERSION = 1;
 export const MAX_AUTH_FRAME_BYTES = 512;
 export const MAX_GAME_FRAME_BYTES = 64;
 export const MAX_ROOM_HARD = 40;
+export const MAX_ROOM = MAX_ROOM_HARD;
 export const POS_SCALE = 100; // int16 cm -> 100 cm per world unit
 export const SPEED_SCALE = 10; // uint8 tenths -> 0.1 u/s per step
 export const BOUNDS_X_UNITS = 112;
@@ -28,8 +29,10 @@ export const CLOSE = Object.freeze({
   ROOM_FULL: 4002,
   SUPERSEDED: 4003,
   STAFF_KICK: 4004,
+  KICKED: 4004,
   FLOOD: 4005,
   PROTO_ERR: 4006,
+  PROTO_ERROR: 4006,
   STALE_TICKET: 4007,
   RESTART: 4008,
   OLD_PROTO: 4009,
@@ -43,12 +46,16 @@ export const MOVE_FLAGS = Object.freeze({
   SIT: 1 << 4,
   MASK: 0x1f,
 });
+export const MOVE_FLAGS_MASK = MOVE_FLAGS.MASK;
 
 export const WELCOME_FLAGS = Object.freeze({
   FROZEN: 1 << 0,
+  VIS: 1 << 1,
   VIS_GHOST: 1 << 1,
   QUIET: 1 << 2,
+  MASK: 0x07,
 });
+export const WELCOME_FLAGS_MASK = WELCOME_FLAGS.MASK;
 
 export const ROLE = Object.freeze({
   STUDENT: 0,
@@ -85,27 +92,45 @@ export const MATCH_MODE = Object.freeze({
   TOSS: 0,
   COOP: 1,
 });
+export const LOBBY_MODE = MATCH_MODE;
 
 export const MATCH_PHASE = Object.freeze({
   IDLE: 0,
+  LOBBY: 0,
   BUILD: 1,
   ROUND1: 2,
   QBREAK: 3,
+  BREAK: 3,
   BONUS: 4,
   TOGETHER: 5,
+  END: 5,
   DONE: 6,
 });
 
+// Canonical shared EVENT_KIND table (1..14) matching js/net/proto.js, street_events.js, and teacher_mod.js.
+// Slot 15 (KICK) is reserved within 0x8B's 1..15 range for teacher_mod.js compatibility (relay kicks via BYE 4004).
 export const EVENT_KIND = Object.freeze({
   SANTA: 1,
   SQUALL: 2,
   EYES_UP: 3,
   RELEASE: 4,
-  QUIET: 5,
-  UNQUIET: 6,
-  GATHER: 7,
-  GO_HOME: 8,
+  GATHER: 5,
+  GO_HOME: 6,
+  TREE: 7,
+  QUIET: 8,
+  UNQUIET: 9,
+  AURORA: 10,
+  LANTERN_WALK: 11,
+  GROUP_SNOWMAN: 12,
+  GAME_ARROW: 13,
+  GOAL_FIREWORKS: 14,
+  KICK: 15,
 });
+
+export const EVENT_OP = 0x8b;
+export const EVENT_FRAME_BYTES = 33;
+export const EVENT_SIG_PREFIX = "SD-EVT1";
+export const EVENT_SIG_PAYLOAD_BYTES = 27; // "SD-EVT1"(7) + nid(4) + k(1) + id(4) + seed(4) + t0(4) + dur(2) + arg(1) LE
 
 export const OP_C2S = Object.freeze({
   HELLO: 0x00,
@@ -150,6 +175,51 @@ export const OP_S2C = Object.freeze({
   M_BOT: 0xa4,
   M_READY: 0xa5,
   M_QPROG: 0xa6,
+});
+
+export const OP = Object.freeze({
+  // Client -> Server
+  HELLO: 0x00,
+  MOVE: 0x01,
+  EMOTE: 0x02,
+  STATE: 0x03,
+  PING: 0x04,
+  ACT: 0x05,
+  CHANGED: 0x06,
+  SUB: 0x07,
+  THROW: 0x08,
+  TICKET: 0x09,
+  LOBBY: 0x10,
+  M_STATE: 0x20,
+  M_THROW: 0x21,
+  M_HIT: 0x22,
+  M_BLOCK: 0x23,
+  M_BOT: 0x24,
+  M_READY: 0x25,
+  M_QPROG: 0x26,
+  // Server -> Client
+  WELCOME: 0x80,
+  SNAP: 0x81,
+  S_EMOTE: 0x82,
+  S_STATE: 0x83,
+  PONG: 0x84,
+  S_ACT: 0x85,
+  S_CHANGED: 0x86,
+  S_THROW: 0x88,
+  JOIN: 0x89,
+  LEAVE: 0x8a,
+  EVENT: 0x8b,
+  S_LOBBY: 0x8c,
+  BYE: 0x8d,
+  FULL: 0x8d,
+  M_PHASE: 0x8e,
+  S_M_STATE: 0xa0,
+  S_M_THROW: 0xa1,
+  S_M_HIT: 0xa2,
+  S_M_BLOCK: 0xa3,
+  S_M_BOT: 0xa4,
+  S_M_READY: 0xa5,
+  S_M_QPROG: 0xa6,
 });
 
 /**
@@ -248,8 +318,8 @@ export const C2S_SCHEMA = Object.freeze({
     bytes: 3,
     match: true,
     fields: [
+      { name: "x", type: "i8" },
       { name: "flags", type: "u8" },
-      { name: "fort", type: "u8", min: 0, max: 3 },
     ],
   },
   [OP_C2S.M_THROW]: {
@@ -257,11 +327,12 @@ export const C2S_SCHEMA = Object.freeze({
     bytes: 8,
     match: true,
     fields: [
-      { name: "x", type: "i16" },
-      { name: "z", type: "i16" },
-      { name: "yaw", type: "u8" },
-      { name: "power", type: "u8" },
-      { name: "arc", type: "u8" },
+      { name: "id", type: "u8" },
+      { name: "t", type: "u16" },
+      { name: "fromX", type: "i8" },
+      { name: "toX", type: "i8" },
+      { name: "toY", type: "u8" },
+      { name: "toZFlags", type: "u8" },
     ],
   },
   [OP_C2S.M_HIT]: {
@@ -269,10 +340,10 @@ export const C2S_SCHEMA = Object.freeze({
     bytes: 5,
     match: true,
     fields: [
-      { name: "attacker", type: "u8" },
-      { name: "seq", type: "u8" },
-      { name: "hp", type: "u8", min: 0, max: 10 },
-      { name: "shield", type: "u8", min: 0, max: 10 },
+      { name: "throwId", type: "u8" },
+      { name: "thrower", type: "u8" },
+      { name: "what", type: "u8", min: 0, max: 3 },
+      { name: "cell", type: "u8" },
     ],
   },
   [OP_C2S.M_BLOCK]: {
@@ -280,9 +351,9 @@ export const C2S_SCHEMA = Object.freeze({
     bytes: 4,
     match: true,
     fields: [
-      { name: "attacker", type: "u8" },
-      { name: "seq", type: "u8" },
-      { name: "kind", type: "u8", min: 0, max: 3 },
+      { name: "col", type: "u8" },
+      { name: "row", type: "u8" },
+      { name: "hp", type: "u8" },
     ],
   },
   [OP_C2S.M_BOT]: {
@@ -290,9 +361,9 @@ export const C2S_SCHEMA = Object.freeze({
     bytes: 4,
     match: true,
     fields: [
-      { name: "botId", type: "u8" },
-      { name: "action", type: "u8", min: 0, max: 15 },
-      { name: "arg", type: "u8" },
+      { name: "buddy", type: "u8" },
+      { name: "x", type: "i8" },
+      { name: "flags", type: "u8" },
     ],
   },
   [OP_C2S.M_READY]: {
@@ -300,9 +371,9 @@ export const C2S_SCHEMA = Object.freeze({
     bytes: 4,
     match: true,
     fields: [
-      { name: "ready", type: "u8", min: 0, max: 1 },
-      { name: "calm", type: "u8", min: 0, max: 1 },
-      { name: "modePref", type: "u8", min: 0, max: 1 },
+      { name: "phase", type: "u8", min: 0, max: 6 },
+      { name: "a", type: "u8" },
+      { name: "b", type: "u8" },
     ],
   },
   [OP_C2S.M_QPROG]: {
@@ -310,13 +381,13 @@ export const C2S_SCHEMA = Object.freeze({
     bytes: 3,
     match: true,
     fields: [
-      { name: "done", type: "u8", min: 0, max: 1 },
-      { name: "total", type: "u8", min: 0, max: 50 },
+      { name: "answered", type: "u8" },
+      { name: "of", type: "u8" },
     ],
   },
 });
 
-const INT_TYPES = Object.freeze({ u8: 1, i16: 2, u16: 2, u32: 4 });
+const INT_TYPES = Object.freeze({ u8: 1, i8: 1, i16: 2, u16: 2, u32: 4 });
 
 /**
  * Self-check enforcing the spec's zero-text / fixed-integer gameplay invariant.
@@ -343,29 +414,44 @@ export function assertNoTextSchema() {
   return true;
 }
 
+const UID_RE = /^[A-Za-z0-9_-]{1,12}$/;
+
+function isUidByte(c) {
+  return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 45 || c === 95;
+}
+
 export function encodeUid12(uid) {
   const out = Buffer.alloc(UID_LEN, 0);
-  if (typeof uid !== "string" || uid.length === 0 || uid.length > UID_LEN) {
-    throw new Error("uid must be 1..12 ASCII chars");
+  if (typeof uid !== "string" || !UID_RE.test(uid)) {
+    throw new Error("uid must be 1..12 chars in [A-Za-z0-9_-]");
   }
   for (let i = 0; i < uid.length; i++) {
-    const code = uid.charCodeAt(i);
-    if (code < 0x21 || code > 0x7e) {
-      throw new Error("uid contains non-printable ASCII");
-    }
-    out[i] = code;
+    out[i] = uid.charCodeAt(i);
   }
   return out;
 }
 
 export function decodeUid12(buf, offset = 0) {
-  let end = offset + UID_LEN;
-  while (end > offset && buf[end - 1] === 0) end--;
-  return buf.toString("ascii", offset, end);
+  let s = "";
+  let ended = false;
+  for (let i = 0; i < UID_LEN; i++) {
+    const c = buf[offset + i];
+    if (c === 0) {
+      ended = true;
+      continue;
+    }
+    if (ended || !isUidByte(c)) {
+      throw new Error("invalid uid byte");
+    }
+    s += String.fromCharCode(c);
+  }
+  if (!s.length) throw new Error("empty uid");
+  return s;
 }
 
 function readInt(buf, offset, type) {
   if (type === "u8") return buf.readUInt8(offset);
+  if (type === "i8") return buf.readInt8(offset);
   if (type === "i16") return buf.readInt16LE(offset);
   if (type === "u16") return buf.readUInt16LE(offset);
   if (type === "u32") return buf.readUInt32LE(offset);
@@ -375,6 +461,10 @@ function readInt(buf, offset, type) {
 function writeInt(buf, offset, type, val) {
   if (type === "u8") {
     buf.writeUInt8(val & 0xff, offset);
+    return 1;
+  }
+  if (type === "i8") {
+    buf.writeInt8(val | 0, offset);
     return 1;
   }
   if (type === "i16") {
@@ -390,6 +480,53 @@ function writeInt(buf, offset, type, val) {
     return 4;
   }
   throw new Error(`Unsupported type: ${type}`);
+}
+
+export function buildEventSigPayload(ev) {
+  if (!ev || typeof ev !== "object") throw new Error("event must be object");
+  const out = Buffer.allocUnsafe(EVENT_SIG_PAYLOAD_BYTES);
+  out.write(EVENT_SIG_PREFIX, 0, 7, "ascii");
+  out.writeUInt32LE((Number(ev.nid) || 0) >>> 0, 7);
+  out.writeUInt8((Number(ev.k) || 0) & 0xff, 11);
+  out.writeUInt32LE((Number(ev.id) || 0) >>> 0, 12);
+  out.writeUInt32LE((Number(ev.seed) || 0) >>> 0, 16);
+  out.writeUInt32LE((Number(ev.t0) || 0) >>> 0, 20);
+  out.writeUInt16LE((Number(ev.dur) || 0) & 0xffff, 24);
+  out.writeUInt8((Number(ev.arg) || 0) & 0xff, 26);
+  return out;
+}
+
+export function encodeBatch(frames) {
+  if (!Array.isArray(frames)) throw new Error("frames must be array");
+  let total = 0;
+  for (const f of frames) total += 2 + f.length;
+  const out = Buffer.allocUnsafe(total);
+  let off = 0;
+  for (const f of frames) {
+    out.writeUInt16LE(f.length, off);
+    off += 2;
+    Buffer.from(f).copy(out, off);
+    off += f.length;
+  }
+  return out;
+}
+
+export function decodeBatch(input) {
+  if (typeof input === "string" || !(input instanceof Uint8Array)) {
+    throw new Error("batch must be binary");
+  }
+  const buf = Buffer.isBuffer(input) ? input : Buffer.from(input.buffer, input.byteOffset, input.byteLength);
+  const frames = [];
+  let off = 0;
+  while (off < buf.length) {
+    if (off + 2 > buf.length) throw new Error("truncated_len");
+    const len = buf.readUInt16LE(off);
+    off += 2;
+    if (len === 0 || off + len > buf.length) throw new Error("bad_batch_len");
+    frames.push(Buffer.from(buf.subarray(off, off + len)));
+    off += len;
+  }
+  return frames;
 }
 
 /**
@@ -700,58 +837,64 @@ export function encodeMPhase({ phase, startsAt, endsAt, bonusS = 0, mode = 0, ro
 export function encodeMatchRelay(c2sFrame, slot) {
   const op = c2sFrame.op;
   if (op === OP_C2S.M_STATE) {
-    return Buffer.from([OP_S2C.M_STATE, slot & 0xff, c2sFrame.flags & 0xff, c2sFrame.fort & 0xff]);
+    const buf = Buffer.allocUnsafe(4);
+    buf.writeUInt8(OP_S2C.M_STATE, 0);
+    buf.writeUInt8(slot & 0xff, 1);
+    buf.writeInt8(c2sFrame.x | 0, 2);
+    buf.writeUInt8(c2sFrame.flags & 0xff, 3);
+    return buf;
   }
   if (op === OP_C2S.M_THROW) {
     const buf = Buffer.allocUnsafe(9);
     buf.writeUInt8(OP_S2C.M_THROW, 0);
     buf.writeUInt8(slot & 0xff, 1);
-    buf.writeInt16LE(c2sFrame.x | 0, 2);
-    buf.writeInt16LE(c2sFrame.z | 0, 4);
-    buf.writeUInt8(c2sFrame.yaw & 0xff, 6);
-    buf.writeUInt8(c2sFrame.power & 0xff, 7);
-    buf.writeUInt8(c2sFrame.arc & 0xff, 8);
+    buf.writeUInt8(c2sFrame.id & 0xff, 2);
+    buf.writeUInt16LE(c2sFrame.t & 0xffff, 3);
+    buf.writeInt8(c2sFrame.fromX | 0, 5);
+    buf.writeInt8(c2sFrame.toX | 0, 6);
+    buf.writeUInt8(c2sFrame.toY & 0xff, 7);
+    buf.writeUInt8(c2sFrame.toZFlags & 0xff, 8);
     return buf;
   }
   if (op === OP_C2S.M_HIT) {
     return Buffer.from([
       OP_S2C.M_HIT,
       slot & 0xff,
-      c2sFrame.attacker & 0xff,
-      c2sFrame.seq & 0xff,
-      c2sFrame.hp & 0xff,
-      c2sFrame.shield & 0xff,
+      c2sFrame.throwId & 0xff,
+      c2sFrame.thrower & 0xff,
+      c2sFrame.what & 0xff,
+      c2sFrame.cell & 0xff,
     ]);
   }
   if (op === OP_C2S.M_BLOCK) {
     return Buffer.from([
       OP_S2C.M_BLOCK,
       slot & 0xff,
-      c2sFrame.attacker & 0xff,
-      c2sFrame.seq & 0xff,
-      c2sFrame.kind & 0xff,
+      c2sFrame.col & 0xff,
+      c2sFrame.row & 0xff,
+      c2sFrame.hp & 0xff,
     ]);
   }
   if (op === OP_C2S.M_BOT) {
-    return Buffer.from([
-      OP_S2C.M_BOT,
-      slot & 0xff,
-      c2sFrame.botId & 0xff,
-      c2sFrame.action & 0xff,
-      c2sFrame.arg & 0xff,
-    ]);
+    const buf = Buffer.allocUnsafe(5);
+    buf.writeUInt8(OP_S2C.M_BOT, 0);
+    buf.writeUInt8(slot & 0xff, 1);
+    buf.writeUInt8(c2sFrame.buddy & 0xff, 2);
+    buf.writeInt8(c2sFrame.x | 0, 3);
+    buf.writeUInt8(c2sFrame.flags & 0xff, 4);
+    return buf;
   }
   if (op === OP_C2S.M_READY) {
     return Buffer.from([
       OP_S2C.M_READY,
       slot & 0xff,
-      c2sFrame.ready & 0xff,
-      c2sFrame.calm & 0xff,
-      c2sFrame.modePref & 0xff,
+      c2sFrame.phase & 0xff,
+      c2sFrame.a & 0xff,
+      c2sFrame.b & 0xff,
     ]);
   }
   if (op === OP_C2S.M_QPROG) {
-    return Buffer.from([OP_S2C.M_QPROG, slot & 0xff, c2sFrame.done & 0xff, c2sFrame.total & 0xff]);
+    return Buffer.from([OP_S2C.M_QPROG, slot & 0xff, c2sFrame.answered & 0xff, c2sFrame.of & 0xff]);
   }
   throw new Error(`Unsupported match op: 0x${op.toString(16)}`);
 }
@@ -890,55 +1033,94 @@ export function decodeServerFrame(raw) {
     return {
       op,
       slot: buf.readUInt8(1),
-      attacker: buf.readUInt8(2),
-      seq: buf.readUInt8(3),
-      hp: buf.readUInt8(4),
-      shield: buf.readUInt8(5),
+      throwId: buf.readUInt8(2),
+      thrower: buf.readUInt8(3),
+      what: buf.readUInt8(4),
+      cell: buf.readUInt8(5),
     };
   }
   if (op === OP_S2C.M_THROW) {
+    const toZFlags = buf.readUInt8(8);
+    const rawZ = toZFlags & 0x7f;
     return {
       op,
       slot: buf.readUInt8(1),
-      x: buf.readInt16LE(2),
-      z: buf.readInt16LE(4),
-      yaw: buf.readUInt8(6),
-      power: buf.readUInt8(7),
-      arc: buf.readUInt8(8),
+      id: buf.readUInt8(2),
+      t: buf.readUInt16LE(3),
+      fromX: buf.readInt8(5),
+      toX: buf.readInt8(6),
+      toY: buf.readUInt8(7),
+      toZFlags,
+      toZ: rawZ >= 64 ? rawZ - 128 : rawZ,
+      mega: (toZFlags & 0x80) !== 0 ? 1 : 0,
     };
   }
   if (op === OP_S2C.M_STATE) {
-    return { op, slot: buf.readUInt8(1), flags: buf.readUInt8(2), fort: buf.readUInt8(3) };
+    return { op, slot: buf.readUInt8(1), x: buf.readInt8(2), flags: buf.readUInt8(3) };
   }
   if (op === OP_S2C.M_BLOCK) {
     return {
       op,
       slot: buf.readUInt8(1),
-      attacker: buf.readUInt8(2),
-      seq: buf.readUInt8(3),
-      kind: buf.readUInt8(4),
+      col: buf.readUInt8(2),
+      row: buf.readUInt8(3),
+      hp: buf.readUInt8(4),
     };
   }
   if (op === OP_S2C.M_BOT) {
     return {
       op,
       slot: buf.readUInt8(1),
-      botId: buf.readUInt8(2),
-      action: buf.readUInt8(3),
-      arg: buf.readUInt8(4),
+      buddy: buf.readUInt8(2),
+      x: buf.readInt8(3),
+      flags: buf.readUInt8(4),
     };
   }
   if (op === OP_S2C.M_READY) {
     return {
       op,
       slot: buf.readUInt8(1),
-      ready: buf.readUInt8(2),
-      calm: buf.readUInt8(3),
-      modePref: buf.readUInt8(4),
+      phase: buf.readUInt8(2),
+      a: buf.readUInt8(3),
+      b: buf.readUInt8(4),
     };
   }
   if (op === OP_S2C.M_QPROG) {
-    return { op, slot: buf.readUInt8(1), done: buf.readUInt8(2), total: buf.readUInt8(3) };
+    return { op, slot: buf.readUInt8(1), answered: buf.readUInt8(2), of: buf.readUInt8(3) };
   }
   throw new Error(`Unknown S2C op: 0x${op.toString(16)}`);
+}
+
+// Thin aliases matching js/net/proto.js
+export function encode(opOrName, msg = {}) {
+  const op = typeof opOrName === "number" ? opOrName : OP[opOrName];
+  if (op === undefined) throw new Error(`Unknown op: ${String(opOrName)}`);
+  if (C2S_SCHEMA[op]) return encodeClientFrame(op, msg);
+  if (op === OP_S2C.WELCOME) return encodeWelcome(msg);
+  if (op === OP_S2C.SNAP) return encodeSnap(msg.tick ?? 0, msg.ents ?? []);
+  if (op === OP_S2C.EMOTE) return encodeEmoteRelay(msg.slot, msg.emote, msg.tick ?? 0);
+  if (op === OP_S2C.STATE) return encodeStateRelay(msg.slot, msg.state, msg.detail ?? 0, msg.tick ?? 0);
+  if (op === OP_S2C.PONG) return encodePong(msg.tClient, msg.serverMs);
+  if (op === OP_S2C.ACT) return encodeActRelay(msg.from ?? msg.slot, msg.action, msg.target ?? 0, msg.arg ?? 0, msg.tick ?? 0);
+  if (op === OP_S2C.CHANGED) return encodeChangedRelay(msg.slot, msg.what, msg.rev ?? 0);
+  if (op === OP_S2C.THROW) return encodeThrowRelay(msg.slot, msg.x, msg.z, msg.tick ?? 0);
+  if (op === OP_S2C.JOIN) return encodeJoin(msg);
+  if (op === OP_S2C.LEAVE) return encodeLeave(msg.slot, msg.why);
+  if (op === OP_S2C.EVENT) return encodeEvent(msg);
+  if (op === OP_S2C.LOBBY) return encodeLobby(msg);
+  if (op === OP_S2C.BYE) return encodeBye(msg.code, msg.retryIn ?? 0);
+  if (op === OP_S2C.M_PHASE) return encodeMPhase(msg);
+  if (op >= OP_S2C.M_STATE && op <= OP_S2C.M_QPROG) {
+    return encodeMatchRelay({ ...msg, op: op - 0x80 }, msg.slot);
+  }
+  throw new Error(`Unsupported op: 0x${op.toString(16)}`);
+}
+
+export function decode(raw) {
+  const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
+  if (buf.length < 1) throw new Error("Empty frame");
+  if (buf[0] >= 0x80) return decodeServerFrame(buf);
+  const res = decodeClientFrame(buf);
+  if (!res.ok) throw new Error(res.reason);
+  return res.frame;
 }

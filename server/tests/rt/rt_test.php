@@ -238,18 +238,27 @@ $h1 = $m2['house']['id'];
 $ownErr = caught_api(fn () => Neighborhoods::leaveSticker($db, 1, $h1, 101, 'star', '2027-01-15', $now));
 mt_ok($ownErr !== null && $ownErr->status === 422 && $ownErr->errorCode === 'own_house', 'cannot leave sticker on own house');
 $badErr = caught_api(fn () => Neighborhoods::leaveSticker($db, 1, $h1, 102, 'poop', '2027-01-15', $now));
-mt_ok($badErr !== null && $badErr->status === 422, 'rejects sticker outside closed 4-sticker list');
+mt_ok($badErr !== null && $badErr->status === 422, 'rejects sticker outside closed 8-sticker list');
+$treeErr = caught_api(fn () => Neighborhoods::leaveSticker($db, 1, $h1, 102, 'tree', '2027-01-15', $now));
+mt_ok($treeErr !== null && $treeErr->status === 422, 'rejects removed tree sticker');
 $st1 = Neighborhoods::leaveSticker($db, 1, $h1, 102, 'snowflake', '2027-01-15', $now);
 mt_same('snowflake', $st1['sticker'], 'neighbor leaves snowflake sticker');
 $capErr = caught_api(fn () => Neighborhoods::leaveSticker($db, 1, $h1, 102, 'star', '2027-01-15', $now));
 mt_ok($capErr !== null && $capErr->status === 429 && $capErr->errorCode === 'sticker_limit', 'second sticker same giver/house/day returns 429');
 $st2 = Neighborhoods::leaveSticker($db, 1, $h1, 102, 'star', '2027-01-16', $now);
 mt_same('star', $st2['sticker'], 'same giver can leave sticker next school day');
-$st3 = Neighborhoods::leaveSticker($db, 1, $h1, 103, 'tree', '2027-01-15', $now);
+$st3 = Neighborhoods::leaveSticker($db, 1, $h1, 103, 'heart', '2027-01-15', $now);
 $ownerView = Neighborhoods::listStickersForOwner($db, 1, 101);
 mt_same(3, $ownerView['total'], 'owner sees all 3 stickers');
-mt_same(['snowflake' => 1, 'star' => 1, 'tree' => 1, 'snowman' => 0], $ownerView['counts'], 'owner counts match');
+mt_same(
+    ['snowflake' => 1, 'heart' => 1, 'star' => 1, 'cocoa' => 0, 'snowman' => 0, 'mitten' => 0, 'bell' => 0, 'sparkle' => 0],
+    $ownerView['counts'],
+    'owner counts match'
+);
 mt_ok(!isset($after['street']['lots'][0]['house']['sticker_count']), 'public street payload omits private sticker counts');
+
+$phpSig = TicketSigner::signEventSig('test_only_hmac_placeholder_0123456789', 7, 3, 42, 1337, 1700000000, 180, 2);
+mt_same(16, strlen($phpSig), 'TicketSigner::signEventSig emits 16-byte truncated HMAC-SHA256');
 
 echo "- RtCalls flag gating & controller responses\n";
 $app = make_app($pdo, $cfg);

@@ -457,14 +457,15 @@ describe("Snow Day RT relay", () => {
     match.advance(nowMs);
     assert.equal(match.getState().phase, MATCH_PHASE.ROUND1);
     events.length = 0;
-    assert.equal(match.handleMatchFrame(p1, { op: OP_C2S.M_HIT, attacker: p2.slot, seq: 1, hp: 9, shield: 0 }, nowMs), true);
-    assert.equal(match.handleMatchFrame(p1, { op: OP_C2S.M_HIT, attacker: p2.slot, seq: 2, hp: 8, shield: 0 }, nowMs + 1000), true);
-    assert.equal(match.handleMatchFrame(p1, { op: OP_C2S.M_HIT, attacker: p2.slot, seq: 3, hp: 7, shield: 0 }, nowMs + 2000), true);
+    assert.equal(match.handleMatchFrame(p1, { op: OP_C2S.M_HIT, throwId: 1, thrower: p2.slot, what: 0, cell: 0 }, nowMs), true);
+    assert.equal(match.handleMatchFrame(p1, { op: OP_C2S.M_HIT, throwId: 2, thrower: p2.slot, what: 0, cell: 0 }, nowMs + 1000), true);
+    assert.equal(match.handleMatchFrame(p1, { op: OP_C2S.M_HIT, throwId: 3, thrower: p2.slot, what: 0, cell: 0 }, nowMs + 2000), true);
     const hits = events.filter((e) => e.op === OP_S2C.M_HIT);
     assert.equal(hits.length, 3);
-    assert.equal(hits[2].shield, 4); // 4 s shield granted on 3rd hit
-    // 4th hit while shielded is dropped
-    assert.equal(match.handleMatchFrame(p1, { op: OP_C2S.M_HIT, attacker: p2.slot, seq: 4, hp: 6, shield: 0 }, nowMs + 3000), false);
+    assert.equal(hits[2].thrower, p2.slot);
+    assert.equal(hits[2].what, 0);
+    // 4th hit while shielded (4 s after 3rd hit) is dropped
+    assert.equal(match.handleMatchFrame(p1, { op: OP_C2S.M_HIT, throwId: 4, thrower: p2.slot, what: 0, cell: 0 }, nowMs + 3000), false);
 
     // Advance through QBREAK -> BONUS -> TOGETHER -> IDLE
     nowMs += 60_000;
@@ -472,8 +473,8 @@ describe("Snow Day RT relay", () => {
     assert.equal(match.getState().phase, MATCH_PHASE.QBREAK);
     match.recordQuestionShare("p1", 0.5, false);
     match.recordQuestionShare("p2", 0.0, true); // untimed omitted
-    match.handleMatchFrame(p1, { op: OP_C2S.M_QPROG, done: 1, total: 3 }, nowMs);
-    match.handleMatchFrame(p2, { op: OP_C2S.M_QPROG, done: 1, total: 3 }, nowMs);
+    match.handleMatchFrame(p1, { op: OP_C2S.M_QPROG, answered: 3, of: 3 }, nowMs);
+    match.handleMatchFrame(p2, { op: OP_C2S.M_QPROG, answered: 3, of: 3 }, nowMs);
     assert.equal(match.getState().phase, MATCH_PHASE.BONUS);
     assert.equal(match.getState().bonusS, 60);
 

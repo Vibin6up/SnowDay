@@ -47,7 +47,7 @@ CREATE TABLE house_stickers (
   id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   house_id      INT UNSIGNED NOT NULL,
   giver_user_id INT UNSIGNED NOT NULL,
-  sticker       ENUM('snowflake','star','tree','snowman') NOT NULL,
+  sticker       ENUM('snowflake','heart','star','cocoa','snowman','mitten','bell','sparkle') NOT NULL,
   local_day     DATE NOT NULL,
   created_at    DATETIME NOT NULL,
   PRIMARY KEY (id),

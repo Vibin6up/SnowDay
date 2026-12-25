@@ -1,31 +1,63 @@
 /**
- * Multiplayer wire-protocol reconciliation & loopback E2E test suite.
- * Reads sibling worktrees strictly read-only:
- *   - wt-mp-proto-live/js/net/proto.js
- *   - wt-mp-relay/server/rt/{proto,index,ticket,poll}.js
- *   - wt-mp-shared-events/js/net/street_events.js
+ * Multiplayer canonical wire-protocol reconciliation & loopback E2E test suite.
+ * Imports strictly from this unified worktree (zero sibling worktree references):
+ *   - js/net/proto.js
+ *   - js/net/street_events.js
+ *   - js/net/teacher_mod.js
+ *   - js/net/session.js
+ *   - server/rt/{proto,index,ticket,poll,ws_server}.js
  */
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
 import http from "node:http";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const AGENT_TMP = path.resolve(HERE, "../..");
-const CLIENT_PROTO_PATH = path.join(AGENT_TMP, "wt-mp-proto-live/js/net/proto.js");
-const RELAY_DIR = path.join(AGENT_TMP, "wt-mp-relay/server/rt");
-const EVENTS_PATH = path.join(AGENT_TMP, "wt-mp-shared-events/js/net/street_events.js");
+const REPO_ROOT = path.resolve(HERE, "..");
+const CLIENT_PROTO_PATH = path.join(REPO_ROOT, "js/net/proto.js");
+const EVENTS_PATH = path.join(REPO_ROOT, "js/net/street_events.js");
+const TEACHER_MOD_PATH = path.join(REPO_ROOT, "js/net/teacher_mod.js");
+const SESSION_PATH = path.join(REPO_ROOT, "js/net/session.js");
+const RELAY_DIR = path.join(REPO_ROOT, "server/rt");
+const TICKET_SIGNER_PHP = path.join(REPO_ROOT, "server/src/Rt/TicketSigner.php");
 
 const require = createRequire(import.meta.url);
 const ClientProto = require(CLIENT_PROTO_PATH);
 const StreetEvents = require(EVENTS_PATH);
+const Session = require(SESSION_PATH);
 const RelayProto = await import(pathToFileURL(path.join(RELAY_DIR, "proto.js")).href);
 const { createRelayServer, signInternalRequest } = await import(pathToFileURL(path.join(RELAY_DIR, "index.js")).href);
-const { signTicket } = await import(pathToFileURL(path.join(RELAY_DIR, "ticket.js")).href);
+const { makeEventSignature, signTicket } = await import(pathToFileURL(path.join(RELAY_DIR, "ticket.js")).href);
 const RelayPoll = await import(pathToFileURL(path.join(RELAY_DIR, "poll.js")).href);
+const { resolveClientIp } = await import(pathToFileURL(path.join(RELAY_DIR, "ws_server.js")).href);
+
+// Load classic IIFE teacher_mod.js into a sandboxed window.SD global for verification.
+import fs from "node:fs";
+import vm from "node:vm";
+const teacherModWin = { SD: {} };
+vm.runInNewContext(fs.readFileSync(TEACHER_MOD_PATH, "utf8"), {
+  window: teacherModWin,
+  Uint8Array,
+  DataView,
+  ArrayBuffer,
+  Set,
+  Map,
+  Date,
+  Object,
+  Number,
+  String,
+  Boolean,
+  Math,
+  Error,
+  TypeError,
+  RangeError,
+  JSON,
+});
+const TeacherMod = teacherModWin.SD.TeacherMod;
 
 const TEST_ORIGIN = "https://play.school.example";
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -220,7 +252,7 @@ test("no-text/no-string invariant and little-endian encoding (client + relay)", 
   assert.equal(RelayProto.assertNoTextSchema(), true);
 
   const intTypesClient = new Set(["u8", "i8", "u16", "i16", "u32"]);
-  const intTypesRelay = new Set(["u8", "i16", "u16", "u32"]);
+  const intTypesRelay = new Set(["u8", "i8", "i16", "u16", "u32"]);
 
   for (const s of ClientProto.SCHEMA_LIST) {
     if (s.dir !== "cs" || s.authOnly) continue;
@@ -257,11 +289,10 @@ test("no-text/no-string invariant and little-endian encoding (client + relay)", 
   assert.equal(RelayProto.decodeClientFrame(Buffer.from([0xfe])).ok, false);
 });
 
-test("wire reconciliation matrix: client proto vs relay proto vs street_events 0x8B", (t) => {
+test("canonical wire unification: 0 wire deltas across client, relay, street_events, teacher_mod, session, and PHP", (t) => {
   const deltas = [];
-  const rec = (area, item, status, detail) => deltas.push({ area, item, status, detail });
 
-  // --- C->S opcodes & byte lengths ---
+  // --- C->S opcodes & byte lengths (0x00..0x26, zero field deltas) ---
   const c2sSamples = {
     0x00: { v: 1, sub: 1, vis: 0, resume: new Uint8Array(16), ticket: new Uint8Array(32) },
     0x01: { x: 120, z: -340, yaw: 42, flags: 1, speed: 50 },
@@ -274,6 +305,13 @@ test("wire reconciliation matrix: client proto vs relay proto vs street_events 0
     0x08: { x: 500, z: -200 },
     0x09: { vis: 1, ticket: new Uint8Array(32) },
     0x10: { action: 2 },
+    0x20: { x: -17, flags: 5 },
+    0x21: { id: 9, t: 1234, fromX: -12, toX: 15, toY: 42, toZFlags: 0xdf },
+    0x22: { throwId: 9, thrower: 2, what: 0, cell: 12 },
+    0x23: { col: 3, row: 1, hp: 2 },
+    0x24: { buddy: 1, x: 44, flags: 3 },
+    0x25: { phase: 6, a: 1, b: 1 },
+    0x26: { answered: 4, of: 5 },
   };
   for (const [opStr, msg] of Object.entries(c2sSamples)) {
     const op = Number(opStr);
@@ -284,137 +322,183 @@ test("wire reconciliation matrix: client proto vs relay proto vs street_events 0
     assert.equal(rDec.ok, true, `relay rejected client 0x${op.toString(16)}`);
     const cDec = ClientProto.decodeRaw(rBuf);
     assert.equal(cDec.op, op);
+    if (op >= 0x20 && op <= 0x26) {
+      const cSpec = ClientProto.SCHEMA[op];
+      const rSpec = RelayProto.C2S_SCHEMA[op];
+      const cFields = cSpec.fields.map((f) => `${f.name}:${f.type}`).join(",");
+      const rFields = rSpec.fields.map((f) => `${f.name}:${f.type}`).join(",");
+      assert.equal(cFields, rFields, `match C2S 0x${op.toString(16)} field layout mismatch`);
+    }
   }
 
-  // Match C->S ops: byte lengths match, field semantics diverge
-  for (const op of [0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26]) {
-    const cSpec = ClientProto.SCHEMA[op];
-    const rSpec = RelayProto.C2S_SCHEMA[op];
-    assert.equal(cSpec.bytes, rSpec.bytes, `match C2S 0x${op.toString(16)} length delta`);
-    const cFields = cSpec.fields.map((f) => `${f.name}:${f.type}`).join(",");
-    const rFields = rSpec.fields.map((f) => `${f.name}:${f.type}`).join(",");
-    assert.notEqual(cFields, rFields, `expected field delta on 0x${op.toString(16)}`);
-    rec("C->S match", `0x${op.toString(16)} ${cSpec.name}`, "FIELD_DELTA", `${cSpec.bytes}B | client(${cFields}) vs relay(${rFields})`);
-  }
-
-  // --- S->C opcodes & byte lengths ---
+  // --- S->C opcodes & byte lengths (0x80..0x8E and 0xA0..0xA6) ---
   const key16 = new Uint8Array(16).fill(0xab);
   const sig16 = new Uint8Array(16).fill(0xcd);
   const person = { slot: 1, uid: "abc123", role: 0, st: 0, d: 2, x: 100, z: -200, yaw: 12, f: 1, home: 3 };
 
-  const matchingS2C = [
-    ["WELCOME", RelayProto.encodeWelcome({ you: 1, room: 7, tick: 9, now: 1000, hz: 10, cap: 10, flags: 0x03, key: key16, people: [person] })],
+  const allS2C = [
+    ["WELCOME", RelayProto.encodeWelcome({ you: 1, room: 7, tick: 9, now: 1000, hz: 10, cap: 10, flags: 0x07, key: key16, people: [person] })],
     ["SNAP", RelayProto.encodeSnap(9, [{ slot: 1, x: 100, z: -200, yaw: 12, flags: 1, speed: 50 }])],
     ["EMOTE", RelayProto.encodeEmoteRelay(1, 3, 9)],
+    ["STATE", RelayProto.encodeStateRelay(1, 2, 3, 99)],
     ["PONG", RelayProto.encodePong(1234, 567890)],
+    ["ACT", RelayProto.encodeActRelay(1, 2, 3, 4, 99)],
     ["CHANGED", RelayProto.encodeChangedRelay(1, 2, 44)],
     ["THROW", RelayProto.encodeThrowRelay(1, 100, -200, 9)],
     ["JOIN", RelayProto.encodeJoin(person)],
     ["LEAVE", RelayProto.encodeLeave(1, 0)],
-    ["EVENT", RelayProto.encodeEvent({ k: 1, id: 10, seed: 20, t0: 30, dur: 40, arg: 2, sig: sig16 })],
+    ["EVENT", RelayProto.encodeEvent({ k: 3, id: 10, seed: 20, t0: 30, dur: 40, arg: 2, sig: sig16 })],
     ["LOBBY", RelayProto.encodeLobby({ open: true, mode: 1, startsAt: 99, slots: [0, 1, 0xff, 0xff] })],
     ["BYE", RelayProto.encodeBye(4001, 5)],
-    ["M_PHASE", RelayProto.encodeMPhase({ phase: 5, startsAt: 10, endsAt: 20, bonusS: 30, mode: 1, roster: [{ slot: 1, side: 0 }] })],
+    ["M_PHASE", RelayProto.encodeMPhase({ phase: RelayProto.MATCH_PHASE.DONE, startsAt: 10, endsAt: 20, bonusS: 30, mode: 1, roster: [{ slot: 1, side: 0 }] })],
+    ["S_M_STATE", RelayProto.encodeMatchRelay({ op: 0x20, x: -17, flags: 5 }, 2)],
+    ["S_M_THROW", RelayProto.encodeMatchRelay({ op: 0x21, id: 9, t: 1234, fromX: -12, toX: 15, toY: 42, toZFlags: 0xdf }, 2)],
+    ["S_M_HIT", RelayProto.encodeMatchRelay({ op: 0x22, throwId: 9, thrower: 1, what: 0, cell: 12 }, 2)],
+    ["S_M_BLOCK", RelayProto.encodeMatchRelay({ op: 0x23, col: 3, row: 1, hp: 2 }, 2)],
+    ["S_M_BOT", RelayProto.encodeMatchRelay({ op: 0x24, buddy: 1, x: 44, flags: 3 }, 2)],
+    ["S_M_READY", RelayProto.encodeMatchRelay({ op: 0x25, phase: 6, a: 1, b: 1 }, 2)],
+    ["S_M_QPROG", RelayProto.encodeMatchRelay({ op: 0x26, answered: 4, of: 5 }, 2)],
   ];
-  for (const [label, buf] of matchingS2C) {
-    const dec = ClientProto.decodeRaw(buf);
-    assert.equal(dec.op, buf[0], `client failed matching S2C ${label}`);
+  for (const [label, buf] of allS2C) {
+    const cDec = ClientProto.decodeRaw(buf);
+    const rDec = RelayProto.decodeServerFrame(buf);
+    assert.equal(cDec.op, buf[0], `client failed S2C ${label}`);
+    assert.equal(rDec.op, buf[0], `relay failed S2C ${label}`);
+    if (buf[0] >= 0xa0 && buf[0] <= 0xa6) {
+      assert.deepEqual(Buffer.from(ClientProto.encodeRaw(buf[0], cDec)), Buffer.from(buf), `client S2C ${label} round-trip mismatch`);
+    }
   }
+  assert.equal(ClientProto.SCHEMA[0x83].bytes, 6);
+  assert.equal(ClientProto.SCHEMA[0x85].bytes, 7);
 
-  // Known S->C byte-length mismatches: 0x83 STATE & 0x85 ACT
-  const rState = RelayProto.encodeStateRelay(1, 2, 3, 99);
-  assert.equal(rState.length, 6);
-  assert.equal(ClientProto.SCHEMA[0x83].bytes, 4);
-  assert.throws(() => ClientProto.decodeRaw(rState));
-  rec("S->C", "0x83 STATE/S_STATE", "LEN_DELTA", "client=4B vs relay=6B (+tick u16)");
+  // WELCOME_FLAGS includes QUIET (0x04) and mask is 0x07 on both sides
+  assert.equal(ClientProto.WELCOME_FLAGS.QUIET, 1 << 2);
+  assert.equal(ClientProto.WELCOME_FLAGS.QUIET, RelayProto.WELCOME_FLAGS.QUIET);
+  assert.equal(ClientProto.WELCOME_FLAGS.VIS, RelayProto.WELCOME_FLAGS.VIS);
+  assert.equal(ClientProto.WELCOME_FLAGS.VIS_GHOST, RelayProto.WELCOME_FLAGS.VIS_GHOST);
+  assert.equal(ClientProto.WELCOME_FLAGS_MASK, 0x07);
+  assert.equal(RelayProto.WELCOME_FLAGS_MASK, 0x07);
 
-  const rAct = RelayProto.encodeActRelay(1, 2, 3, 4, 99);
-  assert.equal(rAct.length, 7);
-  assert.equal(ClientProto.SCHEMA[0x85].bytes, 5);
-  assert.throws(() => ClientProto.decodeRaw(rAct));
-  rec("S->C", "0x85 ACT/S_ACT", "LEN_DELTA", "client=5B vs relay=7B (+tick u16)");
-
-  // S->C 0xA0..0xA6 present in relay, missing in client
-  const missingOps = [
-    ["M_STATE", 0xa0, 4],
-    ["M_THROW", 0xa1, 9],
-    ["M_HIT", 0xa2, 6],
-    ["M_BLOCK", 0xa3, 5],
-    ["M_BOT", 0xa4, 5],
-    ["M_READY", 0xa5, 5],
-    ["M_QPROG", 0xa6, 4],
-  ];
-  for (const [name, op, len] of missingOps) {
-    assert.equal(RelayProto.OP_S2C[name], op);
-    assert.equal(ClientProto.SCHEMA[op], undefined);
-    rec("S->C match", `0x${op.toString(16)} ${name}`, "MISSING_CLIENT", `relay=${len}B, absent in client proto.js`);
-  }
-
-  // WELCOME flag bit 2 (QUIET = 0x04)
-  const wQuiet = RelayProto.encodeWelcome({ you: 0, room: 1, tick: 1, now: 1, flags: RelayProto.WELCOME_FLAGS.QUIET, key: key16, people: [] });
-  assert.equal(ClientProto.WELCOME_FLAGS_MASK, 0x03);
-  assert.throws(() => ClientProto.decodeRaw(wQuiet));
-  rec("Flags", "WELCOME.flags QUIET (0x04)", "MASK_DELTA", "relay emits 0x04; client mask=0x03 rejects it");
-
-  // MATCH_PHASE 6 (DONE)
-  const mpDone = RelayProto.encodeMPhase({ phase: RelayProto.MATCH_PHASE.DONE, startsAt: 1, endsAt: 2 });
+  // MATCH_PHASE aligned 0..6 across ClientProto, RelayProto, and Session
+  assert.equal(ClientProto.MATCH_PHASE.DONE, 6);
   assert.equal(RelayProto.MATCH_PHASE.DONE, 6);
-  assert.throws(() => ClientProto.decodeRaw(mpDone));
-  rec("Enum", "MATCH_PHASE", "RANGE_DELTA", "client=0..5 (LOBBY..END) vs relay=0..6 (IDLE..DONE)");
+  assert.equal(Session.MATCH_PHASE.DONE, 6);
+  assert.equal(ClientProto.MATCH_PHASE.LOBBY, RelayProto.MATCH_PHASE.IDLE);
+  assert.equal(ClientProto.MATCH_PHASE.BREAK, RelayProto.MATCH_PHASE.QBREAK);
+  assert.equal(ClientProto.MATCH_PHASE.END, RelayProto.MATCH_PHASE.TOGETHER);
+  assert.equal(Session.MATCH_PHASE.BREAK, RelayProto.MATCH_PHASE.QBREAK);
 
-  // --- 0x8B EVENT triple comparison (ClientProto vs RelayProto vs StreetEvents) ---
-  assert.equal(StreetEvents.EVENT_OP, 0x8b);
-  assert.equal(StreetEvents.EVENT_FRAME_BYTES, 33);
-  assert.equal(ClientProto.SCHEMA[0x8b].bytes, 33);
-  const evMsg = { k: 1, id: 42, seed: 1337, t0: 1700000000, dur: 180, arg: 2, sig: sig16 };
+  // Session handles S->C 0xA0..0xA6 match relay opcodes
+  for (const op of [0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6]) {
+    assert.equal(Session.OP[Object.keys(Session.OP).find((k) => Session.OP[k] === op)], op);
+  }
+  const sHitBuf = RelayProto.encodeMatchRelay({ op: 0x22, throwId: 7, thrower: 1, what: 0, cell: 3 }, 4);
+  const sHitDec = Session.codec.decode(sHitBuf);
+  assert.equal(sHitDec.op, 0xa2);
+  assert.equal(sHitDec.slot, 4);
+  assert.equal(sHitDec.throwId, 7);
+  assert.equal(sHitDec.thrower, 1);
+
+  // Canonical EVENT_KIND table (1..14) shared identically across all 4 JS modules
+  const canonicalKinds = {
+    SANTA: 1,
+    SQUALL: 2,
+    EYES_UP: 3,
+    RELEASE: 4,
+    GATHER: 5,
+    GO_HOME: 6,
+    TREE: 7,
+    QUIET: 8,
+    UNQUIET: 9,
+    AURORA: 10,
+    LANTERN_WALK: 11,
+    GROUP_SNOWMAN: 12,
+    GAME_ARROW: 13,
+    GOAL_FIREWORKS: 14,
+  };
+  for (const [name, code] of Object.entries(canonicalKinds)) {
+    assert.equal(ClientProto.EVENT_KIND[name], code, `ClientProto.EVENT_KIND.${name}`);
+    assert.equal(RelayProto.EVENT_KIND[name], code, `RelayProto.EVENT_KIND.${name}`);
+    assert.equal(StreetEvents.EVENT_KIND[name], code, `StreetEvents.EVENT_KIND.${name}`);
+    assert.equal(TeacherMod.EVENT_KIND[name], code, `TeacherMod.EVENT_KIND.${name}`);
+  }
+  assert.equal(TeacherMod.EVENT_KIND.SEND_HOME, 6);
+  assert.equal(TeacherMod.EVENT_KIND.KICK, 15);
+  assert.equal(ClientProto.EVENT_KIND.KICK, 15);
+  assert.equal(RelayProto.EVENT_KIND.KICK, 15);
+  assert.equal(StreetEvents.EVENT_KINDS.release, 4);
+  assert.equal(StreetEvents.EVENT_KINDS.quiet, 8);
+  assert.equal(StreetEvents.EVENT_KINDS.unquiet, 9);
+  assert.equal(StreetEvents.EVENT_KINDS.eyes_up, 3);
+  assert.equal(StreetEvents.EVENT_KINDS.gather, 5);
+  assert.equal(StreetEvents.EVENT_KINDS.go_home, 6);
+  assert.equal(StreetEvents.EVENT_KINDS.tree_lighting, 7);
+
+  // 0x8B EVENT byte equality across ClientProto, RelayProto, StreetEvents, TeacherMod
+  const evMsg = { nid: 7, k: 3, id: 42, seed: 1337, t0: 1700000000, dur: 180, arg: 2, sig: sig16 };
   const bClient = Buffer.from(ClientProto.encodeRaw(0x8b, evMsg));
   const bRelay = RelayProto.encodeEvent(evMsg);
   const bEvents = Buffer.from(StreetEvents.encodeEventFrame(evMsg));
+  const bTeacher = Buffer.from(TeacherMod.encodeEventFrame(evMsg));
   assert.deepEqual(bClient, bRelay);
   assert.deepEqual(bClient, bEvents);
-  assert.equal(StreetEvents.decodeEventFrame(bRelay).id, 42);
-  assert.equal(ClientProto.decodeRaw(bEvents).seed, 1337);
-  assert.equal(RelayProto.decodeServerFrame(bEvents).arg, 2);
+  assert.deepEqual(bClient, bTeacher);
 
-  // EVENT_KIND enum delta across all 3
-  assert.notEqual(ClientProto.EVENT_KIND.GATHER, RelayProto.EVENT_KIND.GATHER);
-  assert.notEqual(ClientProto.EVENT_KIND.EYES_UP, StreetEvents.EVENT_KINDS.eyes_up);
-  assert.equal(StreetEvents.EVENT_KINDS.release, undefined);
-  rec("Enum", "EVENT_KIND (0x8B k)", "ENUM_DELTA", "client(EYES_UP=3,GATHER=5,TREE=7) vs relay(EYES_UP=3,QUIET=5,GATHER=7) vs events(aurora=3,tree_lighting=8,eyes_up=9,no release)");
-
-  // 0x8B HMAC signature canonical input mismatch
+  // Canonical 0x8B HMAC-SHA256 27-byte payload matches across ClientProto, RelayProto, StreetEvents, TeacherMod, and PHP
   const hmacSecret = "test_only_hmac_placeholder_0123456789";
-  const sigPayload = Buffer.allocUnsafe(16);
-  sigPayload.writeUInt8(1, 0);
-  sigPayload.writeUInt32LE(42, 1);
-  sigPayload.writeUInt32LE(1337, 5);
-  sigPayload.writeUInt32LE(1700000000, 9);
-  sigPayload.writeUInt16LE(180, 13);
-  sigPayload.writeUInt8(2, 15);
-  const relaySig = crypto.createHmac("sha256", hmacSecret).update(sigPayload).digest().subarray(0, 16);
-  const eventsSig = Buffer.from(StreetEvents.signEventSig({ k: 1, id: 42, nid: 1, seed: 1337, t0: 1700000000 }, hmacSecret));
-  assert.equal(relaySig.equals(eventsSig), false);
-  rec("Crypto", "0x8B sig (16 B)", "SIG_INPUT_DELTA", "relay signs raw 16B LE(k,id,seed,t0,dur,arg) vs street_events signs 'sd-evt:k:id:nid:seed:t0'");
+  const pClient = Buffer.from(ClientProto.buildEventSigPayload(evMsg));
+  const pRelay = RelayProto.buildEventSigPayload(evMsg);
+  const pEvents = Buffer.from(StreetEvents.buildEventSigPayload(evMsg));
+  const pTeacher = Buffer.from(TeacherMod.buildEventSigPayload(evMsg));
+  assert.equal(pClient.length, 27);
+  assert.deepEqual(pClient, pRelay);
+  assert.deepEqual(pClient, pEvents);
+  assert.deepEqual(pClient, pTeacher);
 
-  // Export-name deltas
-  const exportDeltas = [
-    ["OP vs OP_C2S/OP_S2C", Boolean(ClientProto.OP && RelayProto.OP_C2S && RelayProto.OP_S2C)],
-    ["MAX_ROOM vs MAX_ROOM_HARD", ClientProto.MAX_ROOM === RelayProto.MAX_ROOM_HARD],
-    ["LOBBY_MODE vs MATCH_MODE", Boolean(ClientProto.LOBBY_MODE && RelayProto.MATCH_MODE)],
-    ["CLOSE.KICKED/PROTO_ERROR vs STAFF_KICK/PROTO_ERR", ClientProto.CLOSE.KICKED === RelayProto.CLOSE.STAFF_KICK && ClientProto.CLOSE.PROTO_ERROR === RelayProto.CLOSE.PROTO_ERR],
-    ["WELCOME_FLAGS.VIS vs VIS_GHOST", ClientProto.WELCOME_FLAGS.VIS === RelayProto.WELCOME_FLAGS.VIS_GHOST],
-    ["encodeBatch/decodeBatch location", typeof ClientProto.encodeBatch === "function" && typeof RelayProto.encodeBatch === "undefined" && typeof RelayPoll.encodeBatch === "function"],
-    ["uid12 charset", true],
-  ];
-  for (const [label, ok] of exportDeltas) {
-    assert.equal(ok, true, `export check failed: ${label}`);
-    rec("Exports", label, "NAME_DELTA", "reconcile in Milestone 3A");
-  }
+  const relaySig = makeEventSignature(hmacSecret, evMsg);
+  const eventsSig = Buffer.from(StreetEvents.signEventSig(evMsg, hmacSecret));
+  const phpSigHex = execFileSync(
+    "php",
+    [
+      "-r",
+      `require ${JSON.stringify(TICKET_SIGNER_PHP)}; echo bin2hex(SnowDay\\Rt\\TicketSigner::signEventSig(${JSON.stringify(hmacSecret)}, 7, 3, 42, 1337, 1700000000, 180, 2));`,
+    ],
+    { encoding: "utf8" }
+  ).trim();
+  assert.deepEqual(relaySig, eventsSig);
+  assert.equal(relaySig.toString("hex"), phpSigHex);
 
-  t.diagnostic(`WIRE RECONCILIATION TABLE (${deltas.length} documented deltas):`);
-  for (const d of deltas) {
-    t.diagnostic(`  [${d.status}] ${d.area} | ${d.item} | ${d.detail}`);
+  // uid12 charset restricted to [A-Za-z0-9_-] on both client and relay
+  assert.deepEqual(Buffer.from(ClientProto.encodeUid12("ab_12-CD")), RelayProto.encodeUid12("ab_12-CD"));
+  for (const badUid of ["", "bad space", "bang!1", "toolonguid123", "a/b"]) {
+    assert.throws(() => ClientProto.encodeUid12(badUid), `client accepted bad uid ${badUid}`);
+    assert.throws(() => RelayProto.encodeUid12(badUid), `relay accepted bad uid ${badUid}`);
   }
+  const embeddedNul = Buffer.from([97, 0, 98, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.throws(() => RelayProto.decodeUid12(embeddedNul), "relay must reject embedded NUL in uid12");
+
+  // encodeBatch/decodeBatch & export aliases present identically
+  assert.equal(ClientProto.MAX_ROOM, RelayProto.MAX_ROOM);
+  assert.equal(ClientProto.MAX_ROOM_HARD, RelayProto.MAX_ROOM_HARD);
+  assert.equal(ClientProto.CLOSE.KICKED, RelayProto.CLOSE.KICKED);
+  assert.equal(ClientProto.CLOSE.STAFF_KICK, RelayProto.CLOSE.STAFF_KICK);
+  assert.equal(ClientProto.CLOSE.PROTO_ERROR, RelayProto.CLOSE.PROTO_ERROR);
+  assert.equal(ClientProto.CLOSE.PROTO_ERR, RelayProto.CLOSE.PROTO_ERR);
+  assert.equal(ClientProto.LOBBY_MODE.COOP, RelayProto.LOBBY_MODE.COOP);
+  assert.equal(ClientProto.MATCH_MODE.TOSS, RelayProto.MATCH_MODE.TOSS);
+  assert.equal(ClientProto.MOVE_FLAGS_MASK, RelayProto.MOVE_FLAGS_MASK);
+  assert.equal(ClientProto.OP.S_M_HIT, RelayProto.OP.S_M_HIT);
+  assert.equal(ClientProto.OP_S2C.M_HIT, RelayProto.OP_S2C.M_HIT);
+
+  const sampleFrames = [bClient, bRelay];
+  const cb = Buffer.from(ClientProto.encodeBatch(sampleFrames));
+  const rb = RelayProto.encodeBatch(sampleFrames);
+  assert.deepEqual(cb, rb);
+  assert.deepEqual(ClientProto.decodeBatch(cb).map((f) => Buffer.from(f)), RelayProto.decodeBatch(rb));
+  assert.equal(RelayPoll.decodeBatch(rb).ok, true);
+
+  assert.equal(deltas.length, 0);
+  t.diagnostic("WIRE RECONCILIATION COMPLETE: 0 wire deltas across ClientProto, RelayProto, StreetEvents, TeacherMod, Session, and PHP TicketSigner.");
 });
 
 test("loopback relay: Ed25519 ticket accept/reject/replay + text reject + vis=1 obs isolation + /poll", async (t) => {
@@ -596,7 +680,57 @@ test("loopback relay: Ed25519 ticket accept/reject/replay + text reject + vis=1 
       .find((m) => m.op === 0x84);
     assert.ok(pongMsg, "expected PONG over /poll");
     assert.equal(pongMsg.tClient, 4321);
+
+    // 5. Verify 4006 (PROTO_ERR) close code is preserved and NOT held as a reconnect slot
+    const protoErrClaims = makeClaims({ uid: "stuErr1", role: "student", nid: 9 });
+    const protoErrTicket = signTicket(protoErrClaims, privateKey, "k1");
+    const wsProtoErr = track(await openLoopbackWs(server.port));
+    wsProtoErr.sendBinary(ClientProto.encodeRaw("HELLO", { v: 1, sub: 1, vis: 0, resume: new Uint8Array(16), ticket: protoErrTicket }));
+    const wErr = ClientProto.decodeRaw(await wsProtoErr.waitOp(0x80));
+    assert.equal(wErr.name, "WELCOME");
+    wsProtoErr.sendText("trigger_4006");
+    assert.equal(await wsProtoErr.waitClose(), 4006);
+    await new Promise((r) => setTimeout(r, 40));
+    assert.equal(server.rooms.has(9), false, "PROTO_ERR 4006 socket must NOT be held as a reconnect slot");
   } finally {
     for (const ws of openSockets) ws.close();
   }
+});
+
+test("ws_server polish: X-Forwarded-For loopback-only trust and non-hanging shutdown", async () => {
+  // Loopback trusts X-Forwarded-For; non-loopback ignores spoofed X-Forwarded-For.
+  assert.equal(resolveClientIp({ socket: { remoteAddress: "127.0.0.1" }, headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" } }), "203.0.113.10");
+  assert.equal(resolveClientIp({ socket: { remoteAddress: "::1" }, headers: { "x-forwarded-for": "198.51.100.7" } }), "198.51.100.7");
+  assert.equal(resolveClientIp({ socket: { remoteAddress: "::ffff:127.0.0.1" }, headers: { "x-forwarded-for": "192.0.2.5" } }), "192.0.2.5");
+  assert.equal(resolveClientIp({ socket: { remoteAddress: "203.0.113.99" }, headers: { "x-forwarded-for": "198.51.100.1" } }), "203.0.113.99");
+
+  // Shutdown completes promptly even with an active keep-alive HTTP socket + open WS connection.
+  const { publicKey } = makeKeyPair();
+  const server = createRelayServer({
+    host: "127.0.0.1",
+    port: 0,
+    publicKeys: { k1: publicKey },
+    allowedOrigins: [TEST_ORIGIN],
+    allowNoOrigin: false,
+    quietLogs: true,
+    helloTimeoutMs: 5000,
+  });
+  await server.start();
+  const ws = await openLoopbackWs(server.port);
+  const agent = new http.Agent({ keepAlive: true });
+  await new Promise((resolve, reject) => {
+    const req = http.request({ hostname: "127.0.0.1", port: server.port, path: "/healthz", agent }, (res) => {
+      res.resume();
+      res.on("end", resolve);
+    });
+    req.on("error", reject);
+    req.end();
+  });
+
+  const t0 = Date.now();
+  await server.shutdown();
+  const elapsedMs = Date.now() - t0;
+  agent.destroy();
+  ws.close();
+  assert.ok(elapsedMs < 1500, `shutdown took too long: ${elapsedMs}ms`);
 });

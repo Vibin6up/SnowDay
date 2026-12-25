@@ -22,7 +22,14 @@
     M_READY: 0x25,
     M_QPROG: 0x26,
     S_LOBBY: 0x8c,
-    M_PHASE: 0x8e
+    M_PHASE: 0x8e,
+    S_M_STATE: 0xa0,
+    S_M_THROW: 0xa1,
+    S_M_HIT: 0xa2,
+    S_M_BLOCK: 0xa3,
+    S_M_BOT: 0xa4,
+    S_M_READY: 0xa5,
+    S_M_QPROG: 0xa6
   });
 
   var LOBBY_ACT = Object.freeze({
@@ -37,11 +44,15 @@
 
   var MATCH_PHASE = Object.freeze({
     LOBBY: 0,
+    IDLE: 0,
     BUILD: 1,
     ROUND1: 2,
     BREAK: 3,
+    QBREAK: 3,
     BONUS: 4,
-    END: 5
+    END: 5,
+    TOGETHER: 5,
+    DONE: 6
   });
 
   var PHASE_NAMES = Object.freeze([
@@ -50,7 +61,8 @@
     "round1",
     "break",
     "bonus",
-    "end"
+    "end",
+    "done"
   ]);
 
   var MATCH_HIT_WHAT = Object.freeze({
@@ -211,7 +223,7 @@
         case OP.M_READY:
           buf = new Uint8Array(4);
           buf[0] = OP.M_READY;
-          buf[1] = clampInt(m.phase, 0, 5);
+          buf[1] = clampInt(m.phase, 0, 6);
           buf[2] = checkU8(m.a);
           buf[3] = checkU8(m.b);
           return buf;
@@ -236,7 +248,7 @@
           buf = new Uint8Array(19);
           view = new DataView(buf.buffer);
           view.setUint8(0, OP.M_PHASE);
-          view.setUint8(1, clampInt(m.phase, 0, 5));
+          view.setUint8(1, clampInt(m.phase, 0, 6));
           view.setUint32(2, checkU32(m.startsAt), true);
           view.setUint32(6, checkU32(m.endsAt), true);
           view.setUint16(10, checkU16(m.bonusS), true);
@@ -248,6 +260,67 @@
               : checkU8(item);
             view.setUint8(13 + i, byte);
           }
+          return buf;
+        case OP.S_M_STATE:
+          buf = new Uint8Array(4);
+          view = new DataView(buf.buffer);
+          view.setUint8(0, OP.S_M_STATE);
+          view.setUint8(1, checkU8(m.slot));
+          view.setInt8(2, checkI8(m.x));
+          view.setUint8(3, checkU8(m.flags));
+          return buf;
+        case OP.S_M_THROW:
+          buf = new Uint8Array(9);
+          view = new DataView(buf.buffer);
+          view.setUint8(0, OP.S_M_THROW);
+          view.setUint8(1, checkU8(m.slot));
+          view.setUint8(2, checkU8(m.id));
+          view.setUint16(3, checkU16(m.t), true);
+          view.setInt8(5, checkI8(m.fromX));
+          view.setInt8(6, checkI8(m.toX));
+          view.setUint8(7, checkU8(m.toY));
+          view.setUint8(8, m.toZFlags !== undefined ? checkU8(m.toZFlags) : packToZFlags(m.toZ, m.mega));
+          return buf;
+        case OP.S_M_HIT:
+          buf = new Uint8Array(6);
+          buf[0] = OP.S_M_HIT;
+          buf[1] = checkU8(m.slot);
+          buf[2] = checkU8(m.throwId);
+          buf[3] = checkU8(m.thrower);
+          buf[4] = clampInt(m.what, 0, 3);
+          buf[5] = checkU8(m.cell);
+          return buf;
+        case OP.S_M_BLOCK:
+          buf = new Uint8Array(5);
+          buf[0] = OP.S_M_BLOCK;
+          buf[1] = checkU8(m.slot);
+          buf[2] = checkU8(m.col);
+          buf[3] = checkU8(m.row);
+          buf[4] = checkU8(m.hp);
+          return buf;
+        case OP.S_M_BOT:
+          buf = new Uint8Array(5);
+          view = new DataView(buf.buffer);
+          view.setUint8(0, OP.S_M_BOT);
+          view.setUint8(1, checkU8(m.slot));
+          view.setUint8(2, checkU8(m.buddy));
+          view.setInt8(3, checkI8(m.x));
+          view.setUint8(4, checkU8(m.flags));
+          return buf;
+        case OP.S_M_READY:
+          buf = new Uint8Array(5);
+          buf[0] = OP.S_M_READY;
+          buf[1] = checkU8(m.slot);
+          buf[2] = clampInt(m.phase, 0, 6);
+          buf[3] = checkU8(m.a);
+          buf[4] = checkU8(m.b);
+          return buf;
+        case OP.S_M_QPROG:
+          buf = new Uint8Array(4);
+          buf[0] = OP.S_M_QPROG;
+          buf[1] = checkU8(m.slot);
+          buf[2] = checkU8(m.answered);
+          buf[3] = checkU8(m.of);
           return buf;
         default:
           return null;
@@ -289,7 +362,7 @@
           if (len !== 4) return null;
           return { op: op, name: "M_BOT", buddy: bytes[1], x: view.getInt8(2), flags: bytes[3] };
         case OP.M_READY:
-          if (len !== 4 || bytes[1] > 5) return null;
+          if (len !== 4 || bytes[1] > 6) return null;
           return { op: op, name: "M_READY", phase: bytes[1], a: bytes[2], b: bytes[3] };
         case OP.M_QPROG:
           if (len !== 3) return null;
@@ -302,7 +375,7 @@
             slots: [bytes[7], bytes[8], bytes[9], bytes[10]]
           };
         case OP.M_PHASE:
-          if (len !== 19 || bytes[1] > 5 || bytes[12] > 1) return null;
+          if (len !== 19 || bytes[1] > 6 || bytes[12] > 1) return null;
           var roster = new Array(6);
           for (i = 0; i < 6; i++) roster[i] = unpackRosterSlot(bytes[13 + i]);
           return {
@@ -314,6 +387,34 @@
             mode: bytes[12],
             roster: roster
           };
+        case OP.S_M_STATE:
+          if (len !== 4) return null;
+          return { op: op, name: "S_M_STATE", slot: bytes[1], x: view.getInt8(2), flags: bytes[3] };
+        case OP.S_M_THROW:
+          if (len !== 9) return null;
+          var stzf = view.getUint8(8);
+          var stz = unpackToZFlags(stzf);
+          return {
+            op: op, name: "S_M_THROW",
+            slot: bytes[1], id: bytes[2], t: view.getUint16(3, true),
+            fromX: view.getInt8(5), toX: view.getInt8(6), toY: bytes[7],
+            toZFlags: stzf, toZ: stz.toZ, mega: stz.mega
+          };
+        case OP.S_M_HIT:
+          if (len !== 6 || bytes[4] > 3) return null;
+          return { op: op, name: "S_M_HIT", slot: bytes[1], throwId: bytes[2], thrower: bytes[3], what: bytes[4], cell: bytes[5] };
+        case OP.S_M_BLOCK:
+          if (len !== 5) return null;
+          return { op: op, name: "S_M_BLOCK", slot: bytes[1], col: bytes[2], row: bytes[3], hp: bytes[4] };
+        case OP.S_M_BOT:
+          if (len !== 5) return null;
+          return { op: op, name: "S_M_BOT", slot: bytes[1], buddy: bytes[2], x: view.getInt8(3), flags: bytes[4] };
+        case OP.S_M_READY:
+          if (len !== 5 || bytes[2] > 6) return null;
+          return { op: op, name: "S_M_READY", slot: bytes[1], phase: bytes[2], a: bytes[3], b: bytes[4] };
+        case OP.S_M_QPROG:
+          if (len !== 4) return null;
+          return { op: op, name: "S_M_QPROG", slot: bytes[1], answered: bytes[2], of: bytes[3] };
         default:
           return null;
       }
@@ -360,6 +461,13 @@
       case OP.M_QPROG: return "M_QPROG";
       case OP.S_LOBBY: return "S_LOBBY";
       case OP.M_PHASE: return "M_PHASE";
+      case OP.S_M_STATE: return "S_M_STATE";
+      case OP.S_M_THROW: return "S_M_THROW";
+      case OP.S_M_HIT: return "S_M_HIT";
+      case OP.S_M_BLOCK: return "S_M_BLOCK";
+      case OP.S_M_BOT: return "S_M_BOT";
+      case OP.S_M_READY: return "S_M_READY";
+      case OP.S_M_QPROG: return "S_M_QPROG";
       default: return "";
     }
   }
@@ -945,7 +1053,7 @@
 
     function sendReady(phaseId, a, b) {
       var payload = {
-        phase: clampInt(phaseId != null ? phaseId : phase, 0, 5),
+        phase: clampInt(phaseId != null ? phaseId : phase, 0, 6),
         a: checkU8(a),
         b: checkU8(b)
       };
@@ -1002,7 +1110,7 @@
     function handlePhase(msg, atMs) {
       if (!msg || typeof msg !== "object") return false;
       var now = atMs != null ? Number(atMs) : nowFn();
-      var nextPhase = clampInt(msg.phase, 0, 5);
+      var nextPhase = clampInt(msg.phase, 0, 6);
       var prevPhase = phase;
       phase = nextPhase;
       serverStartsAt = checkU32(msg.startsAt);
@@ -1037,7 +1145,7 @@
         unmountWaitGame("phase_" + getPhaseName(nextPhase));
       }
 
-      if (nextPhase === MATCH_PHASE.BUILD || nextPhase === MATCH_PHASE.ROUND1 || nextPhase === MATCH_PHASE.END) {
+      if (nextPhase === MATCH_PHASE.BUILD || nextPhase === MATCH_PHASE.ROUND1 || nextPhase === MATCH_PHASE.END || nextPhase === MATCH_PHASE.DONE) {
         seenHits.clear();
         activeArcs.clear();
       }
@@ -1069,6 +1177,7 @@
         case OP.M_PHASE:
           return handlePhase(msg, now);
         case OP.M_STATE:
+        case OP.S_M_STATE:
           if (sender !== CONST.SLOT_EMPTY && sender !== selfSlot) {
             var seat = ensureSeat(sender, undefined, undefined, now);
             seat.x = msg.x / CONST.X_SCALE;
@@ -1078,7 +1187,8 @@
           }
           emit("state", { slot: sender, x: msg.x / CONST.X_SCALE, flags: msg.flags });
           return true;
-        case OP.M_THROW: {
+        case OP.M_THROW:
+        case OP.S_M_THROW: {
           // Thrower owns arc; never apply a self-hit directly from an incoming throw packet.
           if (sender === selfSlot) return false;
           var w = decodeThrowWorld(msg);
@@ -1098,6 +1208,7 @@
           return true;
         }
         case OP.M_HIT:
+        case OP.S_M_HIT:
           // Defender owns hit: peer-claimed hits on self are strictly informational/ignored for self damage.
           emit("hit", {
             own: false,
@@ -1109,15 +1220,19 @@
           });
           return true;
         case OP.M_BLOCK:
+        case OP.S_M_BLOCK:
           emit("block", { own: false, slot: sender, col: msg.col, row: msg.row, hp: msg.hp });
           return true;
         case OP.M_BOT:
+        case OP.S_M_BOT:
           emit("bot", { own: false, slot: sender, buddy: msg.buddy, x: msg.x / CONST.X_SCALE, flags: msg.flags });
           return true;
         case OP.M_READY:
+        case OP.S_M_READY:
           emit("ready", { own: false, slot: sender, phase: msg.phase, a: msg.a, b: msg.b });
           return true;
         case OP.M_QPROG:
+        case OP.S_M_QPROG:
           emit("qprog", { own: false, slot: sender, answered: msg.answered, of: msg.of });
           return true;
         default:

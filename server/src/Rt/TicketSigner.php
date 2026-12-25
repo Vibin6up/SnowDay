@@ -73,6 +73,40 @@ final class TicketSigner
         ];
     }
 
+    /** Canonical shared EVENT_KIND table (1..14) matching js/net/proto.js, server/rt/proto.js, street_events.js, and teacher_mod.js. */
+    public const EVENT_KIND = [
+        'SANTA' => 1,
+        'SQUALL' => 2,
+        'EYES_UP' => 3,
+        'RELEASE' => 4,
+        'GATHER' => 5,
+        'GO_HOME' => 6,
+        'TREE' => 7,
+        'QUIET' => 8,
+        'UNQUIET' => 9,
+        'AURORA' => 10,
+        'LANTERN_WALK' => 11,
+        'GROUP_SNOWMAN' => 12,
+        'GAME_ARROW' => 13,
+        'GOAL_FIREWORKS' => 14,
+    ];
+
+    /** Canonical 16-byte truncated HMAC-SHA256 signature for 0x8B EVENT frames ("SD-EVT1" + 20 B LE struct). */
+    public static function signEventSig(string $hmacSecret, int $nid, int $k, int $id, int $seed, int $t0, int $dur, int $arg): string
+    {
+        $payload = 'SD-EVT1' . pack(
+            'VCVVVvC',
+            $nid & 0xffffffff,
+            $k & 0xff,
+            $id & 0xffffffff,
+            $seed & 0xffffffff,
+            $t0 & 0xffffffff,
+            $dur & 0xffff,
+            $arg & 0xff,
+        );
+        return substr(hash_hmac('sha256', $payload, $hmacSecret, true), 0, 16);
+    }
+
     /** Raw 32-byte Ed25519 public key derived from this signer's secret key. */
     public function publicKey(): string
     {

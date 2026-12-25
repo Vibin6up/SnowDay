@@ -39,15 +39,18 @@
     AIR: 1 << 1,
     HOP: 1 << 2,
     RIDE: 1 << 3,
-    SIT: 1 << 4
+    SIT: 1 << 4,
+    MASK: 0x1f
   });
   const MOVE_FLAGS_MASK = 0x1f;
 
   const WELCOME_FLAGS = Object.freeze({
     FROZEN: 1 << 0,
-    VIS: 1 << 1 // 0 = visible, 1 = invisible/ghost (staff only; enforced server-side)
+    VIS: 1 << 1,       // 0 = visible, 1 = invisible/ghost (staff only; enforced server-side)
+    VIS_GHOST: 1 << 1, // alias matching relay
+    QUIET: 1 << 2      // silent quiet active (staff/anti-abuse; enforced server-side)
   });
-  const WELCOME_FLAGS_MASK = 0x03;
+  const WELCOME_FLAGS_MASK = 0x07;
 
   const VIS = Object.freeze({ VISIBLE: 0, GHOST: 1 });
   const ROLE = Object.freeze({ STUDENT: 0, STAFF: 1 });
@@ -92,17 +95,24 @@
   });
 
   const LOBBY_MODE = Object.freeze({ TOSS: 0, COOP: 1 });
+  const MATCH_MODE = LOBBY_MODE;
   const LEAVE_WHY = Object.freeze({ LEFT: 0, TIMEOUT: 1, MOVED: 2, REMOVED: 3 });
   const MATCH_HIT_WHAT = Object.freeze({ KID: 0, WALL: 1, DECOY: 2, BUDDY: 3 });
   const MATCH_PHASE = Object.freeze({
     LOBBY: 0,
+    IDLE: 0,
     BUILD: 1,
     ROUND1: 2,
     BREAK: 3,
+    QBREAK: 3,
     BONUS: 4,
-    END: 5
+    END: 5,
+    TOGETHER: 5,
+    DONE: 6
   });
 
+  // Canonical shared EVENT_KIND table (1..14) matching relay, street_events.js, and teacher_mod.js.
+  // Slot 15 (KICK) is reserved within 0x8B's 1..15 range for teacher_mod.js compatibility (relay kicks via BYE 4004).
   const EVENT_KIND = Object.freeze({
     SANTA: 1,
     SQUALL: 2,
@@ -113,19 +123,76 @@
     TREE: 7,
     QUIET: 8,
     UNQUIET: 9,
-    CLASS_EVENT: 10
+    AURORA: 10,
+    LANTERN_WALK: 11,
+    GROUP_SNOWMAN: 12,
+    GAME_ARROW: 13,
+    GOAL_FIREWORKS: 14,
+    KICK: 15
   });
+
+  const EVENT_OP = 0x8b;
+  const EVENT_FRAME_BYTES = 33;
+  const EVENT_SIG_PREFIX = "SD-EVT1";
+  const EVENT_SIG_PAYLOAD_BYTES = 27; // "SD-EVT1"(7) + nid(4) + k(1) + id(4) + seed(4) + t0(4) + dur(2) + arg(1) LE
 
   const CLOSE = Object.freeze({
     BAD_TICKET: 4001,
     ROOM_FULL: 4002,
     SUPERSEDED: 4003,
     KICKED: 4004,
+    STAFF_KICK: 4004,
     FLOOD: 4005,
     PROTO_ERROR: 4006,
+    PROTO_ERR: 4006,
     STALE_TICKET: 4007,
     RESTART: 4008,
     OLD_PROTO: 4009
+  });
+
+  const OP_C2S = Object.freeze({
+    HELLO: 0x00,
+    MOVE: 0x01,
+    EMOTE: 0x02,
+    STATE: 0x03,
+    PING: 0x04,
+    ACT: 0x05,
+    CHANGED: 0x06,
+    SUB: 0x07,
+    THROW: 0x08,
+    TICKET: 0x09,
+    LOBBY: 0x10,
+    M_STATE: 0x20,
+    M_THROW: 0x21,
+    M_HIT: 0x22,
+    M_BLOCK: 0x23,
+    M_BOT: 0x24,
+    M_READY: 0x25,
+    M_QPROG: 0x26
+  });
+
+  const OP_S2C = Object.freeze({
+    WELCOME: 0x80,
+    SNAP: 0x81,
+    EMOTE: 0x82,
+    STATE: 0x83,
+    PONG: 0x84,
+    ACT: 0x85,
+    CHANGED: 0x86,
+    THROW: 0x88,
+    JOIN: 0x89,
+    LEAVE: 0x8a,
+    EVENT: 0x8b,
+    LOBBY: 0x8c,
+    BYE: 0x8d,
+    M_PHASE: 0x8e,
+    M_STATE: 0xa0,
+    M_THROW: 0xa1,
+    M_HIT: 0xa2,
+    M_BLOCK: 0xa3,
+    M_BOT: 0xa4,
+    M_READY: 0xa5,
+    M_QPROG: 0xa6
   });
 
   const OP = Object.freeze({
@@ -163,7 +230,14 @@
     S_LOBBY: 0x8c,
     BYE: 0x8d,
     FULL: 0x8d,
-    M_PHASE: 0x8e
+    M_PHASE: 0x8e,
+    S_M_STATE: 0xa0,
+    S_M_THROW: 0xa1,
+    S_M_HIT: 0xa2,
+    S_M_BLOCK: 0xa3,
+    S_M_BOT: 0xa4,
+    S_M_READY: 0xa5,
+    S_M_QPROG: 0xa6
   });
 
   const PERSON_BYTES = 23;
@@ -273,7 +347,7 @@
       f("flags", "u8", { min: 0, max: 255 })
     ]},
     { op: 0x25, dir: "cs", name: "M_READY", kind: "gameplay", authOnly: false, fixed: true, bytes: 4, maxBytes: 4, fields: [
-      f("phase", "u8", { min: 0, max: 5 }),
+      f("phase", "u8", { min: 0, max: 6 }),
       f("a", "u8", { min: 0, max: 255 }),
       f("b", "u8", { min: 0, max: 255 })
     ]},
@@ -303,20 +377,22 @@
       f("emote", "u8", { min: 0, max: 12 }),
       f("tick", "u16", { min: 0, max: 65535 })
     ]},
-    { op: 0x83, dir: "sc", name: "S_STATE", alias: "STATE", kind: "gameplay", authOnly: false, fixed: true, bytes: 4, maxBytes: 4, fields: [
+    { op: 0x83, dir: "sc", name: "S_STATE", alias: "STATE", kind: "gameplay", authOnly: false, fixed: true, bytes: 6, maxBytes: 6, fields: [
       f("slot", "u8", { min: 0, max: 254 }),
       f("state", "u8", { min: 0, max: 7 }),
-      f("detail", "u8", { min: 0, max: 255 })
+      f("detail", "u8", { min: 0, max: 255 }),
+      f("tick", "u16", { min: 0, max: 65535 })
     ]},
     { op: 0x84, dir: "sc", name: "PONG", kind: "gameplay", authOnly: false, fixed: true, bytes: 7, maxBytes: 7, fields: [
       f("tClient", "u16", { min: 0, max: 65535 }),
       f("serverMs", "u32", { min: 0, max: 0xffffffff })
     ]},
-    { op: 0x85, dir: "sc", name: "S_ACT", alias: "ACT", kind: "gameplay", authOnly: false, fixed: true, bytes: 5, maxBytes: 5, fields: [
+    { op: 0x85, dir: "sc", name: "S_ACT", alias: "ACT", kind: "gameplay", authOnly: false, fixed: true, bytes: 7, maxBytes: 7, fields: [
       f("from", "u8", { min: 0, max: 254 }),
       f("action", "u8", { min: 1, max: 9 }),
       f("target", "u8", { min: 0, max: 255 }),
-      f("arg", "u8", { min: 0, max: 255 })
+      f("arg", "u8", { min: 0, max: 255 }),
+      f("tick", "u16", { min: 0, max: 65535 })
     ]},
     { op: 0x86, dir: "sc", name: "S_CHANGED", alias: "CHANGED", kind: "gameplay", authOnly: false, fixed: true, bytes: 5, maxBytes: 5, fields: [
       f("slot", "u8", { min: 0, max: 254 }),
@@ -354,12 +430,57 @@
       f("retryIn", "u16", { min: 0, max: 65535 })
     ]},
     { op: 0x8e, dir: "sc", name: "M_PHASE", kind: "control", authOnly: false, fixed: true, bytes: 19, maxBytes: 19, fields: [
-      f("phase", "u8", { min: 0, max: 5 }),
+      f("phase", "u8", { min: 0, max: 6 }),
       f("startsAt", "u32", { min: 0, max: 0xffffffff }),
       f("endsAt", "u32", { min: 0, max: 0xffffffff }),
       f("bonusS", "u16", { min: 0, max: 65535 }),
       f("mode", "u8", { min: 0, max: 1 }),
       f("roster", "u8[6]") // each byte: bits 0..5 = slot (0x3f empty), bits 6..7 = side (0..3)
+    ]},
+    // Match relay S->C (0xA0..0xA6): sender slot prepended to 0x20..0x26 payloads.
+    { op: 0xa0, dir: "sc", name: "S_M_STATE", kind: "gameplay", authOnly: false, fixed: true, bytes: 4, maxBytes: 4, fields: [
+      f("slot", "u8", { min: 0, max: 254 }),
+      f("x", "i8", { min: -128, max: 127 }),
+      f("flags", "u8", { min: 0, max: 255 })
+    ]},
+    { op: 0xa1, dir: "sc", name: "S_M_THROW", kind: "gameplay", authOnly: false, fixed: true, bytes: 9, maxBytes: 9, fields: [
+      f("slot", "u8", { min: 0, max: 254 }),
+      f("id", "u8", { min: 0, max: 255 }),
+      f("t", "u16", { min: 0, max: 65535 }),
+      f("fromX", "i8", { min: -128, max: 127 }),
+      f("toX", "i8", { min: -128, max: 127 }),
+      f("toY", "u8", { min: 0, max: 255 }),
+      f("toZFlags", "u8", { min: 0, max: 255 })
+    ]},
+    { op: 0xa2, dir: "sc", name: "S_M_HIT", kind: "gameplay", authOnly: false, fixed: true, bytes: 6, maxBytes: 6, fields: [
+      f("slot", "u8", { min: 0, max: 254 }),
+      f("throwId", "u8", { min: 0, max: 255 }),
+      f("thrower", "u8", { min: 0, max: 255 }),
+      f("what", "u8", { min: 0, max: 3 }),
+      f("cell", "u8", { min: 0, max: 255 })
+    ]},
+    { op: 0xa3, dir: "sc", name: "S_M_BLOCK", kind: "gameplay", authOnly: false, fixed: true, bytes: 5, maxBytes: 5, fields: [
+      f("slot", "u8", { min: 0, max: 254 }),
+      f("col", "u8", { min: 0, max: 255 }),
+      f("row", "u8", { min: 0, max: 255 }),
+      f("hp", "u8", { min: 0, max: 255 })
+    ]},
+    { op: 0xa4, dir: "sc", name: "S_M_BOT", kind: "gameplay", authOnly: false, fixed: true, bytes: 5, maxBytes: 5, fields: [
+      f("slot", "u8", { min: 0, max: 254 }),
+      f("buddy", "u8", { min: 0, max: 255 }),
+      f("x", "i8", { min: -128, max: 127 }),
+      f("flags", "u8", { min: 0, max: 255 })
+    ]},
+    { op: 0xa5, dir: "sc", name: "S_M_READY", kind: "gameplay", authOnly: false, fixed: true, bytes: 5, maxBytes: 5, fields: [
+      f("slot", "u8", { min: 0, max: 254 }),
+      f("phase", "u8", { min: 0, max: 6 }),
+      f("a", "u8", { min: 0, max: 255 }),
+      f("b", "u8", { min: 0, max: 255 })
+    ]},
+    { op: 0xa6, dir: "sc", name: "S_M_QPROG", kind: "gameplay", authOnly: false, fixed: true, bytes: 4, maxBytes: 4, fields: [
+      f("slot", "u8", { min: 0, max: 254 }),
+      f("answered", "u8", { min: 0, max: 255 }),
+      f("of", "u8", { min: 0, max: 255 })
     ]}
   ];
 
@@ -710,7 +831,7 @@
       case 0x25: { // M_READY
         buf = new Uint8Array(4);
         buf[0] = 0x25;
-        buf[1] = checkInt("phase", m.phase, 0, 5);
+        buf[1] = checkInt("phase", m.phase, 0, 6);
         buf[2] = checkInt("a", m.a ?? 0, 0, 255);
         buf[3] = checkInt("b", m.b ?? 0, 0, 255);
         return buf;
@@ -777,11 +898,12 @@
         return buf;
       }
       case 0x83: { // S_STATE
-        buf = new Uint8Array(4);
-        buf[0] = 0x83;
-        buf[1] = checkInt("slot", m.slot, 0, 254);
-        buf[2] = checkInt("state", m.state, 0, 7);
-        buf[3] = checkInt("detail", m.detail ?? 0, 0, 255);
+        buf = new Uint8Array(6); view = new DataView(buf.buffer);
+        view.setUint8(0, 0x83);
+        view.setUint8(1, checkInt("slot", m.slot, 0, 254));
+        view.setUint8(2, checkInt("state", m.state, 0, 7));
+        view.setUint8(3, checkInt("detail", m.detail ?? 0, 0, 255));
+        view.setUint16(4, checkInt("tick", m.tick ?? 0, 0, 65535), true);
         return buf;
       }
       case 0x84: { // PONG
@@ -792,12 +914,14 @@
         return buf;
       }
       case 0x85: { // S_ACT
-        buf = new Uint8Array(5);
-        buf[0] = 0x85;
-        buf[1] = checkInt("from", m.from, 0, 254);
-        buf[2] = checkInt("action", m.action, 1, 9);
-        buf[3] = checkInt("target", m.target ?? 0, 0, 255);
-        buf[4] = checkInt("arg", m.arg ?? 0, 0, 255);
+        buf = new Uint8Array(7); view = new DataView(buf.buffer);
+        const fromSlot = m.from !== undefined ? m.from : m.slot;
+        view.setUint8(0, 0x85);
+        view.setUint8(1, checkInt("from", fromSlot, 0, 254));
+        view.setUint8(2, checkInt("action", m.action, 1, 9));
+        view.setUint8(3, checkInt("target", m.target ?? 0, 0, 255));
+        view.setUint8(4, checkInt("arg", m.arg ?? 0, 0, 255));
+        view.setUint16(5, checkInt("tick", m.tick ?? 0, 0, 65535), true);
         return buf;
       }
       case 0x86: { // S_CHANGED
@@ -866,7 +990,7 @@
         if (!Array.isArray(roster) || roster.length !== 6) fail("M_PHASE roster must be length 6");
         buf = new Uint8Array(19); view = new DataView(buf.buffer);
         view.setUint8(0, 0x8e);
-        view.setUint8(1, checkInt("phase", m.phase, 0, 5));
+        view.setUint8(1, checkInt("phase", m.phase, 0, 6));
         view.setUint32(2, checkInt("startsAt", m.startsAt ?? 0, 0, 0xffffffff), true);
         view.setUint32(6, checkInt("endsAt", m.endsAt ?? 0, 0, 0xffffffff), true);
         view.setUint16(10, checkInt("bonusS", m.bonusS ?? 0, 0, 65535), true);
@@ -878,6 +1002,74 @@
             : checkInt("roster[" + i + "]", item, 0, 255);
           view.setUint8(13 + i, byte);
         }
+        return buf;
+      }
+      case 0xa0: { // S_M_STATE
+        buf = new Uint8Array(4); view = new DataView(buf.buffer);
+        view.setUint8(0, 0xa0);
+        view.setUint8(1, checkInt("slot", m.slot, 0, 254));
+        view.setInt8(2, checkInt("x", m.x, -128, 127));
+        view.setUint8(3, checkInt("flags", m.flags ?? 0, 0, 255));
+        return buf;
+      }
+      case 0xa1: { // S_M_THROW
+        buf = new Uint8Array(9); view = new DataView(buf.buffer);
+        const packed = m.toZFlags !== undefined
+          ? checkInt("toZFlags", m.toZFlags, 0, 255)
+          : packToZFlags(m.toZ ?? 0, m.mega ?? 0);
+        view.setUint8(0, 0xa1);
+        view.setUint8(1, checkInt("slot", m.slot, 0, 254));
+        view.setUint8(2, checkInt("id", m.id, 0, 255));
+        view.setUint16(3, checkInt("t", m.t, 0, 65535), true);
+        view.setInt8(5, checkInt("fromX", m.fromX, -128, 127));
+        view.setInt8(6, checkInt("toX", m.toX, -128, 127));
+        view.setUint8(7, checkInt("toY", m.toY, 0, 255));
+        view.setUint8(8, packed);
+        return buf;
+      }
+      case 0xa2: { // S_M_HIT
+        buf = new Uint8Array(6);
+        buf[0] = 0xa2;
+        buf[1] = checkInt("slot", m.slot, 0, 254);
+        buf[2] = checkInt("throwId", m.throwId, 0, 255);
+        buf[3] = checkInt("thrower", m.thrower, 0, 255);
+        buf[4] = checkInt("what", m.what, 0, 3);
+        buf[5] = checkInt("cell", m.cell ?? 0, 0, 255);
+        return buf;
+      }
+      case 0xa3: { // S_M_BLOCK
+        buf = new Uint8Array(5);
+        buf[0] = 0xa3;
+        buf[1] = checkInt("slot", m.slot, 0, 254);
+        buf[2] = checkInt("col", m.col, 0, 255);
+        buf[3] = checkInt("row", m.row, 0, 255);
+        buf[4] = checkInt("hp", m.hp, 0, 255);
+        return buf;
+      }
+      case 0xa4: { // S_M_BOT
+        buf = new Uint8Array(5); view = new DataView(buf.buffer);
+        view.setUint8(0, 0xa4);
+        view.setUint8(1, checkInt("slot", m.slot, 0, 254));
+        view.setUint8(2, checkInt("buddy", m.buddy, 0, 255));
+        view.setInt8(3, checkInt("x", m.x, -128, 127));
+        view.setUint8(4, checkInt("flags", m.flags ?? 0, 0, 255));
+        return buf;
+      }
+      case 0xa5: { // S_M_READY
+        buf = new Uint8Array(5);
+        buf[0] = 0xa5;
+        buf[1] = checkInt("slot", m.slot, 0, 254);
+        buf[2] = checkInt("phase", m.phase, 0, 6);
+        buf[3] = checkInt("a", m.a ?? 0, 0, 255);
+        buf[4] = checkInt("b", m.b ?? 0, 0, 255);
+        return buf;
+      }
+      case 0xa6: { // S_M_QPROG
+        buf = new Uint8Array(4);
+        buf[0] = 0xa6;
+        buf[1] = checkInt("slot", m.slot, 0, 254);
+        buf[2] = checkInt("answered", m.answered, 0, 255);
+        buf[3] = checkInt("of", m.of, 0, 255);
         return buf;
       }
       default:
@@ -974,7 +1166,7 @@
       case 0x24:
         return { op, name: "M_BOT", dir: "cs", buddy: view.getUint8(1), x: view.getInt8(2), flags: view.getUint8(3) };
       case 0x25:
-        return { op, name: "M_READY", dir: "cs", phase: checkInt("phase", view.getUint8(1), 0, 5), a: view.getUint8(2), b: view.getUint8(3) };
+        return { op, name: "M_READY", dir: "cs", phase: checkInt("phase", view.getUint8(1), 0, 6), a: view.getUint8(2), b: view.getUint8(3) };
       case 0x26:
         return { op, name: "M_QPROG", dir: "cs", answered: view.getUint8(1), of: view.getUint8(2) };
       case 0x80: { // WELCOME
@@ -1027,11 +1219,11 @@
       case 0x82:
         return { op, name: "S_EMOTE", dir: "sc", slot: checkInt("slot", view.getUint8(1), 0, 254), emote: checkInt("emote", view.getUint8(2), 0, 12), tick: view.getUint16(3, true) };
       case 0x83:
-        return { op, name: "S_STATE", dir: "sc", slot: checkInt("slot", view.getUint8(1), 0, 254), state: checkInt("state", view.getUint8(2), 0, 7), detail: view.getUint8(3) };
+        return { op, name: "S_STATE", dir: "sc", slot: checkInt("slot", view.getUint8(1), 0, 254), state: checkInt("state", view.getUint8(2), 0, 7), detail: view.getUint8(3), tick: view.getUint16(4, true) };
       case 0x84:
         return { op, name: "PONG", dir: "sc", tClient: view.getUint16(1, true), serverMs: view.getUint32(3, true) };
       case 0x85:
-        return { op, name: "S_ACT", dir: "sc", from: checkInt("from", view.getUint8(1), 0, 254), action: checkInt("action", view.getUint8(2), 1, 9), target: view.getUint8(3), arg: view.getUint8(4) };
+        return { op, name: "S_ACT", dir: "sc", from: checkInt("from", view.getUint8(1), 0, 254), action: checkInt("action", view.getUint8(2), 1, 9), target: view.getUint8(3), arg: view.getUint8(4), tick: view.getUint16(5, true) };
       case 0x86:
         return { op, name: "S_CHANGED", dir: "sc", slot: checkInt("slot", view.getUint8(1), 0, 254), what: checkInt("what", view.getUint8(2), 1, 5), rev: view.getUint16(3, true) };
       case 0x88: {
@@ -1072,7 +1264,7 @@
         for (let i = 0; i < 6; i++) roster[i] = unpackRosterSlot(view.getUint8(13 + i));
         return {
           op, name: "M_PHASE", dir: "sc",
-          phase: checkInt("phase", view.getUint8(1), 0, 5),
+          phase: checkInt("phase", view.getUint8(1), 0, 6),
           startsAt: view.getUint32(2, true),
           endsAt: view.getUint32(6, true),
           bonusS: view.getUint16(10, true),
@@ -1080,6 +1272,50 @@
           roster
         };
       }
+      case 0xa0:
+        return { op, name: "S_M_STATE", dir: "sc", slot: checkInt("slot", view.getUint8(1), 0, 254), x: view.getInt8(2), flags: view.getUint8(3) };
+      case 0xa1: {
+        const toZFlags = view.getUint8(8);
+        const tz = unpackToZFlags(toZFlags);
+        return {
+          op, name: "S_M_THROW", dir: "sc",
+          slot: checkInt("slot", view.getUint8(1), 0, 254),
+          id: view.getUint8(2), t: view.getUint16(3, true),
+          fromX: view.getInt8(5), toX: view.getInt8(6), toY: view.getUint8(7),
+          toZFlags, toZ: tz.toZ, mega: tz.mega
+        };
+      }
+      case 0xa2:
+        return {
+          op, name: "S_M_HIT", dir: "sc",
+          slot: checkInt("slot", view.getUint8(1), 0, 254),
+          throwId: view.getUint8(2), thrower: view.getUint8(3),
+          what: checkInt("what", view.getUint8(4), 0, 3), cell: view.getUint8(5)
+        };
+      case 0xa3:
+        return {
+          op, name: "S_M_BLOCK", dir: "sc",
+          slot: checkInt("slot", view.getUint8(1), 0, 254),
+          col: view.getUint8(2), row: view.getUint8(3), hp: view.getUint8(4)
+        };
+      case 0xa4:
+        return {
+          op, name: "S_M_BOT", dir: "sc",
+          slot: checkInt("slot", view.getUint8(1), 0, 254),
+          buddy: view.getUint8(2), x: view.getInt8(3), flags: view.getUint8(4)
+        };
+      case 0xa5:
+        return {
+          op, name: "S_M_READY", dir: "sc",
+          slot: checkInt("slot", view.getUint8(1), 0, 254),
+          phase: checkInt("phase", view.getUint8(2), 0, 6), a: view.getUint8(3), b: view.getUint8(4)
+        };
+      case 0xa6:
+        return {
+          op, name: "S_M_QPROG", dir: "sc",
+          slot: checkInt("slot", view.getUint8(1), 0, 254),
+          answered: view.getUint8(2), of: view.getUint8(3)
+        };
       default:
         fail("unhandled opcode: 0x" + op.toString(16));
     }
@@ -1228,20 +1464,39 @@
     return res;
   }
 
+  // Canonical 27-byte HMAC-SHA256 input for 0x8B EVENT (shared with relay, street_events.js, and PHP TicketSigner).
+  function buildEventSigPayload(ev) {
+    if (!ev || typeof ev !== "object") fail("event must be object");
+    const out = new Uint8Array(EVENT_SIG_PAYLOAD_BYTES);
+    const view = new DataView(out.buffer);
+    for (let i = 0; i < 7; i++) out[i] = EVENT_SIG_PREFIX.charCodeAt(i);
+    view.setUint32(7, (Number(ev.nid) || 0) >>> 0, true);
+    view.setUint8(11, checkInt("k", ev.k, 1, 15));
+    view.setUint32(12, (Number(ev.id) || 0) >>> 0, true);
+    view.setUint32(16, (Number(ev.seed) || 0) >>> 0, true);
+    view.setUint32(20, (Number(ev.t0) || 0) >>> 0, true);
+    view.setUint16(24, checkInt("dur", ev.dur ?? 0, 0, 65535), true);
+    view.setUint8(26, checkInt("arg", ev.arg ?? 0, 0, 255));
+    return out;
+  }
+
   const NetProto = Object.freeze({
-    PROTO_VERSION, MAX_ROOM, MAX_AUTH_BYTES, MAX_GAMEPLAY_CS_BYTES, MAX_GAMEPLAY_FRAME_BYTES,
+    PROTO_VERSION, MAX_ROOM, MAX_ROOM_HARD: MAX_ROOM, MAX_AUTH_BYTES, MAX_GAMEPLAY_CS_BYTES, MAX_GAMEPLAY_FRAME_BYTES,
     X_MIN, X_MAX, Z_MIN, Z_MAX, X_CM_MIN, X_CM_MAX, Z_CM_MIN, Z_CM_MAX,
     SPEED_MAX, SPEED_U8_MAX, HOME_NONE, SLOT_EMPTY, ROSTER_SLOT_EMPTY,
     MOVE_FLAGS, MOVE_FLAGS_MASK, WELCOME_FLAGS, WELCOME_FLAGS_MASK,
-    VIS, ROLE, STATE, ACT, CHANGED, LOBBY_ACT, LOBBY_MODE, LEAVE_WHY,
-    MATCH_HIT_WHAT, MATCH_PHASE, EVENT_KIND, CLOSE, OP,
+    VIS, ROLE, STATE, ACT, CHANGED, LOBBY_ACT, LOBBY_MODE, MATCH_MODE, LEAVE_WHY,
+    MATCH_HIT_WHAT, MATCH_PHASE, EVENT_KIND, EVENT_OP, EVENT_FRAME_BYTES,
+    EVENT_SIG_PREFIX, EVENT_SIG_PAYLOAD_BYTES, CLOSE, OP, OP_C2S, OP_S2C,
     PERSON_BYTES, SNAP_ENT_BYTES, WELCOME_HDR_BYTES, SNAP_HDR_BYTES,
     SCHEMA, SCHEMA_LIST: Object.freeze(SCHEMA_LIST),
     ProtoError,
     encode, decode, encodeRaw, decodeRaw, safeDecode,
+    encodeClientFrame: encode, decodeServerFrame: decode,
     encodeBatch, decodeBatch,
+    buildEventSigPayload,
     encodeX, decodeX, encodeZ, decodeZ, encodeYaw, decodeYaw, encodeSpeed, decodeSpeed,
-    encodeUid12, packToZFlags, unpackToZFlags, packRosterSlot, unpackRosterSlot,
+    encodeUid12, decodeUid12, packToZFlags, unpackToZFlags, packRosterSlot, unpackRosterSlot,
     selfCheckSchema, assertNoTextSchema
   });
 

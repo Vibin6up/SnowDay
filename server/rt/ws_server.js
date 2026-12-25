@@ -52,6 +52,7 @@ class WsConn {
     this.open = true;
     this.closing = false;
     this.closed = false;
+    this.closeCode = 0;
     this.lastActivityAt = Date.now();
     this.lastPingAt = 0;
     this.awaitingPong = false;
@@ -62,9 +63,9 @@ class WsConn {
 
     socket.setNoDelay(true);
     socket.on("data", (chunk) => this._onData(chunk));
-    socket.on("end", () => this._finalize(1006));
-    socket.on("error", () => this._finalize(1006));
-    socket.on("close", () => this._finalize(1006));
+    socket.on("end", () => this._finalize(this.closeCode || 1006));
+    socket.on("error", () => this._finalize(this.closeCode || 1006));
+    socket.on("close", () => this._finalize(this.closeCode || 1006));
   }
 
   send(buf) {
@@ -83,6 +84,7 @@ class WsConn {
 
   close(code = 1000, reason = "") {
     if (this.closed) return;
+    if (!this.closeCode) this.closeCode = code;
     if (!this.closing) {
       this.closing = true;
       this.open = false;
@@ -96,7 +98,7 @@ class WsConn {
       }
       this.closeTimer = setTimeout(() => {
         if (!this.socket.destroyed) this.socket.destroy();
-        this._finalize(code);
+        this._finalize(this.closeCode || code);
       }, 250);
       this.closeTimer.unref();
     }
@@ -104,14 +106,16 @@ class WsConn {
 
   terminate(code = 1006) {
     if (this.closed) return;
+    if (!this.closeCode) this.closeCode = code;
     this.open = false;
     this.closing = true;
     if (!this.socket.destroyed) this.socket.destroy();
-    this._finalize(code);
+    this._finalize(this.closeCode || code);
   }
 
   _finalize(code) {
     if (this.closed) return;
+    const finalCode = this.closeCode || code;
     this.closed = true;
     this.open = false;
     this.closing = true;
@@ -121,7 +125,7 @@ class WsConn {
     }
     this.rxBuf = Buffer.alloc(0);
     this.fragParts = null;
-    this.server._removeConn(this, code);
+    this.server._removeConn(this, finalCode);
   }
 
   _onData(chunk) {
@@ -202,6 +206,7 @@ class WsConn {
     if (opcode === 0x08) {
       // Close frame
       const code = payload.length >= 2 ? payload.readUInt16BE(0) : 1000;
+      if (!this.closeCode) this.closeCode = code;
       this.closing = true;
       this.open = false;
       if (!this.socket.destroyed) {
@@ -212,7 +217,7 @@ class WsConn {
           // ignore
         }
       }
-      this._finalize(code);
+      this._finalize(this.closeCode || code);
       return;
     }
     if (opcode === 0x09) {
@@ -270,6 +275,26 @@ class WsConn {
   }
 }
 
+function isLoopbackAddress(addr) {
+  const s = String(addr || "").trim().toLowerCase();
+  if (s === "::1" || s === "127.0.0.1" || s === "::ffff:127.0.0.1") return true;
+  if (/^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(s)) return true;
+  if (/^::ffff:127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(s)) return true;
+  return false;
+}
+
+export function resolveClientIp(req) {
+  const remote = String(req?.socket?.remoteAddress || "").trim();
+  if (isLoopbackAddress(remote)) {
+    const xff = req?.headers && req.headers["x-forwarded-for"];
+    if (typeof xff === "string" && xff.trim()) {
+      const first = xff.split(",")[0].trim();
+      if (first && first.length <= 64) return first;
+    }
+  }
+  return remote;
+}
+
 export function createWsHttpServer({
   maxPayload = 512,
   pingIntervalMs = 20_000,
@@ -287,6 +312,7 @@ export function createWsHttpServer({
 } = {}) {
   const originSet = new Set(allowedOrigins.map((o) => o.trim().replace(/\/+$/, "")).filter(Boolean));
   const conns = new Set();
+  const rawSockets = new Set();
   const perIpCount = new Map();
   const perIpRate = new Map(); // ipKey -> { count, windowMs }
 
@@ -324,6 +350,10 @@ export function createWsHttpServer({
   }
 
   const httpServer = http.createServer((req, res) => onHttp(req, res));
+  httpServer.on("connection", (sock) => {
+    rawSockets.add(sock);
+    sock.on("close", () => rawSockets.delete(sock));
+  });
 
   const api = {
     httpServer,
@@ -350,6 +380,15 @@ export function createWsHttpServer({
     stop() {
       clearInterval(pingTimer);
       for (const ws of conns) ws.terminate(CLOSE.RESTART);
+      if (typeof httpServer.closeAllConnections === "function") {
+        httpServer.closeAllConnections();
+      } else if (typeof httpServer.closeIdleConnections === "function") {
+        httpServer.closeIdleConnections();
+      }
+      for (const sock of rawSockets) {
+        if (!sock.destroyed) sock.destroy();
+      }
+      rawSockets.clear();
       return new Promise((resolve) => {
         if (!httpServer.listening) return resolve();
         httpServer.close(() => resolve());
@@ -379,7 +418,7 @@ export function createWsHttpServer({
       return rejectUpgrade(socket, 403, "Forbidden");
     }
 
-    const ipKey = hashIp(req.socket.remoteAddress || "");
+    const ipKey = hashIp(resolveClientIp(req));
     if (conns.size >= maxTotal) {
       return rejectUpgrade(socket, 503, "Service Unavailable");
     }

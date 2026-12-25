@@ -4,7 +4,7 @@
  * 25 s long-poll hold, 5 Hz SNAP delivery, zero JSON/text in gameplay pipe.
  */
 import crypto from "node:crypto";
-import { OP_S2C } from "./proto.js";
+import { OP_S2C, encodeBatch as protoEncodeBatch, decodeBatch as protoDecodeBatch } from "./proto.js";
 
 export const DEFAULT_HOLD_MS = 25_000;
 export const DEFAULT_COALESCE_MS = 200;
@@ -12,32 +12,14 @@ export const DEFAULT_DEAD_TIMEOUT_MS = 45_000;
 export const MAX_POLL_BODY_BYTES = 16_384;
 export const MAX_QUEUE_FRAMES = 64;
 
-export function encodeBatch(frames) {
-  let total = 0;
-  for (const f of frames) total += 2 + f.length;
-  const out = Buffer.allocUnsafe(total);
-  let off = 0;
-  for (const f of frames) {
-    out.writeUInt16LE(f.length, off);
-    off += 2;
-    Buffer.from(f).copy(out, off);
-    off += f.length;
-  }
-  return out;
-}
+export const encodeBatch = protoEncodeBatch;
 
 export function decodeBatch(buf) {
-  const frames = [];
-  let off = 0;
-  while (off < buf.length) {
-    if (off + 2 > buf.length) return { ok: false, reason: "truncated_len" };
-    const len = buf.readUInt16LE(off);
-    off += 2;
-    if (len === 0 || off + len > buf.length) return { ok: false, reason: "bad_batch_len" };
-    frames.push(Buffer.from(buf.subarray(off, off + len)));
-    off += len;
+  try {
+    return { ok: true, frames: protoDecodeBatch(buf) };
+  } catch (err) {
+    return { ok: false, reason: err?.message || "bad_batch_len" };
   }
-  return { ok: true, frames };
 }
 
 function readBody(req, maxBytes) {

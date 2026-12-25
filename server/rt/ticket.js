@@ -4,7 +4,7 @@
  * inside binary 0x00 HELLO / 0x09 TICKET frames.
  */
 import crypto from "node:crypto";
-import { MAX_ROOM_HARD, SIG_LEN } from "./proto.js";
+import { MAX_ROOM_HARD, SIG_LEN, buildEventSigPayload } from "./proto.js";
 
 const B64URL_RE = /^[A-Za-z0-9_-]+$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,24}$/;
@@ -64,8 +64,12 @@ export function signTicket(claims, privateKey, kid = "k1") {
   return Buffer.from(`${payloadB64}.${sig.toString("base64url")}`, "ascii");
 }
 
-export function makeEventSignature(hmacSecret, buf) {
-  return crypto.createHmac("sha256", hmacSecret).update(buf).digest().subarray(0, SIG_LEN);
+export function makeEventSignature(hmacSecret, bufOrEvent) {
+  const payload =
+    bufOrEvent instanceof Uint8Array || Buffer.isBuffer(bufOrEvent)
+      ? bufOrEvent
+      : buildEventSigPayload(bufOrEvent);
+  return crypto.createHmac("sha256", hmacSecret).update(payload).digest().subarray(0, SIG_LEN);
 }
 
 export function createTicketVerifier({

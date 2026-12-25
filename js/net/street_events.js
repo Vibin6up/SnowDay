@@ -56,19 +56,42 @@
     "skating", "studio", "delivery", "bakery"
   ];
 
+  var EVENT_SIG_PREFIX = "SD-EVT1";
+  var EVENT_SIG_PAYLOAD_BYTES = 27; // "SD-EVT1"(7) + nid(4) + k(1) + id(4) + seed(4) + t0(4) + dur(2) + arg(1) LE
+
+  // Canonical shared EVENT_KIND table (1..14) matching js/net/proto.js, server/rt/proto.js, and teacher_mod.js.
   var EVENT_KINDS = {
     flyby: 1,
     squall: 2,
-    aurora: 3,
-    lantern_walk: 4,
-    group_snowman: 5,
-    game_arrow: 6,
-    goal_fireworks: 7,
-    tree_lighting: 8,
-    eyes_up: 9,
-    gather: 10,
-    go_home: 11
+    eyes_up: 3,
+    release: 4,
+    gather: 5,
+    go_home: 6,
+    tree_lighting: 7,
+    quiet: 8,
+    unquiet: 9,
+    aurora: 10,
+    lantern_walk: 11,
+    group_snowman: 12,
+    game_arrow: 13,
+    goal_fireworks: 14
   };
+  var EVENT_KIND = Object.freeze({
+    SANTA: 1,
+    SQUALL: 2,
+    EYES_UP: 3,
+    RELEASE: 4,
+    GATHER: 5,
+    GO_HOME: 6,
+    TREE: 7,
+    QUIET: 8,
+    UNQUIET: 9,
+    AURORA: 10,
+    LANTERN_WALK: 11,
+    GROUP_SNOWMAN: 12,
+    GAME_ARROW: 13,
+    GOAL_FIREWORKS: 14
+  });
   var KIND_NAMES = {};
   (function () {
     var keys = Object.keys(EVENT_KINDS);
@@ -291,17 +314,24 @@
     return diff === 0;
   }
 
-  function claimCanonical(ev) {
+  // Canonical 27-byte HMAC-SHA256 input for 0x8B EVENT (matches proto.js, relay, teacher_mod.js, PHP TicketSigner).
+  function buildEventSigPayload(ev) {
     var code = kindToCode(ev.k);
-    var id = toUint32(ev.id);
-    var nid = toUint32(ev.nid);
-    var seed = toUint32(ev.seed);
-    var t0 = Math.floor(Number(ev.t0) || 0);
-    return "sd-evt:" + code + ":" + id + ":" + nid + ":" + seed + ":" + t0;
+    var out = new Uint8Array(EVENT_SIG_PAYLOAD_BYTES);
+    var dv = new DataView(out.buffer);
+    for (var i = 0; i < 7; i++) out[i] = EVENT_SIG_PREFIX.charCodeAt(i);
+    dv.setUint32(7, toUint32(ev.nid), true);
+    dv.setUint8(11, code & 0xff);
+    dv.setUint32(12, toUint32(ev.id), true);
+    dv.setUint32(16, toUint32(ev.seed), true);
+    dv.setUint32(20, toUint32(ev.t0), true);
+    dv.setUint16(24, clamp(Math.round(Number(ev.dur) || 0), 0, 65535), true);
+    dv.setUint8(26, clamp(Math.round(Number(ev.arg) || 0), 0, 255));
+    return out;
   }
 
   function signEventSig(ev, key) {
-    return hmacSha256(key, claimCanonical(ev)).slice(0, SIG_BYTES);
+    return hmacSha256(key, buildEventSigPayload(ev)).slice(0, SIG_BYTES);
   }
 
   function signClaimToken(ev, key) {
@@ -1202,7 +1232,10 @@
     EVENT_OP: EVENT_OP,
     EVENT_PAYLOAD_BYTES: EVENT_PAYLOAD_BYTES,
     EVENT_FRAME_BYTES: EVENT_FRAME_BYTES,
+    EVENT_SIG_PREFIX: EVENT_SIG_PREFIX,
+    EVENT_SIG_PAYLOAD_BYTES: EVENT_SIG_PAYLOAD_BYTES,
     SIG_BYTES: SIG_BYTES,
+    EVENT_KIND: EVENT_KIND,
     EVENT_KINDS: EVENT_KINDS,
     KIND_NAMES: KIND_NAMES,
     GAME_IDS: GAME_IDS,
@@ -1235,6 +1268,7 @@
     bytesToHex: bytesToHex,
     hexToBytes: hexToBytes,
     constantTimeEqual: constantTimeEqual,
+    buildEventSigPayload: buildEventSigPayload,
     signEventSig: signEventSig,
     signClaimToken: signClaimToken,
     verifyClaimToken: verifyClaimToken,

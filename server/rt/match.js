@@ -316,13 +316,14 @@ export function createMatchController({
         m = { session, ready: false, calm: Boolean(session.claims.calm) };
         lobby.set(session.slot, m);
       }
-      m.ready = frame.ready === 1;
-      if (frame.calm === 1 || session.claims.calm) m.calm = true;
-      if (frame.modePref === MATCH_MODE.COOP) explicitCoop = true;
+      // Canonical M_READY(phase, a, b): bit 0 of a = ready, bit 0 of b = mode preference.
+      // Calm mode stays strictly server-side from session.claims.calm and is never relayed.
+      m.ready = (frame.a & 1) === 1;
+      if (session.claims.calm) m.calm = true;
+      if ((frame.b & 1) === MATCH_MODE.COOP) explicitCoop = true;
       recomputeMode();
       maybeScheduleStart(nowMs);
-      // Relay sanitized M_READY without exposing who triggered calm mode
-      const sanitized = { ...frame, calm: 0, modePref: mode };
+      const sanitized = { ...frame, a: m.ready ? 1 : 0, b: mode };
       roomBroadcast(encodeMatchRelay(sanitized, session.slot));
       broadcastLobby();
       return true;
@@ -332,25 +333,25 @@ export function createMatchController({
     if (!member) return false;
 
     if (frame.op === OP_C2S.M_HIT) {
-      // Defender strictly owns hit; attacker must be a valid slot or buddy id.
-      const validAttacker = active.has(frame.attacker) || frame.attacker >= BUDDY_ID_MIN;
-      if (!validAttacker) return false;
+      // Defender strictly owns hit; thrower must be a valid slot or buddy id.
+      const validThrower = active.has(frame.thrower) || frame.thrower >= BUDDY_ID_MIN;
+      if (!validThrower) return false;
       if (nowMs < member.shieldUntil) return false;
 
-      member.hitTimes = member.hitTimes.filter((t) => nowMs - t < HIT_WINDOW_MS);
-      member.hitTimes.push(nowMs);
-      let shieldOut = frame.shield;
-      if (member.hitTimes.length >= SHIELD_AFTER_HITS) {
-        member.hitTimes = [];
-        member.shieldUntil = nowMs + SHIELD_DURATION_SEC * 1000;
-        shieldOut = SHIELD_DURATION_SEC;
+      if (frame.what === 0) {
+        member.hitTimes = member.hitTimes.filter((t) => nowMs - t < HIT_WINDOW_MS);
+        member.hitTimes.push(nowMs);
+        if (member.hitTimes.length >= SHIELD_AFTER_HITS) {
+          member.hitTimes = [];
+          member.shieldUntil = nowMs + SHIELD_DURATION_SEC * 1000;
+        }
       }
-      roomBroadcast(encodeMatchRelay({ ...frame, shield: shieldOut }, session.slot));
+      roomBroadcast(encodeMatchRelay(frame, session.slot));
       return true;
     }
 
     if (frame.op === OP_C2S.M_QPROG) {
-      member.qDone = frame.done === 1;
+      member.qDone = frame.of > 0 && frame.answered >= frame.of;
       roomBroadcast(encodeMatchRelay(frame, session.slot));
       if (phase === MATCH_PHASE.QBREAK) {
         let allDone = true;

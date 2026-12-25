@@ -23,6 +23,7 @@ import {
   ROLE,
   STATE,
   WELCOME_FLAGS,
+  buildEventSigPayload,
   encodeActRelay,
   encodeBye,
   encodeChangedRelay,
@@ -594,13 +595,7 @@ export function createRoom({
   function emitSignedEvent({ k, seed = 0, dur = 0, arg = 0, targetSession = null, nowMs = nowFn() }) {
     const id = eventSeq++;
     const t0 = Math.floor(nowMs / 1000);
-    const sigPayload = Buffer.allocUnsafe(16);
-    sigPayload.writeUInt8(k & 0xff, 0);
-    sigPayload.writeUInt32LE(id >>> 0, 1);
-    sigPayload.writeUInt32LE(seed >>> 0, 5);
-    sigPayload.writeUInt32LE(t0 >>> 0, 9);
-    sigPayload.writeUInt16LE(dur & 0xffff, 13);
-    sigPayload.writeUInt8(arg & 0xff, 15);
+    const sigPayload = buildEventSigPayload({ nid, k, id, seed, t0, dur, arg });
     const sig = makeEventSignature(hmacSecret, sigPayload);
     const pkt = encodeEvent({ k, id, seed, t0, dur, arg, sig });
     if (targetSession) {

@@ -17,7 +17,7 @@ final class Neighborhoods
     public const LAYOUT_COUNT = 3;
     public const DEFAULT_MOVE_COOLDOWN_MIN = 60;
     public const DEFAULT_TREE_GOAL = 20;
-    public const STICKERS = ['snowflake', 'star', 'tree', 'snowman'];
+    public const STICKERS = ['snowflake', 'heart', 'star', 'cocoa', 'snowman', 'mitten', 'bell', 'sparkle'];
 
     /** Ensure street 1 exists at layout_idx = 0. Race-safe across concurrent callers. */
     public static function ensureDefaultStreet(Db $db, int $classId, ?string $now = null): array
@@ -276,7 +276,7 @@ final class Neighborhoods
         ?string $now = null,
     ): array {
         if (!in_array($sticker, self::STICKERS, true)) {
-            throw ApiError::of('invalid', null, ['sticker' => 'Pick snowflake, star, tree, or snowman.']);
+            throw ApiError::of('invalid', null, ['sticker' => 'Pick one of the eight porch stickers.']);
         }
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $localDay)) {
             throw ApiError::of('invalid', null, ['local_day' => 'Invalid day.']);

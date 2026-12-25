@@ -143,17 +143,17 @@ test("round-trip every S->C opcode (0x80..0x8E) with exact lengths", () => {
   assert.equal(sEmote.byteLength, 5);
   assert.deepEqual(P.decode(sEmote), { op: 0x82, name: "S_EMOTE", dir: "sc", slot: 3, emote: 5, tick: 77 });
 
-  const sState = P.encode("S_STATE", { slot: 4, state: 2, detail: 11 });
-  assert.equal(sState.byteLength, 4);
-  assert.deepEqual(P.decode(sState), { op: 0x83, name: "S_STATE", dir: "sc", slot: 4, state: 2, detail: 11 });
+  const sState = P.encode("S_STATE", { slot: 4, state: 2, detail: 11, tick: 321 });
+  assert.equal(sState.byteLength, 6);
+  assert.deepEqual(P.decode(sState), { op: 0x83, name: "S_STATE", dir: "sc", slot: 4, state: 2, detail: 11, tick: 321 });
 
   const pong = P.encode("PONG", { tClient: 1234, serverMs: 222222 });
   assert.equal(pong.byteLength, 7);
   assert.deepEqual(P.decode(pong), { op: 0x84, name: "PONG", dir: "sc", tClient: 1234, serverMs: 222222 });
 
-  const sAct = P.encode("S_ACT", { from: 1, action: 2, target: 3, arg: 4 });
-  assert.equal(sAct.byteLength, 5);
-  assert.deepEqual(P.decode(sAct), { op: 0x85, name: "S_ACT", dir: "sc", from: 1, action: 2, target: 3, arg: 4 });
+  const sAct = P.encode("S_ACT", { from: 1, action: 2, target: 3, arg: 4, tick: 654 });
+  assert.equal(sAct.byteLength, 7);
+  assert.deepEqual(P.decode(sAct), { op: 0x85, name: "S_ACT", dir: "sc", from: 1, action: 2, target: 3, arg: 4, tick: 654 });
 
   const sChg = P.encode("S_CHANGED", { slot: 2, what: 5, rev: 900 });
   assert.equal(sChg.byteLength, 5);
@@ -195,6 +195,35 @@ test("round-trip every S->C opcode (0x80..0x8E) with exact lengths", () => {
   assert.equal(dPh.bonusS, 75);
   assert.deepEqual(dPh.roster[1], { slot: 2, side: 2 });
   assert.deepEqual(dPh.roster[4], { slot: 63, side: 0 });
+
+  // S->C match relay frames (0xA0..0xA6) and QUIET / DONE
+  const wQuiet = P.encode("WELCOME", {
+    v: 1, you: 0, room: 1, tick: 1, now: 1, hz: 10, cap: 10,
+    flags: P.WELCOME_FLAGS.QUIET, key: key16, people: []
+  });
+  assert.equal(P.decode(wQuiet).flags, P.WELCOME_FLAGS.QUIET);
+
+  const phDone = P.encode("M_PHASE", {
+    phase: P.MATCH_PHASE.DONE, startsAt: 1, endsAt: 2, bonusS: 0, mode: 0,
+    roster: [63, 63, 63, 63, 63, 63]
+  });
+  assert.equal(P.decode(phDone).phase, 6);
+
+  const matchS2C = [
+    ["S_M_STATE", 4, { slot: 2, x: -17, flags: 0x05 }, { op: 0xa0, slot: 2, x: -17, flags: 0x05 }],
+    ["S_M_THROW", 9, { slot: 2, id: 9, t: 32000, fromX: -12, toX: 15, toY: 42, toZ: -33, mega: 1 }, { op: 0xa1, slot: 2, id: 9, t: 32000, fromX: -12, toX: 15, toY: 42, toZ: -33, mega: 1 }],
+    ["S_M_HIT", 6, { slot: 2, throwId: 9, thrower: 1, what: 3, cell: 0x24 }, { op: 0xa2, slot: 2, throwId: 9, thrower: 1, what: 3, cell: 0x24 }],
+    ["S_M_BLOCK", 5, { slot: 2, col: 3, row: 1, hp: 2 }, { op: 0xa3, slot: 2, col: 3, row: 1, hp: 2 }],
+    ["S_M_BOT", 5, { slot: 2, buddy: 1, x: 44, flags: 3 }, { op: 0xa4, slot: 2, buddy: 1, x: 44, flags: 3 }],
+    ["S_M_READY", 5, { slot: 2, phase: P.MATCH_PHASE.DONE, a: 1, b: 1 }, { op: 0xa5, slot: 2, phase: 6, a: 1, b: 1 }],
+    ["S_M_QPROG", 4, { slot: 2, answered: 4, of: 10 }, { op: 0xa6, slot: 2, answered: 4, of: 10 }]
+  ];
+  for (const [name, len, input, exp] of matchS2C) {
+    const buf = P.encode(name, input);
+    assert.equal(buf.byteLength, len, `${name} byteLength`);
+    const dec = P.decode(buf);
+    for (const [k, v] of Object.entries(exp)) assert.equal(dec[k], v, `${name}.${k}`);
+  }
 });
 
 test("rejects text frames, unknown opcodes (incl 0x87), bad lengths, and out-of-range enums", () => {
@@ -218,7 +247,7 @@ test("rejects text frames, unknown opcodes (incl 0x87), bad lengths, and out-of-
   assert.throws(() => P.encode("SUB", { on: 2 }), P.ProtoError);
   assert.throws(() => P.encode("LOBBY", { action: 6 }), P.ProtoError);
   assert.throws(() => P.encode("M_HIT", { throwId: 0, thrower: 0, what: 4, cell: 0 }), P.ProtoError);
-  assert.throws(() => P.encode("M_READY", { phase: 6, a: 0, b: 0 }), P.ProtoError);
+  assert.throws(() => P.encode("M_READY", { phase: 7, a: 0, b: 0 }), P.ProtoError);
   assert.throws(() => P.encode("HELLO", { v: 1, sub: 1, vis: 0, resume: key16, ticket: "not-binary" }), P.ProtoError);
   assert.throws(() => P.encode("HELLO", { v: 1, sub: 1, vis: 0, resume: key16, ticket: new Uint8Array(491) }), P.ProtoError);
   assert.throws(() => P.encode("TICKET", { vis: 0, ticket: new Uint8Array(509) }), P.ProtoError);
