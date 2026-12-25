@@ -34,8 +34,8 @@ GAP = 0.0050                           # the white sits this far behind the rim
 IRIS_R, PUPIL_R = 0.0365, 0.0165       # a big iris: it nearly fills the opening from lid to lid
 IRIS_C = (-0.003, -0.004)              # iris centre in the eye's own frame: a touch toward the nose and down
 CLOSE = 0.24                           # a blink meets this far up from the lower rim (the upper lid does the travelling)
-MY, MHW, MUP = -0.034, 0.052, 0.017    # mouth: height of the middle, half width, how much higher the corners are
-OPEN_D = 0.046                         # how far the open mouth drops in the middle
+MY, MHW, MUP = -0.034, 0.050, 0.012    # mouth: height of the middle, half width, soft resting corner lift
+OPEN_D = 0.044                         # how far the open mouth drops in the middle
 _C, _S = math.cos(EYE_TILT), math.sin(EYE_TILT)
 O_RAY = A(0, 0.085, 0.0)
 
@@ -98,39 +98,38 @@ def tidy(p):
 
 # ---- the clay ----------------------------------------------------------------------------------------------------
 def head_fields(lod):
-    """-> (H0, Hd, ear): the head without ears and neck; the same with the eye dishes pressed in; one ear."""
+    """-> (H0, Hd, ear): the head without ears and neck; the same with the eye dishes pressed in; one ear.
+    Sculpted as soft, continuous Pixar Storybook child planes (Luca / Turning Red proportions): a smooth oval cranium
+    flowing seamlessly into gentle, high rounded apple cheeks and a small sweet rounded chin with zero jowls or creases."""
     cran = ell(SK["centre"], SK["radii"])
-    face = ell((0, 0.046, 0.045), (0.162, 0.126, 0.150))                         # the lower face: one soft mass; the cheeks carry the width, so it tapers to the chin
-    # Round 2 (A-15): the face has PLANES. The cheek is its own full form that meets the muzzle in a soft fold instead of
-    # melting into one ball; a cheekbone turns the front of the face into its side; a jaw runs from under the ear to
-    # the chin, so the face has an edge where it turns under; the nose has wings and an underside; the corners of the
-    # mouth are tucked in by a small pad of cheek. Same designed face: every measure the features hang on is unchanged.
-    cheeks = sym(ell((0.098, 0.014, 0.118), (0.074, 0.060, 0.067)))             # full child cheeks, low on the face
-    cheekbone = sym(ell((0.124, 0.056, 0.104), (0.048, 0.032, 0.058), rot=(0, 0.48, 0)))
-    muzzle = ell((0, -0.026, 0.155), (0.066, 0.045, 0.058))
-    chin = ell((0, -0.064, 0.147), (0.040, 0.028, 0.040))                        # small and defined
-    jaw = sym(ell((0.088, -0.038, 0.044), (0.042, 0.034, 0.066)))                # a soft corner under the ear: the jaw has a turn
-    jawline = sym(cap((0.146, -0.010, -0.020), (0.046, -0.072, 0.120), 0.032, 0.025))
-    brow = ell((0, 0.168, 0.176), (0.142, 0.024, 0.036))
-    bridge = cap((0, 0.102, 0.194), (0, 0.046, 0.219), 0.0108, 0.0138)
-    tip = ell((0, 0.033, 0.2355), (0.0235, 0.0200, 0.0225))                      # a button nose
-    wings = sym(ell((0.0190, 0.0225, 0.2180), (0.0125, 0.0112, 0.0140)))         # with wings: it has a base, it is not a ball stuck on
-    under = ell((0, 0.0015, 0.2400), (0.034, 0.0135, 0.022))                     # and an underside: the tip turns up
-    upper_lip = ell((0, MY + 0.010, 0.203), (0.032, 0.0095, 0.011))              # soft upper lip volume above the smile line
-    lip = ell((0, MY - 0.017, 0.203), (0.028, 0.0110, 0.013))                    # a soft lower lip under the smile line
-    pads = sym(ell((MHW + 0.017, MY + MUP + 0.002, 0.176), (0.0150, 0.0170, 0.0130)))      # the pad of cheek that tucks each mouth corner in
-    f = U(0.070, cran, face)
-    f = U(0.042, f, cheeks, muzzle)
-    f = U(0.036, f, jaw, cheekbone)
-    f = U(0.030, f, jawline)
-    f = U(0.034, f, chin)
-    f = U(0.026, f, brow)
-    f = U(0.030, f, bridge)
-    f = U(0.020, f, tip)
-    f = U(0.007, f, wings)
-    f = cut(0.006, f, under)
-    f = U(0.012, f, pads)
-    H0 = U(0.016, f, lip, upper_lip)
+    # Clean, continuous tapering child oval from the temples down toward the chin.
+    face = ell((0, 0.066, 0.030), (0.172, 0.140, 0.152))
+    # Gentle, high rounded malar (apple) cheeks — never saggy lower jowls.
+    cheeks = sym(ell((0.082, 0.036, 0.126), (0.064, 0.048, 0.060)))
+    # Soft unified lower-face muzzle cushion (wide smooth blend prevents cheek-mouth creases).
+    muzzle = ell((0, -0.022, 0.148), (0.072, 0.048, 0.060))
+    # Sweet, smooth diagonal jawline sweeping cleanly from under the ear to the chin.
+    jawline = sym(cap((0.122, 0.022, 0.008), (0.026, -0.056, 0.132), 0.044, 0.030))
+    # Small, soft rounded child chin tucked slightly behind the lower lip.
+    chin = ell((0, -0.058, 0.136), (0.050, 0.030, 0.048))
+    # Soft gentle brow plane (stays well inside the fit-skull tolerance above the hat line).
+    brow = ell((0, 0.164, 0.172), (0.138, 0.022, 0.034))
+    # Soft rounded Pixar button nose: gentle concave bridge, cute compact tip, soft wings, NO sharp cliff underneath.
+    bridge = cap((0, 0.094, 0.194), (0, 0.046, 0.210), 0.016, 0.019)
+    tip = ell((0, 0.032, 0.220), (0.0225, 0.0185, 0.0220))
+    wings = sym(ell((0.0175, 0.025, 0.209), (0.0125, 0.0115, 0.0135)))
+    # Delicate pillowy upper & lower lip volumes.
+    upper_lip = ell((0, MY + 0.010, 0.201), (0.030, 0.009, 0.010))
+    lip = ell((0, MY - 0.016, 0.198), (0.026, 0.010, 0.011))
+    f = U(0.072, cran, face)
+    f = U(0.060, f, cheeks, muzzle)
+    f = U(0.048, f, jawline)
+    f = U(0.042, f, chin)
+    f = U(0.032, f, brow)
+    f = U(0.036, f, bridge)
+    f = U(0.024, f, tip)
+    f = U(0.016, f, wings)
+    H0 = U(0.020, f, lip, upper_lip)
     ear = cut(0.008, ell((0.217, 0.085, -0.022), (0.021, 0.054, 0.038), rot=(0, 0.42, 0.10)), ell((0.234, 0.088, -0.012), (0.012, 0.034, 0.021), rot=(0, 0.42, 0.10)))
 
     def dish(p):                                                   # press a shallow dish where each eye lies
@@ -292,9 +291,9 @@ def eye_white(lod, Hd):
 
 
 def eye_iris(lod, Hd):
-    """Iris, pupil and a dark edge: a disc on the eyeball that turns with the eyeL bone."""
+    """Iris, pupil and a dark edge: a smooth circular disc on the eyeball that turns with the eyeL bone."""
     p0, ax, rw, t1, t2 = eye_frame(Hd)
-    seg = Q(14, 10)
+    seg = Q(16, 12)
     rings = [(0.0, "pupil"), (PUPIL_R, "pupil"), (PUPIL_R, "iris"), (IRIS_R - 0.0050, "iris"), (IRIS_R - 0.0050, "limbus"), (IRIS_R, "limbus")]
     if lod == 1:
         rings = [(0.0, "pupil"), (PUPIL_R, "pupil"), (PUPIL_R, "iris"), (IRIS_R, "limbus")]
@@ -303,30 +302,36 @@ def eye_iris(lod, Hd):
     def fn(u, v):
         a = u * 2 * np.pi
         r = np.interp(v * (len(rings) - 1), np.arange(len(rings)), rr)
-        return on_ball(p0 + ((IRIS_C[0] + r * np.cos(a))[:, None] * t1 + (IRIS_C[1] + r * np.sin(a))[:, None] * t2), rw + 0.0016)
+        return on_ball(p0 + ((IRIS_C[0] + r * np.cos(a))[:, None] * t1 + (IRIS_C[1] + r * np.sin(a))[:, None] * t2), rw + 0.0018)
     p = surf(seg, len(rings) - 1, fn, wrap_u=True)
     p["n"] = (p["v"] - PIV) / np.linalg.norm(p["v"] - PIV, axis=1, keepdims=True)
     kind = np.array([q for _, q in rings])[np.repeat(np.arange(len(rings)), seg)]
     sa = np.sin(np.tile(np.arange(seg) / seg * 2 * np.pi, len(rings)))
     paint(tidy(p), slot="eye", fam="eye")
     paint(p, "pupil", fam="eye", where=kind == "pupil")
-    p["ao"] = np.where(kind == "iris", 0.62 + 0.38 * (0.5 - 0.5 * sa), 1.0)        # darker under the lid, lighter below: depth
-    p["ao"] = np.where(kind == "limbus", 0.40, p["ao"])
+    p["ao"] = np.where(kind == "iris", 0.64 + 0.36 * (0.5 - 0.5 * sa), 1.0)        # darker under the lid, luminous below
+    p["ao"] = np.where(kind == "limbus", 0.42, p["ao"])
     return rigid(p, "eyeL")
 
 
 def eye_highlight(side, lod, Hd):
-    """ONE crisp highlight per eye, on the same side of both. It follows the iris half way, as a reflection does."""
+    """Dual crisp specular catchlights per eye (large upper + tiny opposite sparkle) for lively Pixar eyes."""
     p0, ax, rw, t1, t2 = eye_frame(Hd)
-    k = Q(8, 6)
-    a = np.linspace(0, 2 * np.pi, k, endpoint=False)
-    c = p0 + IRIS_C[0] * t1 + IRIS_C[1] * t2 + 0.0145 * t2
-    c = c + A(-0.0125 * side, 0, 0)                                # toward the kid's right on both eyes (this is the left eye's frame)
-    ring = c + 0.0065 * (np.cos(a)[:, None] * t1 + np.sin(a)[:, None] * t2)
-    v = on_ball(np.vstack([c, ring]), rw + 0.0032)
-    p = part(v, (v - PIV) / np.linalg.norm(v - PIV, axis=1, keepdims=True), [(0, 1 + i, 1 + (i + 1) % k) for i in range(k)])
-    paint(tidy(p), "#FFFFFF", fam="glow")
-    weights(p, head=0.5, eyeL=0.5)
+    def disc(c, r, k):
+        a = np.linspace(0, 2 * np.pi, k, endpoint=False)
+        ring = c + r * (np.cos(a)[:, None] * t1 + np.sin(a)[:, None] * t2)
+        v = on_ball(np.vstack([c, ring]), rw + 0.0034)
+        p = part(v, (v - PIV) / np.linalg.norm(v - PIV, axis=1, keepdims=True), [(0, 1 + i, 1 + (i + 1) % k) for i in range(k)])
+        paint(tidy(p), "#FFFFFF", fam="glow")
+        weights(p, head=0.5, eyeL=0.5)
+        return p
+    c_main = p0 + IRIS_C[0] * t1 + IRIS_C[1] * t2 + 0.0145 * t2 + A(-0.0120 * side, 0, 0)
+    main = disc(c_main, 0.0062, Q(8, 6))
+    if lod == 0:
+        c_sec = p0 + IRIS_C[0] * t1 + IRIS_C[1] * t2 - 0.0110 * t2 + A(0.0115 * side, 0, 0)
+        p = join(main, disc(c_sec, 0.0030, 6))
+    else:
+        p = main
     return p if side > 0 else flipx(p)
 
 
@@ -378,34 +383,33 @@ def ribbon(pts, half, lift, nrm_field, across=(0, 1.0, 0), flat=False):
 
 
 def lash(lod, Hd):
-    """The upper lid line: a dark tapered strip with a small flick at the outer corner. It sits on the lid, just above
-    the rim, and travels with it."""
-    n = Q(9, 6, 4)
+    """The upper lid line: a sleek dark tapered arc with a delicate flick at the outer corner."""
+    n = Q(11, 7, 4)
     pts, half = [], []
     for i in range(n):
         t = i / (n - 1)
-        ex = lerp(-EA * 0.99, EA * 1.13, t)
-        w = (0.0020 + 0.0054 * math.sin(math.pi * min(1.0, 0.08 + t * 0.98)) ** 0.8 * (0.55 + 0.45 * t)) * Q(1.0, 1.15, 1.45)
+        ex = lerp(-EA * 0.99, EA * 1.11, t)
+        w = (0.0014 + 0.0044 * math.sin(math.pi * min(1.0, 0.06 + t * 0.96)) ** 0.85 * (0.55 + 0.45 * t)) * Q(1.0, 1.15, 1.45)
         top = float(rim(min(ex, EA * 0.985))[0])
-        ey = top + w * 0.9 + 0.015 * max(0.0, t - 0.84) / 0.16        # the flick
+        ey = top + w * 0.85 + 0.012 * max(0.0, t - 0.82) / 0.18       # delicate flick
         x, y = eye_xy(ex, ey)
         pts.append((x, y, float(surf_z(Hd, x, y)[0])))
         half.append(w)
-    p = ribbon(pts, half, Q(0.0018, 0.0022, 0.0034), Hd, flat=lod == 2)
+    p = ribbon(pts, half, Q(0.0016, 0.0020, 0.0032), Hd, flat=lod == 2)
     return rigid(paint(p, "pupil", fam="clay"), "head")
 
 
 def brow(lod, H0):
-    """A brow as one clear soft shape. Level, with a gentle arch: never slanted down at the outside (that reads sad)."""
-    n = Q(7, 5, 4)
+    """A soft, friendly, gracefully tapered Pixar child brow (no harsh blocky ends)."""
+    n = Q(9, 6, 4)
     pts, half = [], []
     for i in range(n):
         t = i / (n - 1)
-        x = lerp(0.046, 0.152, t)
-        y = 0.172 - 0.060 * (t - 0.5) ** 2 + 0.003 * t
+        x = lerp(0.048, 0.146, t)
+        y = 0.167 + 0.012 * math.sin(math.pi * (t ** 0.82)) - 0.003 * t
         pts.append((x, y, float(surf_z(H0, x, y)[0])))
-        half.append((0.0046 + 0.0046 * math.sin(math.pi * (0.12 + 0.76 * t)) ** 0.8) * Q(1.0, 1.1, 1.35))
-    p = ribbon(pts, half, Q(0.0034, 0.0036, 0.0042), H0, flat=lod == 2)
+        half.append((0.0024 + 0.0050 * math.sin(math.pi * t) ** 0.72) * Q(1.0, 1.15, 1.35))
+    p = ribbon(pts, half, Q(0.0025, 0.0028, 0.0036), H0, flat=lod == 2)
     return rigid(paint(p, slot="hair", fam="hair"), "head")
 
 
@@ -438,15 +442,17 @@ def far_eye(Hd):
 
 # ---- the mouth ---------------------------------------------------------------------------------------------------
 def lip_line(lod, H0):
-    """The closed mouth's line: a dark strip that belongs to the upper lip. Even in width so it still reads when small."""
-    n = Q(9, 7, 5)
-    wide, up = Q(0.98, 0.98, 1.10), Q(1.0, 1.0, 1.40)               # far heads: a wider, more curved arc
+    """The closed mouth's line: a smooth, soft, warm berry-espresso arc (never a harsh black marker slit)."""
+    n = Q(13, 9, 5)
+    wide, up = Q(0.98, 0.98, 1.10), Q(1.0, 1.0, 1.45)               # far heads: a wider, more curved arc
     xs = np.linspace(-MHW * wide, MHW * wide, n)
-    ys = MY - (up - 1) * 0.006 + MUP * up * (xs / MHW) ** 2
+    ys = MY - (up - 1) * 0.005 + MUP * up * (xs / MHW) ** 2
     zs = surf_z(H0, xs, ys)
-    half = [(0.0022 + 0.0036 * math.sin(math.pi * i / (n - 1)) ** 0.5) * Q(0.9, 1.1, 1.5) if lod < 2 else (0.0034 + 0.0024 * math.sin(math.pi * i / (n - 1)) ** 0.5) * 1.5 for i in range(n)]      # near: the line tapers into the corners
-    p = ribbon([(x, float(y) + h * 0.55, z) for x, y, z, h in zip(xs, ys, zs, half)], half, Q(0.0016, 0.0020, 0.0032), H0, flat=lod == 2)
-    return rigid(paint(p, "pupil", fam="clay"), "head")
+    half = [(0.0017 + 0.0030 * math.sin(math.pi * i / (n - 1)) ** 0.65) * Q(0.95, 1.1, 1.55) if lod < 2 else (0.0030 + 0.0022 * math.sin(math.pi * i / (n - 1)) ** 0.5) * 1.5 for i in range(n)]
+    p = ribbon([(x, float(y) + h * 0.45, z) for x, y, z, h in zip(xs, ys, zs, half)], half, Q(0.0015, 0.0019, 0.0030), H0, flat=lod == 2)
+    lip_col = P.mix(P.hx(P.ROLE["mouth"]), P.hx(P.ROLE["pupil"]), 0.42)
+    lip_hex = "#%02X%02X%02X" % tuple(int(round(c * 255)) for c in lip_col)
+    return rigid(paint(p, lip_hex, fam="clay"), "head")
 
 
 def mouth_inside(lod, H0):
@@ -529,11 +535,11 @@ def w_smile(v):
 
 
 def w_cheek(v):
-    """The cheeks push up and out, as they do in a real smile."""
+    """The high apple cheeks lift softly and warmly, as they do in a real smile."""
     o = v.copy()
     for s in (1, -1):
-        g2 = np.exp(-(np.linalg.norm(v - A(0.116 * s, 0.008, 0.140), axis=1) / 0.052) ** 2)[:, None]
-        o += g2 * A(0.004 * s, 0.012, 0.007)
+        g2 = np.exp(-(np.linalg.norm(v - A(0.098 * s, 0.032, 0.150), axis=1) / 0.056) ** 2)[:, None]
+        o += g2 * A(0.003 * s, 0.009, 0.005)
     return o
 
 
@@ -635,13 +641,13 @@ def build(lod):
     neck = tube([(0, 0.01, -0.030), (0, -0.09, -0.038), (0, -0.19, -0.046)] if lod < 2 else [(0, 0.0, -0.030), (0, -0.19, -0.046)], [0.080, 0.080, 0.083][:3 if lod < 2 else 2], Q(10, 8, 5))
     skin = join(skin, ear, flipx(ear), neck)
     v = skin["v"]
-    # ---- paint: skin with blush on the cheeks, warm ears and nose tip, a warmer lower lip ---------------------
+    # ---- paint: skin with rosy warmth on the high apple cheeks, ears, nose tip, and soft lower lip ----------
     warm = np.zeros(len(v))
     for s in (1, -1):
-        warm += 0.85 * np.exp(-(np.linalg.norm((v - A(0.124 * s, 0.012, 0.130)) / A(1.0, 0.72, 1.4), axis=1) / 0.050) ** 2)
-        warm += 0.50 * np.exp(-(np.linalg.norm(v - A(0.226 * s, 0.085, -0.015), axis=1) / 0.045) ** 2)
-    warm += 0.34 * np.exp(-(np.linalg.norm(v - A(0, 0.024, 0.236), axis=1) / 0.026) ** 2)
-    warm += 0.42 * np.exp(-(np.linalg.norm((v - A(0, MY - 0.017, 0.210)) / A(2.0, 0.6, 1.0), axis=1) / 0.016) ** 2)
+        warm += 0.72 * np.exp(-(np.linalg.norm((v - A(0.106 * s, 0.034, 0.150)) / A(1.05, 0.72, 1.35), axis=1) / 0.052) ** 2)
+        warm += 0.45 * np.exp(-(np.linalg.norm(v - A(0.226 * s, 0.085, -0.015), axis=1) / 0.045) ** 2)
+    warm += 0.42 * np.exp(-(np.linalg.norm(v - A(0, 0.028, 0.224), axis=1) / 0.025) ** 2)
+    warm += 0.42 * np.exp(-(np.linalg.norm((v - A(0, MY - 0.015, 0.206)) / A(2.0, 0.65, 1.0), axis=1) / 0.016) ** 2)
     paint(skin, slot="skin", slot2="skin_warm", mix=np.clip(warm, 0, 1), fam="skin")
     rigid(skin, "head")
     g0 = grad(H0, v)
@@ -724,8 +730,8 @@ def build(lod):
         out["ao"] = lerp(out["ao"], np.maximum(out["ao"], 0.96), near)
     near = np.exp(-((out["v"][:, 0] / 0.09) ** 2 + ((out["v"][:, 1] - MY) / 0.03) ** 2)) * is_skin * (out["v"][:, 2] > 0.1)
     out["ao"] = lerp(out["ao"], np.maximum(out["ao"], 0.94), near)
-    under = np.exp(-((out["v"][:, 0] / 0.020) ** 2 + ((out["v"][:, 1] - 0.010) / 0.009) ** 2)) * is_skin * (out["v"][:, 2] > 0.17)
-    out["ao"] = out["ao"] * (1 - 0.16 * under)                     # a soft shadow under the nose tip: the nose reads from the front
+    under = np.exp(-((out["v"][:, 0] / 0.021) ** 2 + ((out["v"][:, 1] - 0.011) / 0.010) ** 2)) * is_skin * (out["v"][:, 2] > 0.17)
+    out["ao"] = out["ao"] * (1 - 0.24 * under)                     # a soft shadow under the button nose tip: reads gently from the front
     return out
 
 

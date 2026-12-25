@@ -818,101 +818,225 @@
         "voice": "af_heart"
       }
     },
+    "ui:code_A": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_A.mp3",
+        "text": "A",
+        "voice": "af_heart",
+        "tts": "ay"
+      }
+    },
+    "ui:code_B": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_B.mp3",
+        "text": "B",
+        "voice": "af_heart",
+        "tts": "bee"
+      }
+    },
     "ui:code_C": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_C.mp3",
         "text": "C",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "see"
       }
     },
     "ui:code_D": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_D.mp3",
         "text": "D",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "dee"
+      }
+    },
+    "ui:code_E": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_E.mp3",
+        "text": "E",
+        "voice": "af_heart",
+        "tts": "ee"
       }
     },
     "ui:code_F": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_F.mp3",
         "text": "F",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "eff"
+      }
+    },
+    "ui:code_G": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_G.mp3",
+        "text": "G",
+        "voice": "af_heart",
+        "tts": "gee"
       }
     },
     "ui:code_H": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_H.mp3",
         "text": "H",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "aych"
+      }
+    },
+    "ui:code_I": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_I.mp3",
+        "text": "I",
+        "voice": "af_heart",
+        "tts": "eye"
       }
     },
     "ui:code_J": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_J.mp3",
         "text": "J",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "jay"
       }
     },
     "ui:code_K": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_K.mp3",
         "text": "K",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "kay"
+      }
+    },
+    "ui:code_L": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_L.mp3",
+        "text": "L",
+        "voice": "af_heart",
+        "tts": "ell"
       }
     },
     "ui:code_M": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_M.mp3",
         "text": "M",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "em"
       }
     },
     "ui:code_N": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_N.mp3",
         "text": "N",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "en"
+      }
+    },
+    "ui:code_O": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_O.mp3",
+        "text": "O",
+        "voice": "af_heart",
+        "tts": "oh"
       }
     },
     "ui:code_P": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_P.mp3",
         "text": "P",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "pee"
+      }
+    },
+    "ui:code_Q": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_Q.mp3",
+        "text": "Q",
+        "voice": "af_heart",
+        "tts": "cue"
       }
     },
     "ui:code_R": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_R.mp3",
         "text": "R",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "are"
+      }
+    },
+    "ui:code_S": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_S.mp3",
+        "text": "S",
+        "voice": "af_heart",
+        "tts": "ess"
       }
     },
     "ui:code_T": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_T.mp3",
         "text": "T",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "tee"
+      }
+    },
+    "ui:code_U": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_U.mp3",
+        "text": "U",
+        "voice": "af_heart",
+        "tts": "you"
       }
     },
     "ui:code_V": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_V.mp3",
         "text": "V",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "vee"
       }
     },
     "ui:code_W": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_W.mp3",
         "text": "W",
-        "voice": "af_heart"
+        "voice": "af_heart",
+        "tts": "double you"
       }
     },
     "ui:code_X": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_X.mp3",
         "text": "X",
+        "voice": "af_heart",
+        "tts": "ex"
+      }
+    },
+    "ui:code_Y": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_Y.mp3",
+        "text": "Y",
+        "voice": "af_heart",
+        "tts": "why"
+      }
+    },
+    "ui:code_Z": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_Z.mp3",
+        "text": "Z",
+        "voice": "af_heart",
+        "tts": "zee"
+      }
+    },
+    "ui:code_0": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_0.mp3",
+        "text": "0",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_1": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_1.mp3",
+        "text": "1",
         "voice": "af_heart"
       }
     },
@@ -937,6 +1061,13 @@
         "voice": "af_heart"
       }
     },
+    "ui:code_5": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_5.mp3",
+        "text": "5",
+        "voice": "af_heart"
+      }
+    },
     "ui:code_6": {
       "narrator": {
         "path": "assets/audio/voices/ui/code_6.mp3",
@@ -948,6 +1079,13 @@
       "narrator": {
         "path": "assets/audio/voices/ui/code_7.mp3",
         "text": "7",
+        "voice": "af_heart"
+      }
+    },
+    "ui:code_8": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/code_8.mp3",
+        "text": "8",
         "voice": "af_heart"
       }
     },
@@ -1746,6 +1884,307 @@
       "narrator": {
         "path": "assets/audio/voices/ui/acct_play_grade.mp3",
         "text": "Play as which grade?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_hi_frost": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_hi_frost.mp3",
+        "text": "Hi, Frost!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_hi_im_frost": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_hi_im_frost.mp3",
+        "text": "Hi, I'm Frost!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_family_snow_street": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_family_snow_street.mp3",
+        "text": "Family Snow Street",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_hi_friend": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_hi_friend.mp3",
+        "text": "Hi, friend!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_welcome_back": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_welcome_back.mp3",
+        "text": "Welcome back!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_class_never_a": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_class_never_a.mp3",
+        "text": "Class codes never have a",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_class_never_an": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_class_never_an.mp3",
+        "text": "Class codes never have an",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_look_again": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_look_again.mp3",
+        "text": "Look again.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_ready_play": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_ready_play.mp3",
+        "text": "Ready to play?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_clock_time": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_clock_time.mp3",
+        "text": "What time does the clock show?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_count_coins": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_count_coins.mp3",
+        "text": "How much money is this? Count the coins.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_coin_name": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_coin_name.mp3",
+        "text": "What is the name of this coin?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_shape_sides": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_shape_sides.mp3",
+        "text": "How many sides does this shape have?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_what_shape": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_what_shape.mp3",
+        "text": "What shape is this?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_frac_dot": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_frac_dot.mp3",
+        "text": "What fraction is at the red dot?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_frac_shaded": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_frac_shaded.mp3",
+        "text": "What fraction of the shape is shaded?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_area_squares": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_area_squares.mp3",
+        "text": "Count the squares. What is the area in square units?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_perim_rect": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_perim_rect.mp3",
+        "text": "What is the perimeter of the rectangle?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_perim_sq": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_perim_sq.mp3",
+        "text": "What is the perimeter of the square?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_which_prime": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_which_prime.mp3",
+        "text": "Which number is prime?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_dec_shaded": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_dec_shaded.mp3",
+        "text": "What decimal shows the shaded part?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_dec_greatest": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_dec_greatest.mp3",
+        "text": "Which decimal is the greatest?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_angle_kind": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_angle_kind.mp3",
+        "text": "What kind of angle is this?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_vol_cubes": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_vol_cubes.mp3",
+        "text": "How many unit cubes make this box? What is its volume?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_worth_penny": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_worth_penny.mp3",
+        "text": "How much is a penny worth?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_worth_nickel": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_worth_nickel.mp3",
+        "text": "How much is a nickel worth?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_worth_dime": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_worth_dime.mp3",
+        "text": "How much is a dime worth?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_worth_quarter": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_worth_quarter.mp3",
+        "text": "How much is a quarter worth?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_fig_kind": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_fig_kind.mp3",
+        "text": "What kind of figurative language is this?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_sim_met_idiom": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_sim_met_idiom.mp3",
+        "text": "Is this a simile, a metaphor, or an idiom?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_mostly_about": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_mostly_about.mp3",
+        "text": "What is this mostly about?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_main_idea": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_main_idea.mp3",
+        "text": "What is the main idea?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_lesson": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_lesson.mp3",
+        "text": "What is the lesson of this story?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_mood": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_mood.mp3",
+        "text": "What is the mood, or feeling, of this passage?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_tone": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_tone.mp3",
+        "text": "What is the narrator's tone, or attitude?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_idiom_mean": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_idiom_mean.mp3",
+        "text": "What does this idiom mean?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_same_tense": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_same_tense.mp3",
+        "text": "Which sentence keeps the verbs in the same tense?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_quotes": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_quotes.mp3",
+        "text": "Which sentence uses commas and quotation marks correctly? Read each one carefully.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_noun": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_noun.mp3",
+        "text": "Which word is a noun?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_verb": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_verb.mp3",
+        "text": "Which word is a verb?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_adj": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_adj.mp3",
+        "text": "Which word is an adjective? An adjective describes a noun.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_not_happy": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_not_happy.mp3",
+        "text": "Which word means not happy?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_ela_without_fear": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_ela_without_fear.mp3",
+        "text": "Which word means without fear?",
         "voice": "af_heart"
       }
     },
@@ -4700,6 +5139,695 @@
         "voice": "af_heart"
       }
     },
+    "word:point": {
+      "narrator": {
+        "path": "assets/audio/voices/word/point.mp3",
+        "text": "point",
+        "voice": "af_heart"
+      }
+    },
+    "word:oh": {
+      "narrator": {
+        "path": "assets/audio/voices/word/oh.mp3",
+        "text": "oh",
+        "voice": "af_heart"
+      }
+    },
+    "word:oclock": {
+      "narrator": {
+        "path": "assets/audio/voices/word/oclock.mp3",
+        "text": "o'clock",
+        "voice": "af_heart"
+      }
+    },
+    "word:or": {
+      "narrator": {
+        "path": "assets/audio/voices/word/or.mp3",
+        "text": "or",
+        "voice": "af_heart"
+      }
+    },
+    "word:one": {
+      "narrator": {
+        "path": "assets/audio/voices/word/one.mp3",
+        "text": "one",
+        "voice": "af_heart"
+      }
+    },
+    "word:ones": {
+      "narrator": {
+        "path": "assets/audio/voices/word/ones.mp3",
+        "text": "ones",
+        "voice": "af_heart"
+      }
+    },
+    "word:ten": {
+      "narrator": {
+        "path": "assets/audio/voices/word/ten.mp3",
+        "text": "ten",
+        "voice": "af_heart"
+      }
+    },
+    "word:tens": {
+      "narrator": {
+        "path": "assets/audio/voices/word/tens.mp3",
+        "text": "tens",
+        "voice": "af_heart"
+      }
+    },
+    "word:hundreds": {
+      "narrator": {
+        "path": "assets/audio/voices/word/hundreds.mp3",
+        "text": "hundreds",
+        "voice": "af_heart"
+      }
+    },
+    "word:half": {
+      "narrator": {
+        "path": "assets/audio/voices/word/half.mp3",
+        "text": "half",
+        "voice": "af_heart"
+      }
+    },
+    "word:halves": {
+      "narrator": {
+        "path": "assets/audio/voices/word/halves.mp3",
+        "text": "halves",
+        "voice": "af_heart"
+      }
+    },
+    "word:third": {
+      "narrator": {
+        "path": "assets/audio/voices/word/third.mp3",
+        "text": "third",
+        "voice": "af_heart"
+      }
+    },
+    "word:thirds": {
+      "narrator": {
+        "path": "assets/audio/voices/word/thirds.mp3",
+        "text": "thirds",
+        "voice": "af_heart"
+      }
+    },
+    "word:fourth": {
+      "narrator": {
+        "path": "assets/audio/voices/word/fourth.mp3",
+        "text": "fourth",
+        "voice": "af_heart"
+      }
+    },
+    "word:fourths": {
+      "narrator": {
+        "path": "assets/audio/voices/word/fourths.mp3",
+        "text": "fourths",
+        "voice": "af_heart"
+      }
+    },
+    "word:fifth": {
+      "narrator": {
+        "path": "assets/audio/voices/word/fifth.mp3",
+        "text": "fifth",
+        "voice": "af_heart"
+      }
+    },
+    "word:fifths": {
+      "narrator": {
+        "path": "assets/audio/voices/word/fifths.mp3",
+        "text": "fifths",
+        "voice": "af_heart"
+      }
+    },
+    "word:sixth": {
+      "narrator": {
+        "path": "assets/audio/voices/word/sixth.mp3",
+        "text": "sixth",
+        "voice": "af_heart"
+      }
+    },
+    "word:sixths": {
+      "narrator": {
+        "path": "assets/audio/voices/word/sixths.mp3",
+        "text": "sixths",
+        "voice": "af_heart"
+      }
+    },
+    "word:eighth": {
+      "narrator": {
+        "path": "assets/audio/voices/word/eighth.mp3",
+        "text": "eighth",
+        "voice": "af_heart"
+      }
+    },
+    "word:eighths": {
+      "narrator": {
+        "path": "assets/audio/voices/word/eighths.mp3",
+        "text": "eighths",
+        "voice": "af_heart"
+      }
+    },
+    "word:tenth": {
+      "narrator": {
+        "path": "assets/audio/voices/word/tenth.mp3",
+        "text": "tenth",
+        "voice": "af_heart"
+      }
+    },
+    "word:tenths": {
+      "narrator": {
+        "path": "assets/audio/voices/word/tenths.mp3",
+        "text": "tenths",
+        "voice": "af_heart"
+      }
+    },
+    "word:twelfth": {
+      "narrator": {
+        "path": "assets/audio/voices/word/twelfth.mp3",
+        "text": "twelfth",
+        "voice": "af_heart"
+      }
+    },
+    "word:twelfths": {
+      "narrator": {
+        "path": "assets/audio/voices/word/twelfths.mp3",
+        "text": "twelfths",
+        "voice": "af_heart"
+      }
+    },
+    "word:hundredth": {
+      "narrator": {
+        "path": "assets/audio/voices/word/hundredth.mp3",
+        "text": "hundredth",
+        "voice": "af_heart"
+      }
+    },
+    "word:hundredths": {
+      "narrator": {
+        "path": "assets/audio/voices/word/hundredths.mp3",
+        "text": "hundredths",
+        "voice": "af_heart"
+      }
+    },
+    "word:thousandth": {
+      "narrator": {
+        "path": "assets/audio/voices/word/thousandth.mp3",
+        "text": "thousandth",
+        "voice": "af_heart"
+      }
+    },
+    "word:thousandths": {
+      "narrator": {
+        "path": "assets/audio/voices/word/thousandths.mp3",
+        "text": "thousandths",
+        "voice": "af_heart"
+      }
+    },
+    "word:twos": {
+      "narrator": {
+        "path": "assets/audio/voices/word/twos.mp3",
+        "text": "2s",
+        "voice": "af_heart",
+        "tts": "twos"
+      }
+    },
+    "word:fives": {
+      "narrator": {
+        "path": "assets/audio/voices/word/fives.mp3",
+        "text": "5s",
+        "voice": "af_heart",
+        "tts": "fives"
+      }
+    },
+    "word:tens_pl": {
+      "narrator": {
+        "path": "assets/audio/voices/word/tens_pl.mp3",
+        "text": "10s",
+        "voice": "af_heart",
+        "tts": "tens"
+      }
+    },
+    "word:inch": {
+      "narrator": {
+        "path": "assets/audio/voices/word/inch.mp3",
+        "text": "inch",
+        "voice": "af_heart"
+      }
+    },
+    "word:inches": {
+      "narrator": {
+        "path": "assets/audio/voices/word/inches.mp3",
+        "text": "inches",
+        "voice": "af_heart"
+      }
+    },
+    "word:foot": {
+      "narrator": {
+        "path": "assets/audio/voices/word/foot.mp3",
+        "text": "foot",
+        "voice": "af_heart"
+      }
+    },
+    "word:feet": {
+      "narrator": {
+        "path": "assets/audio/voices/word/feet.mp3",
+        "text": "feet",
+        "voice": "af_heart"
+      }
+    },
+    "word:yard": {
+      "narrator": {
+        "path": "assets/audio/voices/word/yard.mp3",
+        "text": "yard",
+        "voice": "af_heart"
+      }
+    },
+    "word:yards": {
+      "narrator": {
+        "path": "assets/audio/voices/word/yards.mp3",
+        "text": "yards",
+        "voice": "af_heart"
+      }
+    },
+    "word:centimeter": {
+      "narrator": {
+        "path": "assets/audio/voices/word/centimeter.mp3",
+        "text": "centimeter",
+        "voice": "af_heart"
+      }
+    },
+    "word:centimeters": {
+      "narrator": {
+        "path": "assets/audio/voices/word/centimeters.mp3",
+        "text": "centimeters",
+        "voice": "af_heart"
+      }
+    },
+    "word:meter": {
+      "narrator": {
+        "path": "assets/audio/voices/word/meter.mp3",
+        "text": "meter",
+        "voice": "af_heart"
+      }
+    },
+    "word:meters": {
+      "narrator": {
+        "path": "assets/audio/voices/word/meters.mp3",
+        "text": "meters",
+        "voice": "af_heart"
+      }
+    },
+    "word:millimeter": {
+      "narrator": {
+        "path": "assets/audio/voices/word/millimeter.mp3",
+        "text": "millimeter",
+        "voice": "af_heart"
+      }
+    },
+    "word:millimeters": {
+      "narrator": {
+        "path": "assets/audio/voices/word/millimeters.mp3",
+        "text": "millimeters",
+        "voice": "af_heart"
+      }
+    },
+    "word:kilometer": {
+      "narrator": {
+        "path": "assets/audio/voices/word/kilometer.mp3",
+        "text": "kilometer",
+        "voice": "af_heart"
+      }
+    },
+    "word:kilometers": {
+      "narrator": {
+        "path": "assets/audio/voices/word/kilometers.mp3",
+        "text": "kilometers",
+        "voice": "af_heart"
+      }
+    },
+    "word:gram": {
+      "narrator": {
+        "path": "assets/audio/voices/word/gram.mp3",
+        "text": "gram",
+        "voice": "af_heart"
+      }
+    },
+    "word:grams": {
+      "narrator": {
+        "path": "assets/audio/voices/word/grams.mp3",
+        "text": "grams",
+        "voice": "af_heart"
+      }
+    },
+    "word:kilogram": {
+      "narrator": {
+        "path": "assets/audio/voices/word/kilogram.mp3",
+        "text": "kilogram",
+        "voice": "af_heart"
+      }
+    },
+    "word:kilograms": {
+      "narrator": {
+        "path": "assets/audio/voices/word/kilograms.mp3",
+        "text": "kilograms",
+        "voice": "af_heart"
+      }
+    },
+    "word:liter": {
+      "narrator": {
+        "path": "assets/audio/voices/word/liter.mp3",
+        "text": "liter",
+        "voice": "af_heart"
+      }
+    },
+    "word:liters": {
+      "narrator": {
+        "path": "assets/audio/voices/word/liters.mp3",
+        "text": "liters",
+        "voice": "af_heart"
+      }
+    },
+    "word:milliliter": {
+      "narrator": {
+        "path": "assets/audio/voices/word/milliliter.mp3",
+        "text": "milliliter",
+        "voice": "af_heart"
+      }
+    },
+    "word:milliliters": {
+      "narrator": {
+        "path": "assets/audio/voices/word/milliliters.mp3",
+        "text": "milliliters",
+        "voice": "af_heart"
+      }
+    },
+    "word:pound": {
+      "narrator": {
+        "path": "assets/audio/voices/word/pound.mp3",
+        "text": "pound",
+        "voice": "af_heart"
+      }
+    },
+    "word:pounds": {
+      "narrator": {
+        "path": "assets/audio/voices/word/pounds.mp3",
+        "text": "pounds",
+        "voice": "af_heart"
+      }
+    },
+    "word:ounce": {
+      "narrator": {
+        "path": "assets/audio/voices/word/ounce.mp3",
+        "text": "ounce",
+        "voice": "af_heart"
+      }
+    },
+    "word:ounces": {
+      "narrator": {
+        "path": "assets/audio/voices/word/ounces.mp3",
+        "text": "ounces",
+        "voice": "af_heart"
+      }
+    },
+    "word:hour": {
+      "narrator": {
+        "path": "assets/audio/voices/word/hour.mp3",
+        "text": "hour",
+        "voice": "af_heart"
+      }
+    },
+    "word:hours": {
+      "narrator": {
+        "path": "assets/audio/voices/word/hours.mp3",
+        "text": "hours",
+        "voice": "af_heart"
+      }
+    },
+    "word:minute": {
+      "narrator": {
+        "path": "assets/audio/voices/word/minute.mp3",
+        "text": "minute",
+        "voice": "af_heart"
+      }
+    },
+    "word:minutes": {
+      "narrator": {
+        "path": "assets/audio/voices/word/minutes.mp3",
+        "text": "minutes",
+        "voice": "af_heart"
+      }
+    },
+    "word:second": {
+      "narrator": {
+        "path": "assets/audio/voices/word/second.mp3",
+        "text": "second",
+        "voice": "af_heart"
+      }
+    },
+    "word:seconds": {
+      "narrator": {
+        "path": "assets/audio/voices/word/seconds.mp3",
+        "text": "seconds",
+        "voice": "af_heart"
+      }
+    },
+    "word:unit": {
+      "narrator": {
+        "path": "assets/audio/voices/word/unit.mp3",
+        "text": "unit",
+        "voice": "af_heart"
+      }
+    },
+    "word:units": {
+      "narrator": {
+        "path": "assets/audio/voices/word/units.mp3",
+        "text": "units",
+        "voice": "af_heart"
+      }
+    },
+    "word:yes": {
+      "narrator": {
+        "path": "assets/audio/voices/word/yes.mp3",
+        "text": "yes",
+        "voice": "af_heart"
+      }
+    },
+    "word:no": {
+      "narrator": {
+        "path": "assets/audio/voices/word/no.mp3",
+        "text": "no",
+        "voice": "af_heart"
+      }
+    },
+    "word:acute": {
+      "narrator": {
+        "path": "assets/audio/voices/word/acute.mp3",
+        "text": "acute",
+        "voice": "af_heart"
+      }
+    },
+    "word:obtuse": {
+      "narrator": {
+        "path": "assets/audio/voices/word/obtuse.mp3",
+        "text": "obtuse",
+        "voice": "af_heart"
+      }
+    },
+    "word:straight": {
+      "narrator": {
+        "path": "assets/audio/voices/word/straight.mp3",
+        "text": "straight",
+        "voice": "af_heart"
+      }
+    },
+    "word:penny": {
+      "narrator": {
+        "path": "assets/audio/voices/word/penny.mp3",
+        "text": "penny",
+        "voice": "af_heart"
+      }
+    },
+    "word:nickel": {
+      "narrator": {
+        "path": "assets/audio/voices/word/nickel.mp3",
+        "text": "nickel",
+        "voice": "af_heart"
+      }
+    },
+    "word:dime": {
+      "narrator": {
+        "path": "assets/audio/voices/word/dime.mp3",
+        "text": "dime",
+        "voice": "af_heart"
+      }
+    },
+    "word:quarter": {
+      "narrator": {
+        "path": "assets/audio/voices/word/quarter.mp3",
+        "text": "quarter",
+        "voice": "af_heart"
+      }
+    },
+    "word:prime": {
+      "narrator": {
+        "path": "assets/audio/voices/word/prime.mp3",
+        "text": "prime",
+        "voice": "af_heart"
+      }
+    },
+    "word:composite": {
+      "narrator": {
+        "path": "assets/audio/voices/word/composite.mp3",
+        "text": "composite",
+        "voice": "af_heart"
+      }
+    },
+    "word:circle": {
+      "narrator": {
+        "path": "assets/audio/voices/word/circle.mp3",
+        "text": "circle",
+        "voice": "af_heart"
+      }
+    },
+    "word:square": {
+      "narrator": {
+        "path": "assets/audio/voices/word/square.mp3",
+        "text": "square",
+        "voice": "af_heart"
+      }
+    },
+    "word:triangle": {
+      "narrator": {
+        "path": "assets/audio/voices/word/triangle.mp3",
+        "text": "triangle",
+        "voice": "af_heart"
+      }
+    },
+    "word:rectangle": {
+      "narrator": {
+        "path": "assets/audio/voices/word/rectangle.mp3",
+        "text": "rectangle",
+        "voice": "af_heart"
+      }
+    },
+    "word:hexagon": {
+      "narrator": {
+        "path": "assets/audio/voices/word/hexagon.mp3",
+        "text": "hexagon",
+        "voice": "af_heart"
+      }
+    },
+    "word:pentagon": {
+      "narrator": {
+        "path": "assets/audio/voices/word/pentagon.mp3",
+        "text": "pentagon",
+        "voice": "af_heart"
+      }
+    },
+    "word:oval": {
+      "narrator": {
+        "path": "assets/audio/voices/word/oval.mp3",
+        "text": "oval",
+        "voice": "af_heart"
+      }
+    },
+    "word:diamond": {
+      "narrator": {
+        "path": "assets/audio/voices/word/diamond.mp3",
+        "text": "diamond",
+        "voice": "af_heart"
+      }
+    },
+    "word:trapezoid": {
+      "narrator": {
+        "path": "assets/audio/voices/word/trapezoid.mp3",
+        "text": "trapezoid",
+        "voice": "af_heart"
+      }
+    },
+    "word:rhombus": {
+      "narrator": {
+        "path": "assets/audio/voices/word/rhombus.mp3",
+        "text": "rhombus",
+        "voice": "af_heart"
+      }
+    },
+    "word:simile": {
+      "narrator": {
+        "path": "assets/audio/voices/word/simile.mp3",
+        "text": "simile",
+        "voice": "af_heart"
+      }
+    },
+    "word:metaphor": {
+      "narrator": {
+        "path": "assets/audio/voices/word/metaphor.mp3",
+        "text": "metaphor",
+        "voice": "af_heart"
+      }
+    },
+    "word:idiom": {
+      "narrator": {
+        "path": "assets/audio/voices/word/idiom.mp3",
+        "text": "idiom",
+        "voice": "af_heart"
+      }
+    },
+    "word:personification": {
+      "narrator": {
+        "path": "assets/audio/voices/word/personification.mp3",
+        "text": "personification",
+        "voice": "af_heart"
+      }
+    },
+    "word:hyperbole": {
+      "narrator": {
+        "path": "assets/audio/voices/word/hyperbole.mp3",
+        "text": "hyperbole",
+        "voice": "af_heart"
+      }
+    },
+    "word:alliteration": {
+      "narrator": {
+        "path": "assets/audio/voices/word/alliteration.mp3",
+        "text": "alliteration",
+        "voice": "af_heart"
+      }
+    },
+    "word:noun": {
+      "narrator": {
+        "path": "assets/audio/voices/word/noun.mp3",
+        "text": "noun",
+        "voice": "af_heart"
+      }
+    },
+    "word:verb": {
+      "narrator": {
+        "path": "assets/audio/voices/word/verb.mp3",
+        "text": "verb",
+        "voice": "af_heart"
+      }
+    },
+    "word:adjective": {
+      "narrator": {
+        "path": "assets/audio/voices/word/adjective.mp3",
+        "text": "adjective",
+        "voice": "af_heart"
+      }
+    },
+    "word:adverb": {
+      "narrator": {
+        "path": "assets/audio/voices/word/adverb.mp3",
+        "text": "adverb",
+        "voice": "af_heart"
+      }
+    },
+    "word:pronoun": {
+      "narrator": {
+        "path": "assets/audio/voices/word/pronoun.mp3",
+        "text": "pronoun",
+        "voice": "af_heart"
+      }
+    },
     "glue:you_got": {
       "narrator": {
         "path": "assets/audio/voices/glue/you_got.mp3",
@@ -4970,6 +6098,580 @@
       "narrator": {
         "path": "assets/audio/voices/glue/cookies.mp3",
         "text": "cookies",
+        "voice": "af_heart"
+      }
+    },
+    "glue:hi": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/hi.mp3",
+        "text": "Hi",
+        "voice": "af_heart"
+      }
+    },
+    "glue:hi_im": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/hi_im.mp3",
+        "text": "Hi, I'm",
+        "voice": "af_heart"
+      }
+    },
+    "glue:are_you": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/are_you.mp3",
+        "text": "Are you",
+        "voice": "af_heart"
+      }
+    },
+    "glue:yes_im": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/yes_im.mp3",
+        "text": "Yes, I'm",
+        "voice": "af_heart"
+      }
+    },
+    "glue:what_is": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/what_is.mp3",
+        "text": "What is",
+        "voice": "af_heart"
+      }
+    },
+    "glue:times": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/times.mp3",
+        "text": "times",
+        "voice": "af_heart"
+      }
+    },
+    "glue:divided_by": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/divided_by.mp3",
+        "text": "divided by",
+        "voice": "af_heart"
+      }
+    },
+    "glue:minus": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/minus.mp3",
+        "text": "minus",
+        "voice": "af_heart"
+      }
+    },
+    "glue:is_it": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/is_it.mp3",
+        "text": "Is it",
+        "voice": "af_heart"
+      }
+    },
+    "glue:is": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/is.mp3",
+        "text": "Is",
+        "voice": "af_heart"
+      }
+    },
+    "glue:less_than_eq_greater": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/less_than_eq_greater.mp3",
+        "text": "less than, equal to, or greater than",
+        "voice": "af_heart"
+      }
+    },
+    "glue:less_than": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/less_than.mp3",
+        "text": "less than",
+        "voice": "af_heart"
+      }
+    },
+    "glue:equal_to": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/equal_to.mp3",
+        "text": "equal to",
+        "voice": "af_heart"
+      }
+    },
+    "glue:greater_than": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/greater_than.mp3",
+        "text": "greater than",
+        "voice": "af_heart"
+      }
+    },
+    "glue:round": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/round.mp3",
+        "text": "Round",
+        "voice": "af_heart"
+      }
+    },
+    "glue:to_the_nearest": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/to_the_nearest.mp3",
+        "text": "to the nearest",
+        "voice": "af_heart"
+      }
+    },
+    "glue:how_many_tens_in": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/how_many_tens_in.mp3",
+        "text": "How many tens are in",
+        "voice": "af_heart"
+      }
+    },
+    "glue:how_many_ones_in": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/how_many_ones_in.mp3",
+        "text": "How many ones are in",
+        "voice": "af_heart"
+      }
+    },
+    "glue:how_many_hundreds_in": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/how_many_hundreds_in.mp3",
+        "text": "How many hundreds are in",
+        "voice": "af_heart"
+      }
+    },
+    "glue:how_many": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/how_many.mp3",
+        "text": "How many",
+        "voice": "af_heart"
+      }
+    },
+    "glue:are_in": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/are_in.mp3",
+        "text": "are in",
+        "voice": "af_heart"
+      }
+    },
+    "glue:are_shared_equally_by": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/are_shared_equally_by.mp3",
+        "text": "are shared equally by",
+        "voice": "af_heart"
+      }
+    },
+    "glue:kids_each_get": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/kids_each_get.mp3",
+        "text": "kids. How many does each kid get?",
+        "voice": "af_heart"
+      }
+    },
+    "glue:what_number_is_that": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/what_number_is_that.mp3",
+        "text": "What number is that?",
+        "voice": "af_heart"
+      }
+    },
+    "glue:make_what_number": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/make_what_number.mp3",
+        "text": "make what number?",
+        "voice": "af_heart"
+      }
+    },
+    "glue:count_by": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/count_by.mp3",
+        "text": "Count by",
+        "voice": "af_heart"
+      }
+    },
+    "glue:what_comes_next": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/what_comes_next.mp3",
+        "text": "What comes next?",
+        "voice": "af_heart"
+      }
+    },
+    "glue:in_the_number": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/in_the_number.mp3",
+        "text": "In the number",
+        "voice": "af_heart"
+      }
+    },
+    "glue:what_value_of_digit": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/what_value_of_digit.mp3",
+        "text": "what is the value of the digit",
+        "voice": "af_heart"
+      }
+    },
+    "glue:rows_of": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/rows_of.mp3",
+        "text": "rows of",
+        "voice": "af_heart"
+      }
+    },
+    "glue:columns_of": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/columns_of.mp3",
+        "text": "columns of",
+        "voice": "af_heart"
+      }
+    },
+    "glue:how_many_in_all": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/how_many_in_all.mp3",
+        "text": "How many in all?",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_one_is": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_one_is.mp3",
+        "text": "Which one is",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_picture_shows": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_picture_shows.mp3",
+        "text": "Which picture shows",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_fraction_equal_to": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_fraction_equal_to.mp3",
+        "text": "Which fraction is equal to",
+        "voice": "af_heart"
+      }
+    },
+    "glue:is_equal_to_how_many": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/is_equal_to_how_many.mp3",
+        "text": "is equal to how many",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_num_factor_of": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_num_factor_of.mp3",
+        "text": "Which number is a factor of",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_num_multiple_of": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_num_multiple_of.mp3",
+        "text": "Which number is a multiple of",
+        "voice": "af_heart"
+      }
+    },
+    "glue:in_simplest_form": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/in_simplest_form.mp3",
+        "text": "in simplest form",
+        "voice": "af_heart"
+      }
+    },
+    "glue:as_a_decimal": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/as_a_decimal.mp3",
+        "text": "as a decimal",
+        "voice": "af_heart"
+      }
+    },
+    "glue:open_paren": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/open_paren.mp3",
+        "text": "open parenthesis",
+        "voice": "af_heart"
+      }
+    },
+    "glue:close_paren": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/close_paren.mp3",
+        "text": "close parenthesis",
+        "voice": "af_heart"
+      }
+    },
+    "glue:area_rect_sq": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/area_rect_sq.mp3",
+        "text": "What is the area of the rectangle in square",
+        "voice": "af_heart"
+      }
+    },
+    "glue:vol_box_cu": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/vol_box_cu.mp3",
+        "text": "What is the volume of the box in cubic",
+        "voice": "af_heart"
+      }
+    },
+    "glue:a_circle": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/a_circle.mp3",
+        "text": "a circle",
+        "voice": "af_heart"
+      }
+    },
+    "glue:a_square": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/a_square.mp3",
+        "text": "a square",
+        "voice": "af_heart"
+      }
+    },
+    "glue:a_triangle": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/a_triangle.mp3",
+        "text": "a triangle",
+        "voice": "af_heart"
+      }
+    },
+    "glue:a_rectangle": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/a_rectangle.mp3",
+        "text": "a rectangle",
+        "voice": "af_heart"
+      }
+    },
+    "glue:a_hexagon": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/a_hexagon.mp3",
+        "text": "a hexagon",
+        "voice": "af_heart"
+      }
+    },
+    "glue:a_pentagon": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/a_pentagon.mp3",
+        "text": "a pentagon",
+        "voice": "af_heart"
+      }
+    },
+    "glue:a_diamond": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/a_diamond.mp3",
+        "text": "a diamond",
+        "voice": "af_heart"
+      }
+    },
+    "glue:an_oval": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/an_oval.mp3",
+        "text": "an oval",
+        "voice": "af_heart"
+      }
+    },
+    "glue:a_trapezoid": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/a_trapezoid.mp3",
+        "text": "a trapezoid",
+        "voice": "af_heart"
+      }
+    },
+    "glue:a_rhombus": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/a_rhombus.mp3",
+        "text": "a rhombus",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_word_starts_with": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_word_starts_with.mp3",
+        "text": "Which word starts with the same sound as",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_word_ends_with": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_word_ends_with.mp3",
+        "text": "Which word ends with the same sound as",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_word_rhymes_with": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_word_rhymes_with.mp3",
+        "text": "Which word rhymes with",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_word_means": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_word_means.mp3",
+        "text": "Which word means",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_word_fits": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_word_fits.mp3",
+        "text": "Which word fits?",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_verb_fits": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_verb_fits.mp3",
+        "text": "Which verb fits?",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_word_almost_same": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_word_almost_same.mp3",
+        "text": "Which word means almost the same as",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_word_opposite": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_word_opposite.mp3",
+        "text": "Which word means the opposite of",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_mark_end": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_mark_end.mp3",
+        "text": "Which mark goes at the end?",
+        "voice": "af_heart"
+      }
+    },
+    "glue:listen": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/listen.mp3",
+        "text": "Listen:",
+        "voice": "af_heart"
+      }
+    },
+    "glue:blank": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/blank.mp3",
+        "text": "blank",
+        "voice": "af_heart"
+      }
+    },
+    "glue:what_does_word": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/what_does_word.mp3",
+        "text": "What does the word",
+        "voice": "af_heart"
+      }
+    },
+    "glue:what_does": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/what_does.mp3",
+        "text": "What does",
+        "voice": "af_heart"
+      }
+    },
+    "glue:mean": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/mean.mp3",
+        "text": "mean?",
+        "voice": "af_heart"
+      }
+    },
+    "glue:what_part_of_speech": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/what_part_of_speech.mp3",
+        "text": "What part of speech is the word",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_short_way_write": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_short_way_write.mp3",
+        "text": "Which is the short way to write",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_root_means": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_root_means.mp3",
+        "text": "Which root means",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_prefix_means": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_prefix_means.mp3",
+        "text": "Which prefix means",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_suffix_means": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_suffix_means.mp3",
+        "text": "Which suffix means",
+        "voice": "af_heart"
+      }
+    },
+    "glue:use_the_word": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/use_the_word.mp3",
+        "text": "Use the word",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_two_letters_start": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_two_letters_start.mp3",
+        "text": "Which two letters make the sound at the start of",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_vowel_team_finishes": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_vowel_team_finishes.mp3",
+        "text": "Which vowel team finishes the word",
+        "voice": "af_heart"
+      }
+    },
+    "glue:which_letters_finish": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/which_letters_finish.mp3",
+        "text": "Which letters finish the word",
+        "voice": "af_heart"
+      }
+    },
+    "glue:in_the_word": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/in_the_word.mp3",
+        "text": "In the word",
+        "voice": "af_heart"
+      }
+    },
+    "glue:what_does_the_root": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/what_does_the_root.mp3",
+        "text": "what does the root",
+        "voice": "af_heart"
+      }
+    },
+    "glue:think_about_parts": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/think_about_parts.mp3",
+        "text": "Think about its parts:",
+        "voice": "af_heart"
+      }
+    },
+    "glue:plus_what_word_makes": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/plus_what_word_makes.mp3",
+        "text": "plus what word makes",
+        "voice": "af_heart"
+      }
+    },
+    "glue:your_code": {
+      "narrator": {
+        "path": "assets/audio/voices/glue/your_code.mp3",
+        "text": "Your code:",
         "voice": "af_heart"
       }
     },
@@ -6709,6 +8411,27 @@
         "voice": "af_heart"
       }
     },
+    "item:frost": {
+      "narrator": {
+        "path": "assets/audio/voices/item/frost.mp3",
+        "text": "Frost",
+        "voice": "af_heart"
+      }
+    },
+    "item:pip": {
+      "narrator": {
+        "path": "assets/audio/voices/item/pip.mp3",
+        "text": "Pip",
+        "voice": "af_heart"
+      }
+    },
+    "item:milo": {
+      "narrator": {
+        "path": "assets/audio/voices/item/milo.mp3",
+        "text": "Milo",
+        "voice": "af_heart"
+      }
+    },
     "item:snowy": {
       "narrator": {
         "path": "assets/audio/voices/item/snowy.mp3",
@@ -7180,15 +8903,15 @@
     }
   },
   "phrases": {
-    "0": "num:0",
-    "1": "num:1",
+    "0": "ui:code_0",
+    "1": "ui:code_1",
     "2": "ui:code_2",
     "3": "ui:code_3",
     "4": "ui:code_4",
-    "5": "num:5",
+    "5": "ui:code_5",
     "6": "ui:code_6",
     "7": "ui:code_7",
-    "8": "num:8",
+    "8": "ui:code_8",
     "9": "ui:code_9",
     "10": "num:10",
     "11": "num:11",
@@ -7322,20 +9045,32 @@
     "hi! i will read the questions to you": "ui:voice_intro",
     "hi! i will read the questions to you. what is 6 times 7": "ui:voice_test",
     "this is how fast i will read": "ui:rate_sample",
+    "a": "ui:code_A",
+    "b": "ui:code_B",
     "c": "ui:code_C",
     "d": "ui:code_D",
+    "e": "ui:code_E",
     "f": "ui:code_F",
+    "g": "ui:code_G",
     "h": "ui:code_H",
+    "i": "ui:code_I",
     "j": "ui:code_J",
     "k": "ui:code_K",
+    "l": "ui:code_L",
     "m": "ui:code_M",
     "n": "ui:code_N",
+    "o": "ui:code_O",
     "p": "ui:code_P",
+    "q": "ui:code_Q",
     "r": "ui:code_R",
+    "s": "ui:code_S",
     "t": "ui:code_T",
+    "u": "ui:code_U",
     "v": "ui:code_V",
     "w": "ui:code_W",
     "x": "ui:code_X",
+    "y": "ui:code_Y",
+    "z": "ui:code_Z",
     "snowman": "ui:pic_snowman",
     "sled": "ui:pic_sled",
     "mitten": "ui:pic_mitten",
@@ -7448,6 +9183,29 @@
     "let's get help": "ui:acct_get_help",
     "one last thing": "ui:acct_one_last",
     "play as which grade": "ui:acct_play_grade",
+    "hi, frost": "ui:acct_hi_frost",
+    "hi, i'm frost": "ui:acct_hi_im_frost",
+    "family snow street": "ui:acct_family_snow_street",
+    "hi, friend": "ui:acct_hi_friend",
+    "welcome back": "ui:acct_welcome_back",
+    "class codes never have a": "ui:acct_class_never_a",
+    "class codes never have an": "ui:acct_class_never_an",
+    "look again": "ui:acct_look_again",
+    "ready to play": "ui:acct_ready_play",
+    "count the squares. what is the area in square units": "ui:q_area_squares",
+    "what is the perimeter of the rectangle": "ui:q_perim_rect",
+    "what is the perimeter of the square": "ui:q_perim_sq",
+    "how many unit cubes make this box? what is its volume": "ui:q_vol_cubes",
+    "how much is a penny worth": "ui:q_worth_penny",
+    "how much is a nickel worth": "ui:q_worth_nickel",
+    "how much is a dime worth": "ui:q_worth_dime",
+    "how much is a quarter worth": "ui:q_worth_quarter",
+    "what is the lesson of this story": "ui:q_ela_lesson",
+    "what is the mood, or feeling, of this passage": "ui:q_ela_mood",
+    "what is the narrator's tone, or attitude": "ui:q_ela_tone",
+    "which word is a noun": "ui:q_ela_noun",
+    "which word is a verb": "ui:q_ela_verb",
+    "which word is an adjective? an adjective describes a noun": "ui:q_ela_adj",
     "this code is for a different school. ask your teacher": "ui:acct_wrong_school",
     "this class is full. please tell your teacher": "ui:acct_class_full",
     "this code is for a family class. stay in your school class": "ui:acct_family_code",
@@ -7699,6 +9457,102 @@
     "dollars": "word:dollars",
     "cent": "word:cent",
     "cents": "word:cents",
+    "point": "word:point",
+    "oh": "word:oh",
+    "o'clock": "word:oclock",
+    "or": "word:or",
+    "one": "word:one",
+    "ones": "word:ones",
+    "ten": "word:ten",
+    "tens": "word:tens",
+    "hundreds": "word:hundreds",
+    "half": "word:half",
+    "halves": "word:halves",
+    "third": "word:third",
+    "thirds": "word:thirds",
+    "fourth": "word:fourth",
+    "fourths": "word:fourths",
+    "fifth": "word:fifth",
+    "fifths": "word:fifths",
+    "sixth": "word:sixth",
+    "sixths": "word:sixths",
+    "eighth": "word:eighth",
+    "eighths": "word:eighths",
+    "tenth": "word:tenth",
+    "tenths": "word:tenths",
+    "twelfth": "word:twelfth",
+    "twelfths": "word:twelfths",
+    "hundredth": "word:hundredth",
+    "hundredths": "word:hundredths",
+    "thousandth": "word:thousandth",
+    "thousandths": "word:thousandths",
+    "2s": "word:twos",
+    "5s": "word:fives",
+    "10s": "word:tens_pl",
+    "inch": "word:inch",
+    "inches": "word:inches",
+    "foot": "word:foot",
+    "feet": "word:feet",
+    "yard": "word:yard",
+    "yards": "word:yards",
+    "centimeter": "word:centimeter",
+    "centimeters": "word:centimeters",
+    "meter": "word:meter",
+    "meters": "word:meters",
+    "millimeter": "word:millimeter",
+    "millimeters": "word:millimeters",
+    "kilometer": "word:kilometer",
+    "kilometers": "word:kilometers",
+    "gram": "word:gram",
+    "grams": "word:grams",
+    "kilogram": "word:kilogram",
+    "kilograms": "word:kilograms",
+    "liter": "word:liter",
+    "liters": "word:liters",
+    "milliliter": "word:milliliter",
+    "milliliters": "word:milliliters",
+    "pound": "word:pound",
+    "pounds": "word:pounds",
+    "ounce": "word:ounce",
+    "ounces": "word:ounces",
+    "hour": "word:hour",
+    "hours": "word:hours",
+    "minute": "word:minute",
+    "minutes": "word:minutes",
+    "second": "word:second",
+    "seconds": "word:seconds",
+    "unit": "word:unit",
+    "units": "word:units",
+    "acute": "word:acute",
+    "obtuse": "word:obtuse",
+    "straight": "word:straight",
+    "penny": "word:penny",
+    "nickel": "word:nickel",
+    "dime": "word:dime",
+    "quarter": "word:quarter",
+    "prime": "word:prime",
+    "composite": "word:composite",
+    "circle": "word:circle",
+    "square": "word:square",
+    "triangle": "word:triangle",
+    "rectangle": "word:rectangle",
+    "hexagon": "word:hexagon",
+    "pentagon": "word:pentagon",
+    "oval": "word:oval",
+    "diamond": "word:diamond",
+    "trapezoid": "word:trapezoid",
+    "rhombus": "word:rhombus",
+    "simile": "word:simile",
+    "metaphor": "word:metaphor",
+    "idiom": "word:idiom",
+    "personification": "word:personification",
+    "hyperbole": "word:hyperbole",
+    "alliteration": "word:alliteration",
+    "noun": "word:noun",
+    "verb": "word:verb",
+    "adjective": "word:adjective",
+    "adverb": "word:adverb",
+    "pronoun": "word:pronoun",
     "you got": "glue:you_got",
     "got": "glue:got",
     "equipped": "glue:equipped",
@@ -7738,6 +9592,86 @@
     "right": "glue:right",
     "look at your": "glue:look_at_your",
     "cookies": "glue:cookies",
+    "hi": "glue:hi",
+    "hi, i'm": "glue:hi_im",
+    "are you": "glue:are_you",
+    "yes, i'm": "glue:yes_im",
+    "what is": "glue:what_is",
+    "times": "glue:times",
+    "divided by": "glue:divided_by",
+    "is it": "glue:is_it",
+    "is": "glue:is",
+    "less than, equal to, or greater than": "glue:less_than_eq_greater",
+    "less than": "glue:less_than",
+    "equal to": "glue:equal_to",
+    "greater than": "glue:greater_than",
+    "round": "glue:round",
+    "to the nearest": "glue:to_the_nearest",
+    "how many tens are in": "glue:how_many_tens_in",
+    "how many ones are in": "glue:how_many_ones_in",
+    "how many hundreds are in": "glue:how_many_hundreds_in",
+    "how many": "glue:how_many",
+    "are in": "glue:are_in",
+    "are shared equally by": "glue:are_shared_equally_by",
+    "kids. how many does each kid get": "glue:kids_each_get",
+    "what number is that": "glue:what_number_is_that",
+    "make what number": "glue:make_what_number",
+    "count by": "glue:count_by",
+    "what comes next": "glue:what_comes_next",
+    "in the number": "glue:in_the_number",
+    "what is the value of the digit": "glue:what_value_of_digit",
+    "rows of": "glue:rows_of",
+    "columns of": "glue:columns_of",
+    "how many in all": "glue:how_many_in_all",
+    "which one is": "glue:which_one_is",
+    "which picture shows": "glue:which_picture_shows",
+    "which fraction is equal to": "glue:which_fraction_equal_to",
+    "is equal to how many": "glue:is_equal_to_how_many",
+    "which number is a factor of": "glue:which_num_factor_of",
+    "which number is a multiple of": "glue:which_num_multiple_of",
+    "in simplest form": "glue:in_simplest_form",
+    "as a decimal": "glue:as_a_decimal",
+    "open parenthesis": "glue:open_paren",
+    "close parenthesis": "glue:close_paren",
+    "what is the area of the rectangle in square": "glue:area_rect_sq",
+    "what is the volume of the box in cubic": "glue:vol_box_cu",
+    "a circle": "glue:a_circle",
+    "a square": "glue:a_square",
+    "a triangle": "glue:a_triangle",
+    "a rectangle": "glue:a_rectangle",
+    "a hexagon": "glue:a_hexagon",
+    "a pentagon": "glue:a_pentagon",
+    "a diamond": "glue:a_diamond",
+    "an oval": "glue:an_oval",
+    "a trapezoid": "glue:a_trapezoid",
+    "a rhombus": "glue:a_rhombus",
+    "which word starts with the same sound as": "glue:which_word_starts_with",
+    "which word ends with the same sound as": "glue:which_word_ends_with",
+    "which word rhymes with": "glue:which_word_rhymes_with",
+    "which word means": "glue:which_word_means",
+    "which word fits": "glue:which_word_fits",
+    "which verb fits": "glue:which_verb_fits",
+    "which word means almost the same as": "glue:which_word_almost_same",
+    "which word means the opposite of": "glue:which_word_opposite",
+    "listen": "glue:listen",
+    "blank": "glue:blank",
+    "what does the word": "glue:what_does_word",
+    "what does": "glue:what_does",
+    "mean": "glue:mean",
+    "what part of speech is the word": "glue:what_part_of_speech",
+    "which is the short way to write": "glue:which_short_way_write",
+    "which root means": "glue:which_root_means",
+    "which prefix means": "glue:which_prefix_means",
+    "which suffix means": "glue:which_suffix_means",
+    "use the word": "glue:use_the_word",
+    "which two letters make the sound at the start of": "glue:which_two_letters_start",
+    "which vowel team finishes the word": "glue:which_vowel_team_finishes",
+    "which letters finish the word": "glue:which_letters_finish",
+    "in the word": "glue:in_the_word",
+    "what does the root": "glue:what_does_the_root",
+    "think about its parts": "glue:think_about_parts",
+    "plus what word makes": "glue:plus_what_word_makes",
+    "your code": "glue:your_code",
     "turn your phone sideways": "ui:ui_phone_sideways",
     "tap ride to use it": "ui:ui_ride_tap_ride",
     "tap equip to use it": "ui:ui_ride_tap_equip",
@@ -7985,6 +9919,9 @@
     "crimson scarf": "item:crimson_scarf",
     "glacier scarf": "item:glacier_scarf",
     "golden scarf": "item:golden_scarf",
+    "frost": "item:frost",
+    "pip": "item:pip",
+    "milo": "item:milo",
     "snowy": "item:snowy",
     "frosty": "item:frosty",
     "flurry": "item:flurry",

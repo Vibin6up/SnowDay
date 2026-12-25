@@ -78,8 +78,8 @@
     })(box);
     return out;
   }
-  function earButton(box) {
-    const b = button("", "icon-btn acct-ear", () => { if (A.on) A.say(textOf(box), true); else UI.toast("The sound is off."); }, { html: EAR, aria: "Read it to me" });
+  function earButton(box, opts) {
+    const b = button("", "icon-btn acct-ear", () => { if (A.on) A.say(textOf(box), Object.assign({ force: true }, opts || {})); else UI.toast("The sound is off."); }, { html: EAR, aria: "Read it to me" });
     b.dataset.quiet = "";
     return b;
   }
@@ -352,6 +352,35 @@
   };
   const TAP_GO = "Now tap the green Go button.";       // for children who cannot read what the button says
   const spell = (c) => c.split("").join(". ") + ".";
+  const canKokoro = (text) => {
+    const t = String(text || "").trim();
+    if (!t || !SD.TTS) return false;
+    if (SD.TTS.findPhrase && SD.TTS.findPhrase(t, "narrator")) return true;
+    if (SD.TTS.resolveStitch && SD.TTS.resolveStitch(t, "narrator")) return true;
+    return false;
+  };
+  const speakCodeChar = (c) => {
+    const ch = String(c || "").toUpperCase();
+    if (!/^[A-Z0-9]$/.test(ch)) return;
+    if (A.playVoiceClip) A.playVoiceClip("ui:code_" + ch, "narrator", ch, { force: true, noFallback: true });
+    else A.say(ch, { noFallback: true });
+  };
+  const speakFullCode = (c) => {
+    const chars = String(c || "").toUpperCase().split("").filter((ch) => /^[A-Z0-9]$/.test(ch));
+    if (!chars.length) return;
+    if (A.playVoiceSequence) {
+      const seq = chars.map((ch, i) => ({
+        key: "ui:code_" + ch,
+        path: "assets/audio/voices/ui/code_" + ch + ".mp3",
+        text: ch,
+        pauseAfter: i < chars.length - 1 ? 65 : 140
+      }));
+      seq.push({ key: "ui:acct_tap_go", path: "assets/audio/voices/ui/acct_tap_go.mp3", text: TAP_GO, pauseAfter: 0 });
+      A.playVoiceSequence(seq, "narrator", { force: true, noFallback: true });
+    } else {
+      A.say([spell(chars.join("")), TAP_GO], { noFallback: true });
+    }
+  };
   /** given: a code to start with. goNow: the child typed it a moment ago, before signing in, so send it at once. */
   function codeCard(given, goNow, asStudent) {
     let code = tidy(given), slots, go, tell, keys = [], tools = [];
@@ -363,7 +392,7 @@
     const type = (c) => {
       if (code.length >= 6) return;
       code += c; tell(""); draw();
-      if (code.length === 6) { A.say([spell(code), TAP_GO]); go.focus({ preventScroll: true }); rescan(); } else A.say(c);
+      if (code.length === 6) { speakFullCode(code); go.focus({ preventScroll: true }); rescan(); } else speakCodeChar(c);
     };
     const undo = () => { code = code.slice(0, -1); tell(""); draw(); };
     const leave = () => { Acc.joinCode = ""; close(); };
@@ -371,13 +400,14 @@
     show("code", { title: fromLink ? "Is this your class code?" : "Type the class code", back: leave, cls: "acct-pad", quiet: goNow,
       focus: () => (code.length === 6 ? go : null),
       key(e) {
+        if (e.repeat) { e.preventDefault(); return; }
         const c = e.key.toUpperCase();
         if (e.key === "Backspace") { e.preventDefault(); A.sfx.tap(); undo(); }
         else if (e.key === "Enter" && !(document.activeElement && document.activeElement.tagName === "BUTTON")) { e.preventDefault(); send(); }
-        else if (c.length === 1 && SIGNS.includes(c)) { A.sfx.tap(); type(c); }
-        else if (/^[A-Z0-9]$/.test(c)) tell(`Class codes never have ${/[AEFHILMNORSX8]/.test(c) ? "an" : "a"} ${c}. Look again.`);
+        else if (c.length === 1 && SIGNS.includes(c)) { e.preventDefault(); A.sfx.tap(); type(c); }
+        else if (/^[A-Z0-9]$/.test(c)) { e.preventDefault(); tell(`Class codes never have ${/[AEFHILMNORSX8]/.test(c) ? "an" : "a"} ${c}. Look again.`); }
       },
-      paste(t) { const c = tidy(t); if (c) { code = c; tell(""); draw(); if (code.length === 6) { A.say([spell(code), TAP_GO]); go.focus(); } } },
+      paste(t) { const c = tidy(t); if (c) { code = c; tell(""); draw(); if (code.length === 6) { speakFullCode(code); go.focus(); } } },
       rows: () => [...keys, tools, [go], [root.querySelector(".acct-ear")], [root.querySelector(".acct-back")]],
       build(body, foot) {
         const line = el("div", "acct-code"); line.setAttribute("role", "img");
@@ -603,9 +633,9 @@
     else if (me) mine();
     else if (undone) { if (guests) box.appendChild(el("p", "acct-or", "Or play on this computer")); }   // no new sign-in before the old one is over
     else if (out) signedOut(guests);
-    if (s === "off" || s === "wait") { if (undone && drawnAs !== "undone") { drawnAs = "undone"; A.say(textOf(box)); } return; }
+    if (s === "off" || s === "wait") { if (undone && drawnAs !== "undone") { drawnAs = "undone"; A.say(textOf(box), { noFallback: true }); } return; }
     const tag = (undone ? "undone" : s + sure) + (Acc.user ? Acc.user.id + Acc.user.needsCode : "") + asGuest;
-    if (tag !== drawnAs) { drawnAs = tag; if (undone || (s === "in" && !out)) A.say(textOf(box)); }
+    if (tag !== drawnAs) { drawnAs = tag; if (undone || (s === "in" && !out)) A.say(textOf(box), { noFallback: true }); }
     applyProfile(); rescan();
     if (Acc.joinCode && SD.App.mode === "title" && !asks()) { if (Acc.isAdult()) adultLinkCard(); else codeCard(Acc.joinCode); }
   }
@@ -636,16 +666,29 @@
   function mine() {
     const p = Acc.player(), adult = Acc.isAdult(), card = el("div", "acct-mine"), words = el("div", "acct-hi");
     if (asks()) {
-      add(box, earButton(box), el("p", "acct-name-big", `Are you ${Acc.firstName()}?`));
-      add(box, add(el("div", "acct-row acct-who"), button("Yes, I’m " + Acc.firstName(), "btn", () => { sure = true; drawnAs = ""; title(); }), button("No, I’m not", "btn", signOutNow))); return;
+      const qAsk = `Are you ${Acc.firstName()}?`;
+      const askEl = el("p", "acct-name-big", qAsk);
+      if (!canKokoro(qAsk)) askEl.dataset.say = "Welcome back!";
+      const yesLabel = "Yes, I’m " + Acc.firstName();
+      const yesBtn = button(yesLabel, "btn", () => { sure = true; drawnAs = ""; title(); });
+      if (!canKokoro(yesLabel)) yesBtn.dataset.say = "Yes, that’s me.";
+      add(box, earButton(box, { noFallback: true }), askEl);
+      add(box, add(el("div", "acct-row acct-who"), yesBtn, button("No, I’m not", "btn", signOutNow))); return;
     }
     if (p) { const i = el("img"); i.alt = ""; i.src = SD.Kid.portrait(p.look, 160); card.appendChild(i); }
-    words.appendChild(el("p", "acct-name-big", adult ? `Hi, ${Acc.user.name}`.replace(/\w$/, "$&!") : `Hi, ${Acc.firstName()}!`));
-    if (Acc.klass) words.appendChild(el("p", "", Acc.klass.name));
+    const greetText = adult ? `Hi, ${Acc.user.name}`.replace(/\w$/, "$&!") : `Hi, ${Acc.firstName()}!`;
+    const greetEl = el("p", "acct-name-big", greetText);
+    if (!canKokoro(greetText)) greetEl.dataset.say = "Hi, friend!";
+    words.appendChild(greetEl);
+    if (Acc.klass) {
+      const klEl = el("p", "", Acc.klass.name);
+      if (!canKokoro(Acc.klass.name)) klEl.dataset.quiet = "";
+      words.appendChild(klEl);
+    }
     if (Acc.notice) words.appendChild(el("p", "", Acc.notice));
     if (Acc.waiting && !Acc.klass) words.appendChild(el("p", "", "Waiting for your teacher to let you in."));
     if (p || !Acc.connected) { const s = el("p", Acc.connected ? "acct-saved" : "acct-off", saveWord()); s.id = "acctSaved"; words.appendChild(s); }
-    card.appendChild(words); box.appendChild(earButton(box)); box.appendChild(card);
+    card.appendChild(words); box.appendChild(earButton(box, { noFallback: true })); box.appendChild(card);
     const row = el("div", "acct-row"), low = el("div", "acct-row"); add(box, row, low);
     if (adult) {
       add(row, button("Open the teacher page", "btn green", () => location.assign(TEACH)), button("Teacher test play", "btn", play));

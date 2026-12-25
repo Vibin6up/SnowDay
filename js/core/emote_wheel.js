@@ -127,9 +127,9 @@
 }
 .sd-ew-center-icon{font-size:34px;line-height:1.1;}
 .sd-ew-center-label{font:700 16px/1.15 var(--ew-display);color:var(--ew-ink);overflow-wrap:anywhere;}
-.sd-ew-list{position:absolute;inset:0;}
+.sd-ew-list{position:absolute;inset:0;z-index:2;}
 .sd-ew-item{
-  position:absolute;left:50%;top:50%;
+  position:absolute;left:50%;top:50%;z-index:2;
   min-width:52px;min-height:52px;width:52px;height:52px;padding:4px;
   border:3px solid var(--ew-ink);border-radius:50%;
   background:linear-gradient(180deg,#ffffff 0%,#f0f8ff 70%,#dbeeff 100%);
@@ -140,6 +140,7 @@
   transform:translate(-50%,-50%) rotate(var(--ew-angle,0deg)) translateY(calc(var(--ew-radius) * -1)) rotate(calc(var(--ew-angle,0deg) * -1)) scale(1);
   transition:transform 180ms cubic-bezier(0.22,1.38,0.36,1),opacity 160ms ease,box-shadow 140ms ease,background-color 140ms ease;
 }
+.sd-ew-item-icon,.sd-ew-item-label{pointer-events:none;}
 .sd-ew-item-label{display:none;font:700 12px/1.05 var(--ew-display);text-align:center;}
 .sd-ew-item:hover,.sd-ew-item[data-active="true"]{
   z-index:3;
@@ -151,6 +152,18 @@
   box-shadow:0 1px 0 var(--ew-ink);
 }
 .sd-ew-item:focus-visible{outline:4px solid var(--ew-sun);outline-offset:3px;z-index:4;}
+.sd-ew-item[data-locked="true"]{
+  opacity:.74;
+  background:linear-gradient(180deg,#f1f5f9 0%,#dde7f3 100%);
+  border-style:dashed;
+}
+.sd-ew-item[data-locked="true"]::before{
+  content:"\\1F512";position:absolute;right:-5px;bottom:-5px;
+  width:20px;height:20px;border-radius:50%;
+  background:var(--ew-snow);border:2px solid var(--ew-ink);
+  font-size:10px;line-height:16px;text-align:center;
+  pointer-events:none;
+}
 .sd-ew-item[data-resting="true"],.sd-ew-item[data-cooldown="true"]{
   opacity:.78;
   background:linear-gradient(180deg,#eef5fc 0%,#d7e7f5 100%);
@@ -435,6 +448,25 @@
     const baseCols = Number.isInteger(cfg.cols) && cfg.cols > 0 ? cfg.cols : DEFAULT_COLS;
     const baseLayout = cfg.layout === "grid" ? "grid" : "radial";
     const closeOnSelect = !!cfg.closeOnSelect;
+    const isLockedFn = typeof cfg.isLocked === "function" ? cfg.isLocked : null;
+    const lockedNoticeCfg = cfg.lockedNotice;
+
+    function isEmoteLocked(emote) {
+      if (!isLockedFn || !emote) return false;
+      try { return !!isLockedFn(emote); } catch (_err) { return false; }
+    }
+
+    function getLockedNotice(emote) {
+      if (typeof lockedNoticeCfg === "function") {
+        try {
+          const msg = lockedNoticeCfg(emote);
+          if (msg) return String(msg);
+        } catch (_err) {}
+      } else if (typeof lockedNoticeCfg === "string" && lockedNoticeCfg) {
+        return lockedNoticeCfg;
+      }
+      return "Unlock in Timber Lodge!";
+    }
 
     let isOpen = !!cfg.open;
     let activeIndex = Number.isInteger(cfg.initialIndex) ? clampIndex(cfg.initialIndex) : 0;
@@ -567,6 +599,28 @@
       }
 
       activeIndex = emote.index;
+      if (isEmoteLocked(emote)) {
+        const lockMsg = getLockedNotice(emote);
+        lastNotice = lockMsg;
+        const lockedResult = {
+          ok: true,
+          index: emote.index,
+          id: emote.id,
+          label: emote.label,
+          icon: emote.icon,
+          emote,
+          allowed: false,
+          locked: true,
+          sent: false,
+          localPreview: false,
+          reason: "locked",
+          retryAfterMs: 0,
+          restUntilMs: 0,
+          notice: lockMsg
+        };
+        if (typeof cfg.onSelect === "function") cfg.onSelect(lockedResult);
+        return lockedResult;
+      }
       const pre = limiter.checkSend(emote.index, t);
       const sent = pre.allowed ? limiter.recordSend(emote.index, t) : false;
       const post = sent ? limiter.checkSend(emote.index, t) : pre;
@@ -586,6 +640,9 @@
         id: emote.id,
         label: emote.label,
         icon: emote.icon,
+        emote,
+        allowed: sent,
+        locked: false,
         sent,
         localPreview: true,
         reason: sent ? (justRested ? "repeat_rest_started" : null) : pre.reason,
@@ -689,6 +746,25 @@
       const emote = resolveEmote(id);
       if (!emote) return null;
       const t = normalizeNow(nowMs === undefined ? now() : nowMs);
+      const locked = isEmoteLocked(emote);
+      if (locked) {
+        const lockMsg = getLockedNotice(emote);
+        return {
+          index: emote.index,
+          id: emote.id,
+          label: emote.label,
+          icon: emote.icon,
+          locked: true,
+          canSend: false,
+          resting: false,
+          globalCooldown: false,
+          refill: 0,
+          retryAfterMs: 0,
+          restUntilMs: 0,
+          notice: lockMsg,
+          ariaLabel: emote.label + ", " + lockMsg.replace(/!+$/, "").toLowerCase()
+        };
+      }
       const check = limiter.checkSend(emote.index, t);
       const resting = check.reason === "repeat_rest";
       const globalCooldown = check.reason === "rate_limit";
@@ -703,6 +779,7 @@
         id: emote.id,
         label: emote.label,
         icon: emote.icon,
+        locked: false,
         canSend: check.allowed,
         resting,
         globalCooldown,
@@ -907,17 +984,19 @@
       const st = ui.getState();
       syncMotion();
       const focused = EMOTES[st.activeIndex];
+      const focusedInfo = ui.getEmoteState(st.activeIndex);
       centerIcon.textContent = focused.icon;
-      centerLabel.textContent = focused.label;
-      status.textContent = st.lastNotice || "";
+      centerLabel.textContent = focused.label + (focusedInfo && focusedInfo.locked ? " \uD83D\uDD12" : "");
+      status.textContent = (focusedInfo && focusedInfo.locked) ? (focusedInfo.notice || st.lastNotice || "") : (st.lastNotice || "");
 
       for (let i = 0; i < buttons.length; i++) {
         const btn = buttons[i];
         const info = ui.getEmoteState(i);
         const active = i === st.activeIndex;
-        const refillPct = (info.resting || info.globalCooldown) ? Math.round(info.refill * 100) : 0;
+        const refillPct = (!info.locked && (info.resting || info.globalCooldown)) ? Math.round(info.refill * 100) : 0;
         btn.setAttribute("tabindex", active ? "0" : "-1");
         btn.setAttribute("data-active", String(active));
+        btn.setAttribute("data-locked", String(!!info.locked));
         btn.setAttribute("data-resting", String(info.resting));
         btn.setAttribute("data-cooldown", String(info.globalCooldown));
         btn.setAttribute("data-refill", String(refillPct));

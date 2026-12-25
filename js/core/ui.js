@@ -702,7 +702,7 @@
    * Lodge (mode: "lodge"): Gear, Suits, Pets, Rides, Porch, Emotes.
    */
   const TABS_LODGE = ["gear", "suits", "pets", "rides", "porch", "emotes"];
-  const TABS_CLOSET = ["clothes", "suits", "extras", "hair", "face", "me", "pets", "rides", "porch", "emotes"];
+  const TABS_CLOSET = ["clothes", "suits", "extras", "hair", "face", "me", "pets", "rides", "porch"];
   const LODGE_SECTIONS = {
     gear: { tabs: ["gear", "suits"], title: "Gear & Suits" },
     suits: { tabs: ["gear", "suits"], title: "Gear & Suits" },

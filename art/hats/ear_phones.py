@@ -53,13 +53,13 @@ def build(lod, variant=None):
     """variant None: band over the hair. "cap": worn with a cap hat. The band is under the hat and cannot be seen, so it
     is not drawn; the cups sit a little lower, just under the hat's edge (contract 9: cup_cap_top)."""
     cup = make_cup(lod)
-    cx = 0.250
+    cx = 0.258
     if variant == "cap":
         k = 0.79                                                   # smaller snug oval cups clearing the sloping hat line
         r_y = 0.0765 * 1.06 * k
         cz = EAR[2] + 0.004
-        cy = K.hat_line_y(cz) - K.FIT["cup_cap_top"] - 0.004 - r_y * float(np.hypot(1.0, K.HAT_LINE_SLOPE))
-        cup = xf(xf(cup, s=k), t=(cx + 0.006, cy, cz), rot=(0, -0.09, 0))
+        cy = K.hat_line_y(cz) - K.FIT["cup_cap_top"] - 0.005 - r_y * float(np.hypot(1.0, K.HAT_LINE_SLOPE))
+        cup = xf(xf(cup, s=k), t=(cx + 0.004, cy, cz), rot=(0, -0.09, 0))
         shade(cup, 0.88, 1.0)
         p = join(cup, flipx(cup))
         bake_ao(p, dist=0.06, rays=Q(24, 16, 12), strength=0.45)
@@ -72,7 +72,7 @@ def build(lod, variant=None):
     amax = 1.94
     ang = np.linspace(-amax, amax, n)
     t_abs = np.abs(ang) / amax
-    offs = lerp(0.053, 0.049, t_abs ** 1.4)                        # hugs snugly inside band_inner..band_outer (0.034..0.085)
+    offs = lerp(0.060, 0.056, t_abs ** 1.3)                        # generous hair clearance inside band_inner..band_outer (0.034..0.085)
     rads = lerp(0.015, 0.010, sstep(0.32, 0.68, t_abs))            # wider plush crown pad, sleek lower slider arms
     arc = [tuple(skull_point(a, o)) for a, o in zip(ang, offs)]
     band = tube(arc, rads, Q(6, 4, 3))

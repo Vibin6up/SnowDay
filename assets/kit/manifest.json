@@ -4359,8 +4359,8 @@
    "title": "Plush winter earmuffs",
    "file": "ear_muffs.cap.glb",
    "bytes": 13912,
-   "gzip": 5894,
-   "sha256": "e1e7dff9eea9897184a858bbaae8b243b4c283f8fc5a9066331239e78f9a10e3",
+   "gzip": 5895,
+   "sha256": "2136cc178401a442f40c46bdd641dac32d6cef09f1426f5aced57d67730157cb",
    "tris": [
     364,
     148,
@@ -4372,19 +4372,19 @@
     32
    ],
    "lo": [
-    -0.2879,
-    -0.0053,
-    -0.0836
+    -0.3006,
+    -0.0052,
+    -0.088
    ],
    "hi": [
-    0.2879,
-    0.1175,
-    0.0479
+    0.3006,
+    0.126,
+    0.0524
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hats/ear_muffs.py",
-   "source_hash": "49e25d476c55cb42",
+   "source_hash": "83f6004762fd5ac6",
    "slot": "ears",
    "fit": "band",
    "variant": "cap"
@@ -4396,8 +4396,8 @@
    "title": "Plush winter earmuffs",
    "file": "ear_muffs.glb",
    "bytes": 18328,
-   "gzip": 8174,
-   "sha256": "b52cb93dfc6329cb4ee178f7e0f74b699b590074b69c943d117007cf4551baed",
+   "gzip": 8137,
+   "sha256": "ce43335af0bf5fbba4b6a8e046468a854abefcdc7c45c7606c7fc3ce19b55517",
    "tris": [
     532,
     220,
@@ -4409,19 +4409,19 @@
     49
    ],
    "lo": [
-    -0.2979,
+    -0.3099,
     0.0,
     -0.1066
    ],
    "hi": [
-    0.2979,
-    0.467,
+    0.3099,
+    0.473,
     0.0711
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hats/ear_muffs.py",
-   "source_hash": "49e25d476c55cb42",
+   "source_hash": "83f6004762fd5ac6",
    "slot": "ears",
    "fit": "band"
   },
@@ -4431,9 +4431,9 @@
    "contract": "1.4.0",
    "title": "Headphones",
    "file": "ear_phones.cap.glb",
-   "bytes": 16764,
-   "gzip": 6700,
-   "sha256": "2c231f9ea1ee14ac2b7b9566c488bcb053600e614fa18260bef0dfe99aea31c8",
+   "bytes": 16756,
+   "gzip": 6685,
+   "sha256": "ba92c7213286e4e2a8fbd97a5d4455cef73ad82ea67ea03f38cf4b10d97af539",
    "tris": [
     408,
     176,
@@ -4445,19 +4445,19 @@
     22
    ],
    "lo": [
-    -0.2831,
-    0.0016,
+    -0.2891,
+    0.0006,
     -0.0748
    ],
    "hi": [
-    0.2831,
-    0.1305,
+    0.2891,
+    0.1295,
     0.0407
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hats/ear_phones.py",
-   "source_hash": "86c9497d272382d7",
+   "source_hash": "fb599a6c332227e7",
    "slot": "ears",
    "fit": "band",
    "variant": "cap"
@@ -4469,8 +4469,8 @@
    "title": "Headphones",
    "file": "ear_phones.glb",
    "bytes": 21828,
-   "gzip": 9125,
-   "sha256": "520442ed1d58b8c54fea55478f3202703f3dbf5bdba0f144ab8ba6f8b4623fe8",
+   "gzip": 9109,
+   "sha256": "04e73131e5af3887644245c63ab02602994a9655a91b71d3999b24c0292bb74a",
    "tris": [
     564,
     240,
@@ -4482,19 +4482,19 @@
     48
    ],
    "lo": [
-    -0.2843,
+    -0.2923,
     -0.0006,
     -0.0904
    ],
    "hi": [
-    0.2843,
-    0.463,
+    0.2923,
+    0.47,
     0.0558
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hats/ear_phones.py",
-   "source_hash": "86c9497d272382d7",
+   "source_hash": "fb599a6c332227e7",
    "slot": "ears",
    "fit": "band"
   },
@@ -4504,17 +4504,17 @@
    "contract": "1.4.0",
    "title": "Two braids",
    "file": "hair_braids.band.glb",
-   "bytes": 39268,
-   "gzip": 20125,
-   "sha256": "1246218175afb07c4200ba4e8d4e05ddef7502594642b983891fd531819523e3",
+   "bytes": 39272,
+   "gzip": 20127,
+   "sha256": "cb424e2f834054b482fea80de3758c1fdc9e8eceabf0eadf7f0b6cec01e8db30",
    "tris": [
-    1064,
-    484,
-    99
+    1068,
+    480,
+    100
    ],
    "verts": [
-    561,
-    255,
+    563,
+    253,
     56
    ],
    "lo": [
@@ -4524,13 +4524,13 @@
    ],
    "hi": [
     0.2532,
-    0.4162,
+    0.4143,
     0.2363
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "14168aba01538b15",
+   "source_hash": "2f049fd57ccd6963",
    "slot": "hair",
    "variant": "band",
    "family": "braids"
@@ -4541,33 +4541,33 @@
    "contract": "1.4.0",
    "title": "Two braids",
    "file": "hair_braids.cap.glb",
-   "bytes": 39220,
-   "gzip": 20035,
-   "sha256": "5532c02852fcb2c4f7384365795aa7fce913f207b76c3ff6999abba89626be61",
+   "bytes": 38916,
+   "gzip": 19844,
+   "sha256": "8dd96870b470f40623176c0c2c4057ff89e848a9c07a025286054241d662aa9a",
    "tris": [
-    1064,
-    482,
-    100
+    1058,
+    477,
+    97
    ],
    "verts": [
-    561,
-    254,
-    56
+    559,
+    251,
+    53
    ],
    "lo": [
-    -0.2502,
+    -0.2516,
     -0.1704,
-    -0.2718
+    -0.2694
    ],
    "hi": [
     0.2532,
-    0.4162,
-    0.2275
+    0.4133,
+    0.2266
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "14168aba01538b15",
+   "source_hash": "2f049fd57ccd6963",
    "slot": "hair",
    "variant": "cap",
    "family": "braids"
@@ -4604,7 +4604,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "14168aba01538b15",
+   "source_hash": "2f049fd57ccd6963",
    "slot": "hair",
    "variant": "open",
    "family": "braids"
@@ -4641,7 +4641,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "14168aba01538b15",
+   "source_hash": "2f049fd57ccd6963",
    "slot": "hair",
    "variant": "perch",
    "family": "braids"
@@ -4652,16 +4652,16 @@
    "contract": "1.4.0",
    "title": "Close crop (short)",
    "file": "hair_crop.band.glb",
-   "bytes": 25880,
-   "gzip": 16078,
-   "sha256": "5c8db9b837caed37002a89932d2f2fa2ffc3f2db5c0d05eec1e2b5090b0065c7",
+   "bytes": 25832,
+   "gzip": 16118,
+   "sha256": "71d9cf9758090e97326a443ec1598a3fa5c4c5ff10996fe825962134bc2ef7b5",
    "tris": [
-    797,
+    796,
     392,
     94
    ],
    "verts": [
-    436,
+    434,
     218,
     58
    ],
@@ -4671,14 +4671,14 @@
     -0.2681
    ],
    "hi": [
-    0.2354,
+    0.2364,
     0.4467,
-    0.2429
+    0.2432
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_crop.py",
-   "source_hash": "3ba20769b8f564b7",
+   "source_hash": "072320aa9bc547d1",
    "slot": "hair",
    "variant": "band",
    "family": "short"
@@ -4689,17 +4689,17 @@
    "contract": "1.4.0",
    "title": "Close crop (short)",
    "file": "hair_crop.cap.glb",
-   "bytes": 24792,
-   "gzip": 15175,
-   "sha256": "3606aaeee21c53ac83b1195ec2cc7bdaeaf74d85f826c70cba38cf9c45e7ecbf",
+   "bytes": 24880,
+   "gzip": 15254,
+   "sha256": "3ea1d10e57214bf396e9946c39d41742994e28db242d1365fc7b479c53b948f0",
    "tris": [
-    766,
-    375,
-    94
+    767,
+    372,
+    95
    ],
    "verts": [
-    417,
-    204,
+    419,
+    206,
     52
    ],
    "lo": [
@@ -4708,14 +4708,14 @@
     -0.2681
    ],
    "hi": [
-    0.2354,
-    0.4195,
-    0.2317
+    0.2357,
+    0.4166,
+    0.2305
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_crop.py",
-   "source_hash": "3ba20769b8f564b7",
+   "source_hash": "072320aa9bc547d1",
    "slot": "hair",
    "variant": "cap",
    "family": "short"
@@ -4752,7 +4752,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_crop.py",
-   "source_hash": "3ba20769b8f564b7",
+   "source_hash": "072320aa9bc547d1",
    "slot": "hair",
    "variant": "open",
    "family": "short"
@@ -4789,7 +4789,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_crop.py",
-   "source_hash": "3ba20769b8f564b7",
+   "source_hash": "072320aa9bc547d1",
    "slot": "hair",
    "variant": "perch",
    "family": "short"
@@ -4800,33 +4800,33 @@
    "contract": "1.4.0",
    "title": "Curly top",
    "file": "hair_curls.band.glb",
-   "bytes": 35988,
-   "gzip": 23322,
-   "sha256": "75260c4924e2c5b2959cab52be7f1454ab8db9e8fe26316c90c8ca46477c1131",
+   "bytes": 35964,
+   "gzip": 23353,
+   "sha256": "d9d5ff66ee1b5d4b304aad0617882407667ff9af7aa2e793caee879ee38bb02f",
    "tris": [
-    1296,
+    1294,
     574,
-    106
+    107
    ],
    "verts": [
-    659,
+    658,
     294,
     56
    ],
    "lo": [
     -0.2357,
-    -0.0161,
+    -0.016,
     -0.2737
    ],
    "hi": [
-    0.2359,
-    0.5018,
+    0.2364,
+    0.4988,
     0.2278
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "9c7cce6849f62fe0",
+   "source_hash": "777b73e71ff49ef5",
    "slot": "hair",
    "variant": "band",
    "family": "curly"
@@ -4837,33 +4837,33 @@
    "contract": "1.4.0",
    "title": "Curly top",
    "file": "hair_curls.cap.glb",
-   "bytes": 34752,
-   "gzip": 21409,
-   "sha256": "37a9d275c62fa8f882b5ec139f41b59971873ac40b12b24e278fa1acba9ecefb",
+   "bytes": 34416,
+   "gzip": 21223,
+   "sha256": "84319cf8f0eb81ecb4025d70d164624dfffa4e21b9c8e88658ee4ec629997188",
    "tris": [
-    1230,
-    550,
+    1218,
+    539,
     104
    ],
    "verts": [
-    633,
-    286,
+    628,
+    281,
     56
    ],
    "lo": [
     -0.2363,
     -0.017,
-    -0.2727
+    -0.2714
    ],
    "hi": [
     0.2346,
-    0.4199,
-    0.2235
+    0.4172,
+    0.2236
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "9c7cce6849f62fe0",
+   "source_hash": "777b73e71ff49ef5",
    "slot": "hair",
    "variant": "cap",
    "family": "curly"
@@ -4900,7 +4900,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "9c7cce6849f62fe0",
+   "source_hash": "777b73e71ff49ef5",
    "slot": "hair",
    "variant": "open",
    "family": "curly"
@@ -4912,8 +4912,8 @@
    "title": "Curly top",
    "file": "hair_curls.perch.glb",
    "bytes": 36044,
-   "gzip": 23377,
-   "sha256": "c5f61d489421c130218a5d5115bdc173e3e13005ba706c32386b91126411a01c",
+   "gzip": 23370,
+   "sha256": "f26072e7e9a90a5e2bdee4de1db1aca30c79eb80ad49d08c956909e2a2a8f4d8",
    "tris": [
     1296,
     574,
@@ -4937,7 +4937,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "9c7cce6849f62fe0",
+   "source_hash": "777b73e71ff49ef5",
    "slot": "hair",
    "variant": "perch",
    "family": "curly"
@@ -4974,7 +4974,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "fbc82171131ff35e",
+   "source_hash": "264a11ee130e67a2",
    "slot": "hair",
    "variant": "band",
    "family": "coily"
@@ -4985,18 +4985,18 @@
    "contract": "1.4.0",
    "title": "Two puffs (coily)",
    "file": "hair_puffs.cap.glb",
-   "bytes": 46820,
-   "gzip": 23177,
-   "sha256": "b9c643e7e87ba4baab503085c818adb50f368b854bd68b34490b0c9a0ece73db",
+   "bytes": 47036,
+   "gzip": 23352,
+   "sha256": "96eaf0ed40cd47dc703c20323e07c72d102da61e33a13a8d1f266f1eb602b116",
    "tris": [
-    1304,
+    1299,
     641,
-    96
+    136
    ],
    "verts": [
-    672,
-    326,
-    60
+    663,
+    327,
+    68
    ],
    "lo": [
     -0.2434,
@@ -5005,13 +5005,13 @@
    ],
    "hi": [
     0.2442,
-    0.4164,
-    0.2268
+    0.416,
+    0.2273
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "fbc82171131ff35e",
+   "source_hash": "264a11ee130e67a2",
    "slot": "hair",
    "variant": "cap",
    "family": "coily"
@@ -5048,7 +5048,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "fbc82171131ff35e",
+   "source_hash": "264a11ee130e67a2",
    "slot": "hair",
    "variant": "open",
    "family": "coily"
@@ -5085,7 +5085,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "fbc82171131ff35e",
+   "source_hash": "264a11ee130e67a2",
    "slot": "hair",
    "variant": "perch",
    "family": "coily"
@@ -5096,33 +5096,33 @@
    "contract": "1.4.0",
    "title": "Side-swept (straight)",
    "file": "hair_sweep.band.glb",
-   "bytes": 34680,
-   "gzip": 22212,
-   "sha256": "31c22701de27cd07362fca8481b896656589949cc837f9abcee88fb656e7bcaa",
+   "bytes": 34740,
+   "gzip": 22269,
+   "sha256": "7d3050121951bdfc0012b5f2ca4b6f3f58f80872affac1413fd017a1f854f5ea",
    "tris": [
-    1235,
+    1242,
     548,
     108
    ],
    "verts": [
-    632,
+    635,
     281,
-    56
+    54
    ],
    "lo": [
-    -0.2379,
+    -0.236,
     -0.0388,
     -0.2759
    ],
    "hi": [
-    0.2388,
-    0.4807,
-    0.2481
+    0.237,
+    0.4795,
+    0.2479
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_sweep.py",
-   "source_hash": "abdff27457d22f3a",
+   "source_hash": "bd1fcd1c153f08ad",
    "slot": "hair",
    "variant": "band",
    "family": "straight"
@@ -5133,33 +5133,33 @@
    "contract": "1.4.0",
    "title": "Side-swept (straight)",
    "file": "hair_sweep.cap.glb",
-   "bytes": 33880,
-   "gzip": 21153,
-   "sha256": "f7bcd9a4a9137dd790b6a56b24966cd56ee3c24d7fba810ddca4fecf4db086d4",
+   "bytes": 33908,
+   "gzip": 21207,
+   "sha256": "b35e3b5bcef41fd28cb03f541072a61256991eeaf4d19a3ca3baeb89fe9716a4",
    "tris": [
-    1198,
-    529,
-    106
+    1204,
+    528,
+    105
    ],
    "verts": [
-    618,
-    275,
+    619,
+    274,
     54
    ],
    "lo": [
-    -0.2381,
-    -0.0392,
-    -0.2748
+    -0.2351,
+    -0.0388,
+    -0.2716
    ],
    "hi": [
-    0.2394,
-    0.418,
-    0.2353
+    0.2355,
+    0.4154,
+    0.2322
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_sweep.py",
-   "source_hash": "abdff27457d22f3a",
+   "source_hash": "bd1fcd1c153f08ad",
    "slot": "hair",
    "variant": "cap",
    "family": "straight"
@@ -5196,7 +5196,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_sweep.py",
-   "source_hash": "abdff27457d22f3a",
+   "source_hash": "bd1fcd1c153f08ad",
    "slot": "hair",
    "variant": "open",
    "family": "straight"
@@ -5233,7 +5233,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_sweep.py",
-   "source_hash": "abdff27457d22f3a",
+   "source_hash": "bd1fcd1c153f08ad",
    "slot": "hair",
    "variant": "perch",
    "family": "straight"
@@ -5244,18 +5244,18 @@
    "contract": "1.4.0",
    "title": "Wavy bob",
    "file": "hair_waves.band.glb",
-   "bytes": 45628,
-   "gzip": 24685,
-   "sha256": "a47bbe1be87f9fb888b4d6d2ab0678f1e4100ed4e4722f8b6207725e26245a5d",
+   "bytes": 45724,
+   "gzip": 24727,
+   "sha256": "ee6122acd1727a4c3a11bccef9ac3e9fb7540a02ba038f1e070a2b06a2a70dee",
    "tris": [
-    1327,
+    1329,
     577,
     108
    ],
    "verts": [
-    674,
-    293,
-    54
+    675,
+    291,
+    58
    ],
    "lo": [
     -0.3019,
@@ -5263,14 +5263,14 @@
     -0.2812
    ],
    "hi": [
-    0.3016,
-    0.4591,
+    0.2999,
+    0.4577,
     0.2343
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "2a4cbdb06e283128",
+   "source_hash": "b54ae1efbfd280a8",
    "slot": "hair",
    "variant": "band",
    "family": "wavy"
@@ -5281,33 +5281,33 @@
    "contract": "1.4.0",
    "title": "Wavy bob",
    "file": "hair_waves.cap.glb",
-   "bytes": 45664,
-   "gzip": 24563,
-   "sha256": "0626773b1e880f5e072cbdb9ba429d7a2b8aaa912afdcb85a8a2a99ff6715bb0",
+   "bytes": 45488,
+   "gzip": 24428,
+   "sha256": "212b612fac8eded10f90d1ebae8d1f96e932ee86447886243305f7efe87f4a86",
    "tris": [
-    1318,
-    572,
-    107
+    1312,
+    571,
+    108
    ],
    "verts": [
-    676,
-    294,
-    56
+    672,
+    291,
+    58
    ],
    "lo": [
-    -0.3019,
+    -0.3014,
     -0.0933,
-    -0.2759
+    -0.2723
    ],
    "hi": [
-    0.3012,
-    0.4187,
-    0.2316
+    0.2999,
+    0.416,
+    0.2297
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "2a4cbdb06e283128",
+   "source_hash": "b54ae1efbfd280a8",
    "slot": "hair",
    "variant": "cap",
    "family": "wavy"
@@ -5344,7 +5344,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "2a4cbdb06e283128",
+   "source_hash": "b54ae1efbfd280a8",
    "slot": "hair",
    "variant": "open",
    "family": "wavy"
@@ -5381,7 +5381,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "2a4cbdb06e283128",
+   "source_hash": "b54ae1efbfd280a8",
    "slot": "hair",
    "variant": "perch",
    "family": "wavy"
@@ -5468,17 +5468,17 @@
    "contract": "1.4.0",
    "title": "Ribbed beanie",
    "file": "hat_beanie.glb",
-   "bytes": 20292,
-   "gzip": 8198,
-   "sha256": "6298248c7c215b71d526eac1e7b378b3908cf8fd3d3e5d432349b29e3e295d90",
+   "bytes": 21208,
+   "gzip": 9179,
+   "sha256": "bbf2226a5ff786d3522f9d665619432c76cb2c028c6ae725764509c05e84e612",
    "tris": [
     656,
-    256,
+    272,
     72
    ],
    "verts": [
-    334,
-    141,
+    360,
+    156,
     46
    ],
    "lo": [
@@ -5488,7 +5488,7 @@
    ],
    "hi": [
     0.2992,
-    0.467,
+    0.4693,
     0.272
    ],
    "sockets": [
@@ -5496,7 +5496,7 @@
    ],
    "shapes": [],
    "source": "art/hats/hat_beanie.py",
-   "source_hash": "8dc1664ad4f14526",
+   "source_hash": "df16389d6065e1c2",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -7755,17 +7755,17 @@
    "contract": "1.4.0",
    "title": "Kid head",
    "file": "kid_head.glb",
-   "bytes": 201892,
-   "gzip": 81833,
-   "sha256": "ca636ec95043b75da5994e0bd3453ada6c1dcf1686a49287b333ddf8c6e44cf8",
+   "bytes": 209152,
+   "gzip": 84771,
+   "sha256": "4171ad051e0be118ae19d64545417db0354003ad8ee95c1544832fe846643770",
    "tris": [
-    2638,
-    1192,
+    2712,
+    1228,
     304
    ],
    "verts": [
-    1660,
-    796,
+    1730,
+    826,
     218
    ],
    "lo": [
@@ -7776,7 +7776,7 @@
    "hi": [
     0.2379,
     0.3946,
-    0.2595
+    0.2459
    ],
    "sockets": [
     "brow",
@@ -7809,7 +7809,7 @@
     "x_wide"
    ],
    "source": "art/kid/kid_head.py",
-   "source_hash": "630f7224d926b57e",
+   "source_hash": "7facad950b1abbfa",
    "anchors": {
     "chin": {
      "k1": [
@@ -11680,9 +11680,9 @@
  },
  "totals": {
   "files": 192,
-  "bytes": 8431288,
-  "gzip": 3549609,
-  "tris_lod0": 223308,
+  "bytes": 8439060,
+  "gzip": 3553422,
+  "tris_lod0": 223370,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656

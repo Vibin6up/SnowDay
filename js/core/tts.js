@@ -217,18 +217,76 @@
       const qPath = qPhraseIndex.get(np);
       if (qPath) return { key: "q:" + qPath.slice("assets/audio/q/".length), path: qPath, text: String(text || "") };
     }
+    // Single letter/digit fallback works even before manifest.json finishes loading
+    if (/^[a-z0-9]$/.test(np)) {
+      const codeKey = "ui:code_" + np.toUpperCase();
+      return { key: codeKey, path: "assets/audio/voices/ui/code_" + np.toUpperCase() + ".mp3", text: np.toUpperCase() };
+    }
     return null;
   }
 
   /* ---------- Compositional Kokoro Phrase Stitcher ---------- */
-  const WORD_GAP_MS = 45;
-  const CLAUSE_GAP_MS = 95;
+  const WORD_GAP_MS = 32;
+  const CLAUSE_GAP_MS = 85;
   const ORD_MAP = {
     "1": "first", "1st": "first", "first": "first",
     "2": "second", "2nd": "second", "second": "second",
     "3": "third", "3rd": "third", "third": "third",
     "4": "fourth", "4th": "fourth", "fourth": "fourth",
     "5": "fifth", "5th": "fifth", "fifth": "fifth"
+  };
+  const DENOM_KEYS = {
+    half: "word:half", halves: "word:halves",
+    third: "word:third", thirds: "word:thirds",
+    fourth: "word:fourth", fourths: "word:fourths",
+    fifth: "word:fifth", fifths: "word:fifths",
+    sixth: "word:sixth", sixths: "word:sixths",
+    eighth: "word:eighth", eighths: "word:eighths",
+    tenth: "word:tenth", tenths: "word:tenths",
+    twelfth: "word:twelfth", twelfths: "word:twelfths",
+    hundredth: "word:hundredth", hundredths: "word:hundredths",
+    thousandth: "word:thousandth", thousandths: "word:thousandths"
+  };
+  const FRAC_BY_NUM = {
+    2: ["half", "halves"],
+    3: ["third", "thirds"],
+    4: ["fourth", "fourths"],
+    5: ["fifth", "fifths"],
+    6: ["sixth", "sixths"],
+    8: ["eighth", "eighths"],
+    10: ["tenth", "tenths"],
+    12: ["twelfth", "twelfths"],
+    100: ["hundredth", "hundredths"],
+    1000: ["thousandth", "thousandths"]
+  };
+  const SKIP_WORDS_MAP = { "2s": "word:twos", "5s": "word:fives", "10s": "word:tens_pl" };
+  const UNIT_WORDS = {
+    one: "word:one", ones: "word:ones", ten: "word:ten", tens: "word:tens",
+    hundred: "word:hundred", hundreds: "word:hundreds",
+    tenth: "word:tenth", tenths: "word:tenths",
+    hundredth: "word:hundredth", hundredths: "word:hundredths",
+    thousandth: "word:thousandth", thousandths: "word:thousandths",
+    inch: "word:inch", inches: "word:inches",
+    foot: "word:foot", feet: "word:feet",
+    yard: "word:yard", yards: "word:yards",
+    centimeter: "word:centimeter", centimeters: "word:centimeters",
+    meter: "word:meter", meters: "word:meters",
+    millimeter: "word:millimeter", millimeters: "word:millimeters",
+    kilometer: "word:kilometer", kilometers: "word:kilometers",
+    gram: "word:gram", grams: "word:grams",
+    kilogram: "word:kilogram", kilograms: "word:kilograms",
+    liter: "word:liter", liters: "word:liters",
+    milliliter: "word:milliliter", milliliters: "word:milliliters",
+    pound: "word:pound", pounds: "word:pounds",
+    ounce: "word:ounce", ounces: "word:ounces",
+    hour: "word:hour", hours: "word:hours",
+    minute: "word:minute", minutes: "word:minutes",
+    second: "word:second", seconds: "word:seconds",
+    unit: "word:unit", units: "word:units",
+    coin: "word:coin", coins: "word:coins",
+    star: "word:star", stars: "word:stars",
+    dollar: "word:dollar", dollars: "word:dollars",
+    cent: "word:cent", cents: "word:cents"
   };
 
   function getClipRef(key, gender, fallbackText, pauseAfter) {
@@ -347,7 +405,136 @@
     if (/^\d+$/.test(s)) {
       return resolveNumberClips(parseInt(s, 10), gender);
     }
+    // Decimal number "4.217" or "0.5"
+    m = s.match(/^(\d+)\.(\d+)$/);
+    if (m) {
+      const whole = resolveNumberClips(parseInt(m[1], 10), gender);
+      const pt = getClipRef("word:point", gender, "point", WORD_GAP_MS);
+      const digits = [];
+      for (let i = 0; i < m[2].length; i++) {
+        const dc = getClipRef("num:" + m[2][i], gender, m[2][i], WORD_GAP_MS);
+        if (!dc) return null;
+        digits.push(dc);
+      }
+      return whole && pt && digits.length ? whole.concat([pt], digits) : null;
+    }
+    // Clock time "7:00" or "7:05" or "12:30"
+    m = s.match(/^(\d{1,2}):(\d{2})$/);
+    if (m) {
+      const hh = parseInt(m[1], 10);
+      const mm = parseInt(m[2], 10);
+      if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+        const hs = resolveNumberClips(hh, gender);
+        if (!hs) return null;
+        if (mm === 0) {
+          const oc = getClipRef("word:oclock", gender, "o'clock", WORD_GAP_MS);
+          return oc ? hs.concat([oc]) : null;
+        }
+        if (mm < 10) {
+          const oh = getClipRef("word:oh", gender, "oh", WORD_GAP_MS);
+          const ms = resolveNumberClips(mm, gender);
+          return oh && ms ? hs.concat([oh], ms) : null;
+        }
+        const ms = resolveNumberClips(mm, gender);
+        return ms ? hs.concat(ms) : null;
+      }
+    }
+    // Word fraction "3 fourths", "1 half", "2 thirds"
+    m = s.match(/^(\d+)\s+(half|halves|third|thirds|fourth|fourths|fifth|fifths|sixth|sixths|eighth|eighths|tenth|tenths|twelfth|twelfths|hundredth|hundredths|thousandth|thousandths)$/);
+    if (m) {
+      const ns = resolveNumberClips(parseInt(m[1], 10), gender);
+      const dw = getClipRef(DENOM_KEYS[m[2]], gender, m[2], WORD_GAP_MS);
+      return ns && dw ? ns.concat([dw]) : null;
+    }
+    // Slash fraction "3/4"
+    m = s.match(/^(\d+)\s*\/\s*(\d+)$/);
+    if (m) {
+      const num = parseInt(m[1], 10);
+      const den = parseInt(m[2], 10);
+      const pair = FRAC_BY_NUM[den];
+      if (pair) {
+        const ns = resolveNumberClips(num, gender);
+        const dw = getClipRef(DENOM_KEYS[num === 1 ? pair[0] : pair[1]], gender, num === 1 ? pair[0] : pair[1], WORD_GAP_MS);
+        return ns && dw ? ns.concat([dw]) : null;
+      }
+    }
+    // Quantity with unit "3 centimeters", "4 tens", "2 hours"
+    m = s.match(/^(\d+(?:\.\d+)?)\s+([a-z]+)$/);
+    if (m && UNIT_WORDS[m[2]]) {
+      const ns = resolveMoneyOrCount(m[1], gender);
+      const uw = getClipRef(UNIT_WORDS[m[2]], gender, m[2], WORD_GAP_MS);
+      return ns && uw ? ns.concat([uw]) : null;
+    }
     return null;
+  }
+
+  function resolveMathExpr(raw, gender) {
+    let s = normPhrase(raw).replace(/(\d),(\d)/g, "$1$2");
+    if (!s) return null;
+    // Strip trailing ", in simplest form" or "as a decimal"
+    let tail = null;
+    let tm = s.match(/^(.+?),?\s+in simplest form$/);
+    if (tm) { s = tm[1].trim(); tail = [getClipRef("glue:in_simplest_form", gender, "in simplest form", CLAUSE_GAP_MS)]; if (!tail[0]) return null; }
+    else {
+      tm = s.match(/^(.+?)\s+as a decimal$/);
+      if (tm) { s = tm[1].trim(); tail = [getClipRef("glue:as_a_decimal", gender, "as a decimal", CLAUSE_GAP_MS)]; if (!tail[0]) return null; }
+    }
+    const direct = resolveMoneyOrCount(s, gender);
+    if (direct) return tail ? direct.concat(tail) : direct;
+
+    // Normalize symbols & split around operators/parentheses
+    const spaced = s
+      .replace(/\s*×\s*/g, " times ")
+      .replace(/\s*÷\s*/g, " divided by ")
+      .replace(/\s*−\s*/g, " minus ")
+      .replace(/\(/g, " open parenthesis ")
+      .replace(/\)/g, " close parenthesis ")
+      .replace(/,/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const OP_PAT = /(open parenthesis|close parenthesis|divided by|plus|minus|times|of)/;
+    const toks = spaced.split(OP_PAT).map((x) => x.trim()).filter(Boolean);
+    if (toks.length < 2) return null;
+    const out = [];
+    for (let i = 0; i < toks.length; i++) {
+      const tk = toks[i];
+      if (tk === "open parenthesis") { const c = getClipRef("glue:open_paren", gender, "open parenthesis", WORD_GAP_MS); if (!c) return null; out.push(c); }
+      else if (tk === "close parenthesis") { const c = getClipRef("glue:close_paren", gender, "close parenthesis", WORD_GAP_MS); if (!c) return null; out.push(c); }
+      else if (tk === "plus") { const c = getClipRef("glue:plus", gender, "plus", WORD_GAP_MS); if (!c) return null; out.push(c); }
+      else if (tk === "minus") { const c = getClipRef("glue:minus", gender, "minus", WORD_GAP_MS); if (!c) return null; out.push(c); }
+      else if (tk === "times") { const c = getClipRef("glue:times", gender, "times", WORD_GAP_MS); if (!c) return null; out.push(c); }
+      else if (tk === "divided by") { const c = getClipRef("glue:divided_by", gender, "divided by", WORD_GAP_MS); if (!c) return null; out.push(c); }
+      else if (tk === "of") { const c = getClipRef("word:of", gender, "of", WORD_GAP_MS); if (!c) return null; out.push(c); }
+      else {
+        const piece = resolveMoneyOrCount(tk, gender) || resolveAtom(tk, gender);
+        if (!piece) return null;
+        for (let j = 0; j < piece.length; j++) out.push(piece[j]);
+      }
+    }
+    if (tail) for (let j = 0; j < tail.length; j++) out.push(tail[j]);
+    return out.length ? out : null;
+  }
+
+  function resolveChoiceList(raw, gender) {
+    // "Is it A, B, or C?" / "Is it A or B?" / "Is it A, B, C, or D?"
+    const m = raw.match(/^is it\s+(.+?)\s+or\s+([^,]+)$/i);
+    if (!m) return null;
+    const headParts = m[1].split(",").map((x) => x.trim()).filter(Boolean);
+    const items = headParts.concat([m[2].trim()]);
+    if (items.length < 2 || items.length > 5) return null;
+    const isIt = getClipRef("glue:is_it", gender, "Is it", WORD_GAP_MS);
+    const orW = getClipRef("word:or", gender, "or", WORD_GAP_MS);
+    if (!isIt || !orW) return null;
+    const out = [isIt];
+    for (let i = 0; i < items.length; i++) {
+      if (i === items.length - 1) out.push(orW);
+      const a = resolveAtom(items[i], gender) || resolveMathExpr(items[i], gender);
+      if (!a) return null;
+      const seg = withPause(a, i < items.length - 2 ? 75 : WORD_GAP_MS);
+      for (let j = 0; j < seg.length; j++) out.push(seg[j]);
+    }
+    return withPause(out, CLAUSE_GAP_MS);
   }
 
   function resolveAtom(raw, gender) {
@@ -357,6 +544,18 @@
     if (hit) return [Object.assign({}, hit, { pauseAfter: WORD_GAP_MS })];
     const mc = resolveMoneyOrCount(s, gender);
     if (mc) return mc;
+    if (/^[a-z0-9]$/.test(s)) {
+      const cc = getClipRef("ui:code_" + s.toUpperCase(), gender, s.toUpperCase(), WORD_GAP_MS);
+      if (cc) return [cc];
+    }
+    if (UNIT_WORDS[s]) {
+      const uw = getClipRef(UNIT_WORDS[s], gender, s, WORD_GAP_MS);
+      if (uw) return [uw];
+    }
+    if (DENOM_KEYS[s]) {
+      const dw = getClipRef(DENOM_KEYS[s], gender, s, WORD_GAP_MS);
+      if (dw) return [dw];
+    }
     return null;
   }
 
@@ -598,6 +797,201 @@
         resolveNumberClips(m[1], gender),
         getClipRef("glue:cookies", gender, "cookies", CLAUSE_GAP_MS)
       ]);
+      if (seq) return seq;
+    }
+
+    // 14b. Greetings & class code rules
+    m = s.match(/^hi,?\s+i'm\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:hi_im", gender, "Hi, I'm"), resolveAtom(m[1], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^hi,?\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:hi", gender, "Hi"), resolveAtom(m[1], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^are you\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:are_you", gender, "Are you"), resolveAtom(m[1], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^yes,?\s+i'm\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:yes_im", gender, "Yes, I'm"), resolveAtom(m[1], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^class codes never have (a|an)\s+([a-z0-9])$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef(m[1] === "an" ? "ui:acct_class_never_an" : "ui:acct_class_never_a", gender, "Class codes never have " + m[1]),
+        getClipRef("ui:code_" + m[2].toUpperCase(), gender, m[2].toUpperCase(), CLAUSE_GAP_MS)
+      ]);
+      if (seq) return seq;
+    }
+    m = s.match(/^your code:?\s+([a-z0-9.\s]+)$/);
+    if (m) {
+      const chars = m[1].toUpperCase().replace(/[^A-Z0-9]/g, "").split("");
+      if (chars.length) {
+        const prefix = getClipRef("glue:your_code", gender, "Your code:", WORD_GAP_MS);
+        const list = chars.map((ch) => getClipRef("ui:code_" + ch, gender, ch, 65));
+        const seq = joinClips([prefix].concat(list));
+        if (seq) return withPause(seq, CLAUSE_GAP_MS);
+      }
+    }
+
+    // 14c. Choices prompt: "Is it A, B, or C?"
+    const ch = resolveChoiceList(s, gender);
+    if (ch) return ch;
+
+    // 14d. K-5 Math dynamic question templates
+    m = s.match(/^what is\s+(.+)$/);
+    if (m) {
+      const expr = resolveMathExpr(m[1], gender);
+      if (expr) {
+        const seq = joinClips([getClipRef("glue:what_is", gender, "What is"), expr]);
+        if (seq) return withPause(seq, CLAUSE_GAP_MS);
+      }
+    }
+    m = s.match(/^is\s+(.+?)\s+less than,?\s+equal to,?\s+or greater than\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef("glue:is", gender, "Is"),
+        resolveMoneyOrCount(m[1], gender) || resolveAtom(m[1], gender),
+        getClipRef("glue:less_than_eq_greater", gender, "less than, equal to, or greater than"),
+        resolveMoneyOrCount(m[2], gender) || resolveAtom(m[2], gender)
+      ]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^round\s+(.+?)\s+to the nearest\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef("glue:round", gender, "Round"),
+        resolveMoneyOrCount(m[1], gender),
+        getClipRef("glue:to_the_nearest", gender, "to the nearest"),
+        resolveMoneyOrCount(m[2], gender) || resolveAtom(m[2], gender)
+      ]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^how many\s+(tens|ones|hundreds)\s+are in\s+(\d+)$/);
+    if (m) {
+      const gKey = m[1] === "tens" ? "glue:how_many_tens_in" : m[1] === "ones" ? "glue:how_many_ones_in" : "glue:how_many_hundreds_in";
+      const seq = joinClips([getClipRef(gKey, gender, "How many " + m[1] + " are in"), resolveNumberClips(m[2], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^how many\s+([a-z]+)\s+are in\s+(.+)$/);
+    if (m && UNIT_WORDS[m[1]]) {
+      const seq = joinClips([
+        getClipRef("glue:how_many", gender, "How many"),
+        getClipRef(UNIT_WORDS[m[1]], gender, m[1]),
+        getClipRef("glue:are_in", gender, "are in"),
+        resolveMoneyOrCount(m[2], gender)
+      ]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^count by\s+(2s|5s|10s)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:count_by", gender, "Count by"), getClipRef(SKIP_WORDS_MAP[m[1]], gender, m[1], CLAUSE_GAP_MS)]);
+      if (seq) return seq;
+    }
+    m = s.match(/^(\d+(?:,\s*\d+)+)$/);
+    if (m) {
+      const nums = m[1].split(",").map((x) => x.trim()).filter(Boolean);
+      const out = [];
+      let ok = nums.length >= 2;
+      for (let i = 0; i < nums.length && ok; i++) {
+        const ns = resolveMoneyOrCount(nums[i], gender);
+        if (!ns) { ok = false; break; }
+        const seg = withPause(ns, i < nums.length - 1 ? 80 : CLAUSE_GAP_MS);
+        for (let j = 0; j < seg.length; j++) out.push(seg[j]);
+      }
+      if (ok && out.length) return out;
+    }
+    m = s.match(/^in the number\s+([0-9.]+),?\s+what is the value of the digit\s+(\d)$/);
+    if (m) {
+      const seq = joinClips([
+        getClipRef("glue:in_the_number", gender, "In the number"),
+        resolveMoneyOrCount(m[1], gender),
+        getClipRef("glue:what_value_of_digit", gender, "what is the value of the digit"),
+        resolveNumberClips(m[2], gender)
+      ]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^(\d+)\s+(rows|columns)\s+of\s+(\d+)$/);
+    if (m) {
+      const seq = joinClips([
+        resolveNumberClips(m[1], gender),
+        getClipRef(m[2] === "rows" ? "glue:rows_of" : "glue:columns_of", gender, m[2] + " of"),
+        resolveNumberClips(m[3], gender)
+      ]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^(\d+)\s+(tens?|ones?)\s+and\s+(\d+)\s+(ones?)$/);
+    if (m) {
+      const seq = joinClips([
+        resolveNumberClips(m[1], gender),
+        getClipRef(UNIT_WORDS[m[2]], gender, m[2]),
+        getClipRef("word:and", gender, "and"),
+        resolveNumberClips(m[3], gender),
+        getClipRef(UNIT_WORDS[m[4]], gender, m[4], CLAUSE_GAP_MS)
+      ]);
+      if (seq) return seq;
+    }
+    m = s.match(/^(\d+)\s+(hundreds?),?\s+(\d+)\s+(tens?),?\s+and\s+(\d+)\s+(ones?)$/);
+    if (m) {
+      const seq = joinClips([
+        resolveNumberClips(m[1], gender),
+        getClipRef(UNIT_WORDS[m[2]], gender, m[2]),
+        resolveNumberClips(m[3], gender),
+        getClipRef(UNIT_WORDS[m[4]], gender, m[4]),
+        getClipRef("word:and", gender, "and"),
+        resolveNumberClips(m[5], gender),
+        getClipRef(UNIT_WORDS[m[6]], gender, m[6], CLAUSE_GAP_MS)
+      ]);
+      if (seq) return seq;
+    }
+    m = s.match(/^which one is\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:which_one_is", gender, "Which one is"), resolveAtom(m[1], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^which picture shows\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:which_picture_shows", gender, "Which picture shows"), resolveMoneyOrCount(m[1], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^which fraction is equal to\s+(.+)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:which_fraction_equal_to", gender, "Which fraction is equal to"), resolveMoneyOrCount(m[1], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^(.+?)\s+is equal to how many\s+([a-z]+)$/);
+    if (m && DENOM_KEYS[m[2]]) {
+      const seq = joinClips([
+        resolveMoneyOrCount(m[1], gender),
+        getClipRef("glue:is_equal_to_how_many", gender, "is equal to how many"),
+        getClipRef(DENOM_KEYS[m[2]], gender, m[2], CLAUSE_GAP_MS)
+      ]);
+      if (seq) return seq;
+    }
+    m = s.match(/^which number is a factor of\s+(\d+)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:which_num_factor_of", gender, "Which number is a factor of"), resolveNumberClips(m[1], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^which number is a multiple of\s+(\d+)$/);
+    if (m) {
+      const seq = joinClips([getClipRef("glue:which_num_multiple_of", gender, "Which number is a multiple of"), resolveNumberClips(m[1], gender)]);
+      if (seq) return withPause(seq, CLAUSE_GAP_MS);
+    }
+    m = s.match(/^what is the area of the rectangle in square\s+([a-z]+)$/);
+    if (m && UNIT_WORDS[m[1]]) {
+      const seq = joinClips([getClipRef("glue:area_rect_sq", gender, "What is the area of the rectangle in square"), getClipRef(UNIT_WORDS[m[1]], gender, m[1], CLAUSE_GAP_MS)]);
+      if (seq) return seq;
+    }
+    m = s.match(/^what is the volume of the box in cubic\s+([a-z]+)$/);
+    if (m && UNIT_WORDS[m[1]]) {
+      const seq = joinClips([getClipRef("glue:vol_box_cu", gender, "What is the volume of the box in cubic"), getClipRef(UNIT_WORDS[m[1]], gender, m[1], CLAUSE_GAP_MS)]);
       if (seq) return seq;
     }
 
@@ -875,7 +1269,7 @@
     }
 
     if (myToken === activeToken && textForFallback && !opts.noFallback && !htmlState.blocked) {
-      speak(textForFallback, Object.assign({}, opts, { gender: gender || opts.gender, _keepToken: myToken }));
+      speak(textForFallback, Object.assign({}, opts, { gender: gender || opts.gender, _keepToken: myToken, noClipMatch: true }));
       return false;
     }
     if (myToken === activeToken) {

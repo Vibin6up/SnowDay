@@ -77,14 +77,14 @@ def clamp_to_ear_zone(p, ear_center, max_r=0.102):
 
 def build(lod, variant=None):
     muff = make_fluff_muff(lod)
-    cx = 0.244
+    cx = 0.256
     if variant == "cap":
-        # Compact plush ear puffs tucked snugly below the sloping cap hat line (for beanie_muffs!)
-        k = 0.74
+        # Plush ear puffs seated cleanly over the ear, tucked snugly below the sloping cap hat line (for beanie_muffs!)
+        k = 0.79
         cz = EAR[2] + 0.002
-        # Guarantee every vertex <= hat_line_y(z) - cup_cap_top(0.008)
-        cy = K.hat_line_y(cz) - K.FIT["cup_cap_top"] - 0.012 - 0.088 * k * float(np.hypot(1.0, K.HAT_LINE_SLOPE))
-        muff = xf(xf(muff, s=k), t=(cx + 0.004, cy, cz), rot=(0.0, -0.06, 0.0))
+        # Guarantee every vertex <= hat_line_y(z) - cup_cap_top(0.008) while covering the ear cleanly
+        cy = K.hat_line_y(cz) - K.FIT["cup_cap_top"] - 0.003 - 0.088 * k * float(np.hypot(1.0, K.HAT_LINE_SLOPE))
+        muff = xf(xf(muff, s=k), t=(cx + 0.002, cy, cz), rot=(0.0, -0.06, 0.0))
         clamp_to_ear_zone(muff, EAR, max_r=0.101)
         # Hard safety clamp under the cap hat line
         max_y = K.hat_line_y(muff["v"][:, 2]) - K.FIT["cup_cap_top"] - 0.002
@@ -101,8 +101,8 @@ def build(lod, variant=None):
     amax = 1.90
     ang = np.linspace(-amax, amax, n)
     t_abs = np.abs(ang) / amax
-    # Hugs safely inside band_inner..band_outer (0.034..0.085)
-    offs = lerp(0.056, 0.052, t_abs ** 1.3)
+    # Hugs safely inside band_inner..band_outer (0.034..0.085) with generous hair clearance
+    offs = lerp(0.062, 0.056, t_abs ** 1.3)
     # Chunky cozy knit thickness with gentle cable-knit ripples at LOD0
     rads = lerp(0.016, 0.013, sstep(0.35, 0.80, t_abs))
     if lod == 0:

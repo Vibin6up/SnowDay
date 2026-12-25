@@ -184,8 +184,49 @@
   /* =====================================================================
    * 1) Closed 13-Emote Wheel (SD.EmoteWheel)
    * ===================================================================== */
-  function performEmote(emote) {
+  const FREE_EMOTE_FALLBACK = {
+    wave: true, cheer: true, clap: true, dance: true, thumbsup: true, hop: true, snowangel: true
+  };
+  const SECRET_EMOTE_FALLBACK = { frostcomet: true };
+
+  function emoteDefById(id) {
+    if (!id) return null;
+    if (SD.Kid && Array.isArray(SD.Kid.EMOTE_LIST)) {
+      for (let i = 0; i < SD.Kid.EMOTE_LIST.length; i++) {
+        if (SD.Kid.EMOTE_LIST[i] && SD.Kid.EMOTE_LIST[i].id === id) return SD.Kid.EMOTE_LIST[i];
+      }
+    }
+    return null;
+  }
+
+  function isEmoteLocked(emote) {
+    if (!emote || !emote.id) return false;
+    const def = emoteDefById(emote.id);
+    const isShop = def ? !!def.shop : (!FREE_EMOTE_FALLBACK[emote.id] && !SECRET_EMOTE_FALLBACK[emote.id]);
+    const isSecret = def ? !!def.secretReward : !!SECRET_EMOTE_FALLBACK[emote.id];
+    if (!isShop && !isSecret) return false;
+    const p = playerNow();
+    const key = (def && def.key) || ("emote:" + emote.id);
+    if (SD.save && typeof SD.save.owns === "function") {
+      try {
+        if (SD.save.owns(key, p) || SD.save.owns("emote:" + emote.id, p)) return false;
+      } catch (_) {}
+    }
+    if (p && Array.isArray(p.owned)) {
+      return p.owned.indexOf(key) === -1 && p.owned.indexOf("emote:" + emote.id) === -1;
+    }
+    return true;
+  }
+
+  function lockedEmoteNotice(emote) {
+    const def = emote && emoteDefById(emote.id);
+    const isSecret = def ? !!def.secretReward : !!(emote && SECRET_EMOTE_FALLBACK[emote.id]);
+    return isSecret ? "Earn this secret emote!" : "Unlock in Timber Lodge!";
+  }
+
+  function performEmote(emote, opts) {
     if (!emote || !emote.id) return;
+    const shouldBroadcast = !opts || opts.broadcast !== false;
     const inLodge = SD.App && SD.App.mode === "lodge";
     const kid = SD.App && SD.App.kid;
 
@@ -212,7 +253,7 @@
     }
 
     // Broadcast emote index (0..12) when connected to a live neighborhood street.
-    if (SD.Live && typeof SD.Live.sendEmote === "function") {
+    if (shouldBroadcast && SD.Live && typeof SD.Live.sendEmote === "function") {
       try { SD.Live.sendEmote(emote.index); } catch (_) {}
     }
 
@@ -229,10 +270,22 @@
       closeOnSelect: true,
       reduceMotion: isReduced(),
       calm: isCalm(),
+      isLocked: isEmoteLocked,
+      lockedNotice: lockedEmoteNotice,
       onSelect(result) {
-        if (!result || !result.emote) return;
-        if (result.allowed || result.sent) {
-          performEmote(result.emote);
+        if (!result) return;
+        const emote = result.emote
+          || (SD.EmoteWheel && Array.isArray(SD.EmoteWheel.EMOTES) ? SD.EmoteWheel.EMOTES[result.index] : null)
+          || (result.id ? { id: result.id, index: result.index, label: result.label } : null);
+        if (!emote || !emote.id) return;
+        if (result.locked) {
+          if (SD.A && SD.A.sfx && typeof SD.A.sfx.tap === "function") SD.A.sfx.tap();
+          const msg = result.notice || lockedEmoteNotice(emote);
+          announce(msg);
+          return;
+        }
+        if (result.sent || result.allowed || result.localPreview) {
+          performEmote(emote, { broadcast: !!(result.sent || result.allowed) });
         }
       },
       onClose(_reason, restoreEl) {

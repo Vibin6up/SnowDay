@@ -1570,16 +1570,20 @@
         const hit = SD.TTS.findPhrase(rawArr[0], o.gender);
         if (hit && hit.key) {
           const my = ++token;
-          A.playVoiceClip(hit.key, o.gender || "narrator", rawArr[0], Object.assign({}, o, { force: true, _token: my }));
+          A.playVoiceClip(hit.key, o.gender || "narrator", rawArr[0], Object.assign({}, o, { force: true, _token: my, noFallback: !!o.noFallback }));
           return my;
         }
         if (SD.TTS.resolveStitch && SD.TTS.playSequence) {
           const seq = SD.TTS.resolveStitch(rawArr[0], o.gender);
           if (seq && seq.length) {
             const my = ++token;
-            A.playVoiceSequence(seq, o.gender || "narrator", Object.assign({}, o, { force: true, _token: my, fallbackText: rawArr[0] }));
+            A.playVoiceSequence(seq, o.gender || "narrator", Object.assign({}, o, { force: true, _token: my, fallbackText: o.noFallback ? "" : rawArr[0], noFallback: !!o.noFallback }));
             return my;
           }
+        }
+        if (o.noFallback) {
+          if (o.onDone || o.onEnd) setTimeout(() => { if (o.onDone) o.onDone(); if (o.onEnd) o.onEnd(); }, 0);
+          return 0;
         }
       }
       const expanded = [];
@@ -1650,7 +1654,7 @@
           if (clipPromise && typeof clipPromise.then === "function") {
             clipPromise.then((ok) => {
               if (my !== token) return;
-              if (ok) { goNext(); return; }
+              if (ok || o.noFallback) { goNext(); return; }
               speakPartSynth(pText, idx, my, next, o);
             });
             return;
@@ -1668,7 +1672,7 @@
             if (seqPromise && typeof seqPromise.then === "function") {
               seqPromise.then((ok) => {
                 if (my !== token) return;
-                if (ok) { goNext(); return; }
+                if (ok || o.noFallback) { goNext(); return; }
                 speakPartSynth(pText, idx, my, next, o);
               });
               return;
@@ -1676,6 +1680,7 @@
           }
         }
       }
+      if (o.noFallback) { next(); return; }
       speakPartSynth(pText, idx, my, next, o);
     };
     const speakPartSynth = (text, idx, tok, nextFn, opts) => {

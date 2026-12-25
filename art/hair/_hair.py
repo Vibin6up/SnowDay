@@ -62,15 +62,15 @@ def zone(variant):
     """> 0 where this variant must be pressed flat; -> (zone function, thickness left) or None."""
     e = K.HEAD_ANCHORS["earL"]
     # the cups: nothing thick anywhere in front of, behind or outside a cup, so the cup always sits ON the hair
-    cups = lambda p: np.minimum(F["ear_cup_radius"] + 0.004 - np.hypot(p[:, 1] - e[1], p[:, 2] - e[2]), np.abs(p[:, 0]) - 0.11)
+    cups = lambda p: np.minimum(F["ear_cup_radius"] + 0.010 - np.hypot(p[:, 1] - e[1], p[:, 2] - e[2]), np.abs(p[:, 0]) - 0.11)
     # and nothing stands in front of a cup's outer half, so headphones read from the front even under a bob
-    front = lambda p: np.minimum(np.minimum(np.abs(p[:, 0]) - 0.215, 0.115 - np.abs(p[:, 1] - e[1])), p[:, 2] - e[2])
+    front = lambda p: np.minimum(np.minimum(np.abs(p[:, 0]) - 0.205, 0.120 - np.abs(p[:, 1] - e[1])), p[:, 2] - (e[2] - 0.010))
     if variant == "cap":                                           # pressed above the hat line, AND room for ear cups below it:
-        hat = lambda p: hat_gap(p) + 0.012                         # a hat and headphones are worn together (contract 9)
-        return (lambda p: np.maximum(np.maximum(hat(p), cups(p)), front(p))), F["cap_hair_max"] - 0.006
+        hat = lambda p: hat_gap(p) + 0.014                         # a hat and headphones are worn together (contract 9)
+        return (lambda p: np.maximum(np.maximum(hat(p), cups(p)), front(p))), F["cap_hair_max"] - 0.009
     if variant == "band":
-        slab = lambda p: np.minimum(F["band_half_width"] + 0.007 - np.abs(p[:, 2] - F["band_plane_z"]), p[:, 1] - (e[1] - 0.012))
-        return (lambda p: np.maximum(np.maximum(slab(p), cups(p)), front(p))), F["band_hair_max"] - 0.006
+        slab = lambda p: np.minimum(F["band_half_width"] + 0.011 - np.abs(p[:, 2] - F["band_plane_z"]), p[:, 1] - (e[1] - 0.015))
+        return (lambda p: np.maximum(np.maximum(slab(p), cups(p)), front(p))), F["band_hair_max"] - 0.008
     if variant == "perch":
         return (lambda p: np.minimum(0.090 - np.hypot(p[:, 0], p[:, 2] + 0.015), p[:, 1] - 0.30)), 0.024
     return None

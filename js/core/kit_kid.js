@@ -230,7 +230,7 @@
 
   /* ---------- Baked Facial Trait Shaping (runs once per cached look in mergeParts) ---------- */
   var DEFAULT_FACE_TRAITS = { chin: "round", eyeStyle: "round", brows: "soft", mouth: "smile", nose: "button" };
-  var EYE_CX = 0.096, EYE_CY = 0.088, MOUTH_Y = -0.034, MOUTH_HW = 0.052;
+  var EYE_CX = 0.096, EYE_CY = 0.088, MOUTH_Y = -0.034, MOUTH_HW = 0.050;
 
   function sstep(e0, e1, v) {
     var t = (v - e0) / (e1 - e0);
@@ -270,86 +270,88 @@
   }
 
   /** Smoothly deform a kid_head vertex (head space) for chin, nose, brows, eyeStyle, and mouth traits.
-   *  Writes [ox, oy, oz] into `out` (length >= 3) with zero allocations. */
-  function applyFaceTraits(out, x, y, z, sdsSlot, traits, hairSlot) {
+   *  Writes [ox, oy, oz] into `out` (length >= 3) with zero allocations.
+   *  Optional `sdsFam` protects eyeball/iris (10) and catchlight glow (6) vertices from ever warping or notching. */
+  function applyFaceTraits(out, x, y, z, sdsSlot, traits, hairSlot, sdsFam) {
     var ox = x, oy = y, oz = z;
     var ft = traits || DEFAULT_FACE_TRAITS;
     var hSlot = hairSlot != null ? hairSlot : 3;
+    var isEyeOrGlow = (sdsFam === 10 || sdsFam === 6);
     var ax = x < 0 ? -x : x;
     var sgn = x < 0 ? -1 : 1;
 
     // 1) Brows (kid_head's only vertices in the `hair` palette slot)
     if (sdsSlot === hSlot && ft.brows !== "soft" && y > 0.13) {
-      var bt = Math.max(0, Math.min(1, (ax - 0.045) / 0.107));
-      var by0 = 0.168 - 0.060 * (bt - 0.5) * (bt - 0.5) + 0.003 * bt;
+      var bt = Math.max(0, Math.min(1, (ax - 0.048) / 0.098));
+      var by0 = 0.167 + 0.012 * Math.sin(Math.PI * Math.pow(bt, 0.82)) - 0.003 * bt;
       var dyB = oy - by0;
       if (ft.brows === "bold") {
-        oy = by0 + dyB * 1.70;
-        oz += 0.0025;
+        oy = by0 + dyB * 1.34;
+        oz += 0.0014;
       } else if (ft.brows === "thin") {
-        oy = by0 + dyB * 0.50;
+        oy = by0 + dyB * 0.62;
       } else if (ft.brows === "bushy") {
-        oy = by0 + dyB * 2.05;
-        ox += sgn * (bt - 0.5) * 0.012;
-        oz += 0.0035;
+        oy = by0 + dyB * 1.50;
+        ox += sgn * (bt - 0.5) * 0.008;
+        oz += 0.0018;
       } else if (ft.brows === "arched") {
-        oy += 0.019 * Math.pow(Math.sin(Math.PI * bt), 1.3) - 0.006 * bt;
+        oy += 0.015 * Math.pow(Math.sin(Math.PI * bt), 1.3) - 0.004 * bt;
       } else if (ft.brows === "curved") {
-        oy += 0.012 * Math.sin(Math.PI * bt);
+        oy += 0.010 * Math.sin(Math.PI * bt);
       } else if (ft.brows === "raised") {
-        oy += 0.017;
+        oy += 0.014;
       } else if (ft.brows === "ready") {
-        oy += -0.014 * (1 - bt) + 0.008 * bt;
+        oy += -0.011 * (1 - bt) + 0.006 * bt;
       } else if (ft.brows === "gentle") {
-        oy += 0.012 * (1 - bt) - 0.005 * bt;
+        oy += 0.010 * (1 - bt) - 0.004 * bt;
       }
-    } else if (sdsSlot !== hSlot) {
-      // 2) Nose (tip + bridge, front-facing only)
-      if (ft.nose !== "button" && ft.nose !== "freckles" && z > 0.17 && ax < 0.075 && y > -0.01 && y < 0.12) {
-        var dnTip = (ax / 0.036) * (ax / 0.036) + ((y - 0.030) / 0.030) * ((y - 0.030) / 0.030) + ((z - 0.238) / 0.044) * ((z - 0.238) / 0.044);
+    } else if (sdsSlot !== hSlot && !isEyeOrGlow) {
+      // 2) Nose (tip + bridge, front-facing only — subtle soft Pixar button variations)
+      if (ft.nose !== "button" && ft.nose !== "freckles" && z > 0.165 && ax < 0.072 && y > -0.005 && y < 0.118) {
+        var dnTip = (ax / 0.036) * (ax / 0.036) + ((y - 0.032) / 0.028) * ((y - 0.032) / 0.028) + ((z - 0.226) / 0.042) * ((z - 0.226) / 0.042);
         var wn = Math.exp(-dnTip);
-        var dbBr = (ax / 0.025) * (ax / 0.025) + ((y - 0.074) / 0.032) * ((y - 0.074) / 0.032);
-        var wb = Math.exp(-dbBr) * sstep(0.195, 0.222, z);
+        var dbBr = (ax / 0.026) * (ax / 0.026) + ((y - 0.072) / 0.030) * ((y - 0.072) / 0.030);
+        var wb = Math.exp(-dbBr) * sstep(0.185, 0.214, z);
         if (ft.nose === "dot") {
-          oz -= 0.015 * wn;
-          ox -= ox * 0.24 * wn;
-          oy -= 0.004 * wn;
+          oz -= 0.010 * wn;
+          ox -= ox * 0.22 * wn;
+          oy -= 0.002 * wn;
         } else if (ft.nose === "round") {
-          ox += sgn * 0.013 * wn;
-          oy -= 0.004 * wn;
-          oz += 0.016 * wn;
-        } else if (ft.nose === "cute") {
-          oy += 0.013 * wn;
+          ox += sgn * 0.008 * wn;
+          oy -= 0.002 * wn;
           oz += 0.009 * wn;
-          oz -= 0.006 * wb;
+        } else if (ft.nose === "cute") {
+          oy += 0.008 * wn;
+          oz += 0.005 * wn;
+          oz -= 0.004 * wb;
         } else if (ft.nose === "bridge") {
-          oz += 0.014 * wb + 0.011 * wn;
-          ox -= sgn * 0.004 * wb;
+          oz += 0.009 * wb + 0.006 * wn;
+          ox -= sgn * 0.003 * wb;
         }
       }
 
-      // 3) Eye opening / iris framing (smoothly around each eye center)
+      // 3) Eye opening framing (smoothly around each eye center; eyeballs/irises remain crisp spheres)
       if ((ft.eyeStyle === "almond" || ft.eyeStyle === "bean" || ft.eyeStyle === "wide" || ft.eyeStyle === "sparkle" || ft.eyeStyle === "bright") && z > 0.10) {
         var ex = ax - EYE_CX;
         var ey = y - EYE_CY;
         var er = Math.sqrt(ex * ex + ey * ey);
-        var we = sstep(0.092, 0.042, er) * sstep(0.10, 0.15, z);
+        var we = sstep(0.090, 0.042, er) * sstep(0.10, 0.15, z);
         if (we > 1e-4) {
           if (ft.eyeStyle === "almond") {
-            ox += sgn * ex * 0.16 * we;
-            oy -= ey * 0.20 * we;
-          } else if (ft.eyeStyle === "bean") {
-            ox -= sgn * ex * 0.15 * we;
-            oy += ey * 0.16 * we;
-          } else if (ft.eyeStyle === "wide") {
             ox += sgn * ex * 0.12 * we;
-            oy += ey * 0.12 * we;
+            oy -= ey * 0.16 * we;
+          } else if (ft.eyeStyle === "bean") {
+            ox -= sgn * ex * 0.12 * we;
+            oy += ey * 0.13 * we;
+          } else if (ft.eyeStyle === "wide") {
+            ox += sgn * ex * 0.10 * we;
+            oy += ey * 0.10 * we;
           } else if (ft.eyeStyle === "sparkle") {
-            ox += sgn * ex * 0.05 * we;
-            oy += ey * 0.05 * we;
+            ox += sgn * ex * 0.04 * we;
+            oy += ey * 0.04 * we;
           } else if (ft.eyeStyle === "bright") {
-            ox += sgn * ex * 0.085 * we;
-            oy += ey * 0.085 * we;
+            ox += sgn * ex * 0.07 * we;
+            oy += ey * 0.07 * we;
           }
         }
       }
@@ -360,41 +362,47 @@
         var dyM = (y - MOUTH_Y) / 0.036;
         var wm = Math.exp(-(dxM * dxM + dyM * dyM)) * sstep(0.145, 0.185, z);
         if (wm > 1e-4) {
-          var corn = Math.min(1.0, ax / MOUTH_HW);
+          var um = Math.min(1.0, ax / MOUTH_HW);
+          var um2 = um * um;
           if (ft.mouth === "grin") {
-            ox += x * 0.22 * wm;
-            oy += 0.011 * corn * corn * wm;
+            ox += x * 0.18 * wm;
+            oy += 0.008 * um2 * wm;
           } else if (ft.mouth === "small") {
-            ox -= x * 0.34 * wm;
+            ox -= x * 0.30 * wm;
           } else if (ft.mouth === "flat") {
-            oy += (MOUTH_Y - y) * 0.72 * wm * (0.3 + 0.7 * corn);
+            oy += (MOUTH_Y - y) * 0.72 * wm * (0.3 + 0.7 * um);
           } else if (ft.mouth === "smirk") {
-            oy += (x / MOUTH_HW) * 0.015 * wm;
+            oy += (x / MOUTH_HW) * 0.011 * wm;
           } else if (ft.mouth === "cat") {
-            oy -= 0.009 * Math.sin(corn * Math.PI) * wm;
+            // Smooth even-polynomial ":3" / "w" cat smile: rounded twin cheek lobes + cute soft center lift (zero cusp!)
+            var oneM = 1.0 - um2;
+            var catCurve = -0.0108 * Math.sin(um2 * Math.PI) + 0.0052 * oneM * oneM * oneM + 0.0022 * um2 * um2;
+            oy += catCurve * wm;
           }
         }
       }
 
-      // 5) Chin, jaw & cheek silhouette
-      if (ft.chin !== "round" && y < 0.065 && z > -0.04) {
-        var dChin = (ax / 0.075) * (ax / 0.075) + ((y + 0.088) / 0.052) * ((y + 0.088) / 0.052);
-        var gChin = Math.exp(-dChin) * sstep(0.02, 0.11, z);
-        var dJaw = ((ax - 0.105) / 0.062) * ((ax - 0.105) / 0.062) + ((y + 0.048) / 0.055) * ((y + 0.048) / 0.055);
-        var gJaw = Math.exp(-dJaw) * sstep(-0.04, 0.08, z);
-        var dCk = ((ax - 0.115) / 0.065) * ((ax - 0.115) / 0.065) + ((y - 0.010) / 0.052) * ((y - 0.010) / 0.052);
-        var gCk = Math.exp(-dCk) * sstep(0.01, 0.12, z);
+      // 5) Chin & jaw silhouette (gentle, crease-free Pixar child variations, strictly below lower eyelids)
+      if (ft.chin !== "round" && y < 0.052 && z > -0.04) {
+        var belowEye = sstep(0.050, 0.010, y);
+        var dChin = (ax / 0.086) * (ax / 0.086) + ((y + 0.076) / 0.056) * ((y + 0.076) / 0.056);
+        var gChin = Math.exp(-dChin) * sstep(0.02, 0.11, z) * belowEye;
+        var dJaw = ((ax - 0.098) / 0.076) * ((ax - 0.098) / 0.076) + ((y + 0.044) / 0.066) * ((y + 0.044) / 0.066);
+        var gJaw = Math.exp(-dJaw) * sstep(-0.04, 0.08, z) * belowEye;
+        var dCk = ((ax - 0.092) / 0.080) * ((ax - 0.092) / 0.080) + ((y - 0.012) / 0.062) * ((y - 0.012) / 0.062);
+        var gCk = Math.exp(-dCk) * sstep(0.02, 0.12, z) * belowEye;
         if (ft.chin === "pointed") {
-          ox -= sgn * 0.024 * gJaw;
-          oy -= 0.018 * gChin;
-          oz += 0.010 * gChin;
+          ox -= sgn * 0.007 * gJaw;
+          oy -= 0.005 * gChin;
+          oz += 0.003 * gChin;
         } else if (ft.chin === "square") {
-          ox += sgn * 0.024 * gJaw;
-          oy -= 0.016 * gJaw;
-          oy += 0.006 * gChin;
+          ox += sgn * 0.009 * gJaw;
+          oy -= 0.005 * gJaw;
+          oy += 0.003 * gChin;
         } else if (ft.chin === "wide") {
-          ox += sgn * 0.024 * gCk + sgn * 0.016 * gJaw;
-          oz += 0.008 * gCk;
+          ox += sgn * 0.010 * gCk + sgn * 0.005 * gJaw;
+          oz += 0.003 * gCk;
+          oy -= 0.002 * gChin;
         }
       }
     }
@@ -496,7 +504,7 @@
           if (m && bw) { x += m[i * 3] * bw; y += m[i * 3 + 1] * bw; z += m[i * 3 + 2] * bw; }
         }
         if (doTraits) {
-          applyFaceTraits(tmpFt, x, y, z, d.sds[i * 4], p.faceTraits, hSlot);
+          applyFaceTraits(tmpFt, x, y, z, d.sds[i * 4], p.faceTraits, hSlot, d.sds[i * 4 + 3]);
           x = tmpFt[0]; y = tmpFt[1]; z = tmpFt[2];
         }
         if (p.frame === "head") {
