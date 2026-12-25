@@ -62,5 +62,5 @@ export function CodeReady({ cid }) {
       <div class="row center"><${Button} kind="main" icon="big" cls="tall" onClick=${() => set({ big: cid })}>Show big</${Button}><${Button} icon="copy" cls="tall" onClick=${() => copyText(joinLink(c.code), "The join link is copied.", toast)}>Copy the join link</${Button}></div></section>
     <section class="card roomy"><h2 role="status">${n ? `${plural(n, "student is", "students are")} in` : "Waiting for the first student"}</h2>
       ${n ? html`<ul class="chips">${inside.map((x) => html`<li key=${x.id} class="chip pop">${nameOf(x)}</li>`)}</ul>` : html`<p class="wait-line"><i class="snow" aria-hidden="true"></i>Names appear here by themselves as students join.</p>`}
-      <div class="row end"><a class="btn" href=${"#/c/" + cid}>Go to the class</a></div></section></div>`;
+      <div class="row end"><a class="btn quiet" href=${"#/c/" + cid + "/setup"}>Quick setup</a><a class="btn" href=${"#/c/" + cid}>Go to the class</a></div></section></div>`;
 }

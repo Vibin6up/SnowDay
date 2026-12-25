@@ -71,6 +71,19 @@ return [
     'daily_game_stats' => $there(),
     'student_live' => $mine(),
 
+    // ---- neighborhoods and houses (0014)
+    'neighborhoods' => $none('class streets and shared tree light counts; no child is named in this table'),
+    'houses' => $mine('id', 'neighborhood_id'),
+    'house_stickers' => [
+        'who' => '(giver_user_id = :id OR house_id IN (SELECT id FROM houses WHERE user_id = :id))',
+        'goes' => 'cascade',
+        'hide' => ['id', 'house_id', 'giver_user_id'],
+        'left' => [
+            'NOT EXISTS (SELECT 1 FROM houses h WHERE h.id = {t}.house_id)',
+            'NOT EXISTS (SELECT 1 FROM users o WHERE o.id = {t}.giver_user_id)',
+        ],
+    ],
+
     // ---- the sync (P-09)
     'sync_events' => $mine('eid'),
     'sync_flags' => $mine('id', 'eid'),

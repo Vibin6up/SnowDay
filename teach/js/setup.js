@@ -8,9 +8,10 @@ import { TAKEN, nameTaken } from "./start.js";
 
 const Leaving = lazy(() => import("./links.js").then((m) => m.Leaving));
 const SignInWays = lazy(() => import("./pictures-kit.js").then((k) => k.looksReady(import("./pictures-setup.js"))).then((m) => m.SignInWays));
+const QuickSetupWizard = lazy(() => import("./quick_setup.js").then((m) => m.QuickSetupWizard));
 
 export function Setup({ canEdit }) {
-  const s = useS(), c = s.room.info, [ask, setAsk] = useState(""), away = c.turned_away || {}, cards = !!s.room.cards && s.room.cards.students.length > 0;
+  const s = useS(), c = s.room.info, [ask, setAsk] = useState(""), [wizard, setWizard] = useState(false), away = c.turned_away || {}, cards = !!s.room.cards && s.room.cards.students.length > 0;
   /** Show it at once, save it, and offer the way back. */
   const save = async (part, said) => {
     const old = Object.fromEntries(Object.keys(part).map((k) => [k, c[k]]));
@@ -18,8 +19,32 @@ export function Setup({ canEdit }) {
     try { putClass(await api.changeClass(c.id, part)); didIt(said, async () => putClass(await api.changeClass(c.id, old))); }
     catch (e) { putClass({ id: c.id, ...old }); oops(e, () => save(part, said)); }
   };
+  const finishWizard = async (payload) => {
+    if (!payload || !payload.settings) { setWizard(false); return; }
+    try {
+      const before = await api.classSettings(c.id);
+      const restore = { set: Object.fromEntries(Object.keys(payload.settings).map((k) => [k, before.settings && before.settings[k] ? before.settings[k].value : null])) };
+      const fresh = await api.setAll(c.id, { set: payload.settings });
+      if (S.room && S.room.cid === c.id) { S.room.settings = fresh; set({}); }
+      setWizard(false);
+      didIt("Quick setup saved for this class.", async () => {
+        const back = await api.setAll(c.id, restore);
+        if (S.room && S.room.cid === c.id) { S.room.settings = back; set({}); }
+      });
+    } catch (e) { oops(e); }
+  };
+  if (wizard && canEdit) {
+    return html`<div class="qs-host"><${QuickSetupWizard}
+      initialState=${{ grade: c.grade }}
+      classCode=${c.code || ""}
+      joinOrigin=${location.origin}
+      onComplete=${finishWizard}
+      onSkip=${() => setWizard(false)}
+      onCopyLink=${(url) => copyText(url, "The join link is copied.", toast)}
+    /></div>`;
+  }
   return html`<div class="two"><section class="card"><h2>Class code</h2><p class="code huge">${c.code}</p>
-      <div class="row"><${Button} icon="copy" onClick=${() => copyText(joinLink(c.code), "The join link is copied.", toast)}>Copy the join link</${Button}>${canEdit && html`<${Button} icon="fresh" onClick=${() => setAsk("code")}>New code</${Button}>`}</div>
+      <div class="row"><${Button} icon="copy" onClick=${() => copyText(joinLink(c.code), "The join link is copied.", toast)}>Copy the join link</${Button}>${canEdit && html`<${Button} icon="fresh" onClick=${() => setAsk("code")}>New code</${Button}>`}${canEdit && html`<${Button} kind="quiet" icon="sliders" onClick=${() => setWizard(true)}>Quick setup</${Button}>`}</div>
       <h3>Who can join</h3><div class="choices left" data-tour="join-mode">${[["open", "Anyone with the code", "Students are in as soon as they type it."], ["approve", "I say yes to each student", "They wait on your list until you let them in."], ["locked", "Nobody new", "Good once everyone is here. Your students are not affected."]].map(([v, t, about]) => html`<label key=${v} class=${"choice" + (c.join_mode === v ? " on" : "")}>
         <input type="radio" name="mode" checked=${c.join_mode === v} disabled=${!canEdit} onChange=${() => save({ join_mode: v }, { open: "Anyone with the code can join.", approve: "New students wait for your yes.", locked: "Joining is locked." }[v])} /><span><b>${t}</b><small>${about}</small></span></label>`)}</div>
       ${c.school && html`<div class="set-row"><div class="set-text"><p class="set-name">Only accounts from ${c.school}</p><p class="hint">Off: a student with any account can use the code.</p></div><${Switch} label=${`Only accounts from ${c.school}`} on=${c.domain_lock === "org"} disabled=${!canEdit} onFlip=${(on) => save({ domain_lock: on ? "org" : "any" }, on ? "Only your school can join." : "Any account can join.")} /></div>`}

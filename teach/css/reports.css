@@ -88,3 +88,22 @@
   .v-map{ page:wide; } .rp-map{ font-size:9px; border-spacing:1px; width:100%; } .rp-map td{ width:auto; min-width:0; height:15px; } .rp-map .stick{ min-width:70px; padding:0 3px; position:static; } .rp-map .stick a{ padding:0; } .rp-map .sk button{ height:84px; } .rp-map .sk span{ font-size:8px; max-height:80px; } .rp-map thead,.rp-map tfoot{ position:static; } .rp-map td .rp-ball{ width:8px; height:8px; margin-right:1px; } .rp-map .subj span{ position:static; }
 }
 @media (forced-colors:active){ .rp-track i,.rp-key{ forced-color-adjust:none; } .rp-bands>span,.rp-map td{ border:1px solid; } .rp-views [aria-current]{ outline:2px solid; } }
+
+/* ---------- M3C: small groups, differentiation hub & family notes ---------- */
+.rp-chip{ display:inline-flex; align-items:center; gap:4px; min-height:44px; padding:8px 12px; border-radius:999px; background:#EEF5FC; border:1px solid #C9DDF2; font-size:15px; font-weight:600; color:var(--ink); text-decoration:none; }
+a.rp-chip:hover,a.rp-chip:focus-visible{ background:var(--ice-tint); border-color:var(--sky); }
+.rp-pill{ min-height:44px; padding:8px 12px; display:inline-flex; align-items:center; gap:8px; border-radius:999px; }
+.rp-pill.on{ background:var(--ice-tint); border-color:var(--sky); font-weight:700; }
+.rp-pill .rp-chip{ min-height:26px; padding:2px 8px; font-size:14px; }
+.rp-group-list,.rp-diff-list,.rp-diff-students{ display:grid; gap:var(--s3); list-style:none; padding:0; margin:0; }
+.rp-group-students{ display:flex; flex-wrap:wrap; gap:8px; list-style:none; padding:0; margin:var(--s2) 0; }
+.rp-group-actions,.rp-diff-actions,.rp-diff-pills{ display:flex; flex-wrap:wrap; gap:8px; margin-top:var(--s2); }
+.rp-group-script{ margin-top:var(--s2); padding:10px 12px; border-radius:10px; background:#F3F8FD; border:1px solid #C9DDF2; }
+.rp-diff-student{ padding:var(--s3); border:1px solid #DDE8F4; border-radius:12px; background:var(--paper); }
+.rp-diff-student-head,.rp-diff-summary{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--s2); }
+.rp-spark{ display:block; color:var(--sky); }
+.rp-spark.b-reteach{ color:var(--help); }
+.rp-spark.b-enrichment{ color:var(--p1); }
+.rp-quicklinks .row{ flex-wrap:wrap; gap:8px; }
+.rp-digest-note .rp-title h2,.rp-digest-pulse .rp-title h2{ margin-top:2px; }
+.qs-host{ max-width:760px; margin:0 auto; }

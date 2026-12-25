@@ -1,0 +1,46 @@
+# Snow Day Realtime Relay — Caddy 2 Reverse Proxy Template (Example)
+# Replace rt.school.example with your relay hostname before deploying.
+# Install to /etc/caddy/Caddyfile on the relay VPS.
+#
+# Port policy: TLS on TCP port 443 only.
+# Because port 80 is closed in strict 443-only mode, issue certificates via
+# TLS-ALPN-01 (works on 443) or a DNS-01 provider plugin instead of HTTP-01.
+
+{
+	auto_https disable_redirects
+	admin off
+	log {
+		level ERROR
+		output discard
+	}
+}
+
+rt.school.example:443 {
+	# Access logs strictly OFF: zero client IPs, headers, or request timings stored.
+	log {
+		output discard
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# Defense in depth: never expose HMAC-signed internal routes on the public edge.
+	# Reach /internal/* and /stats over loopback or a private tunnel only.
+	@internal path /internal/* /stats
+	respond @internal 404
+
+	# Binary WebSocket (wss://) and POST /poll long-poll fallback.
+	# Do not enable response compression here; gameplay frames are already compact binary.
+	reverse_proxy 127.0.0.1:8080 {
+		flush_interval -1
+		transport http {
+			read_timeout 60s
+			write_timeout 60s
+			keepalive 90s
+		}
+	}
+}

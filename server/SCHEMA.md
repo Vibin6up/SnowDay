@@ -147,6 +147,15 @@ All five go when the user goes. None of them names a class.
 | `daily_game_stats` | Totals per child, day, class and game | all four | about 3 a day |
 | `student_live` | One row per child, overwritten at each sync: the dashboard's "here now" | `user_id` | 1 |
 
+### Neighborhoods, houses, and porch stickers (P-41, P-45, migration 0014)
+| Table | What it holds | Key | Rows |
+|---|---|---|---|
+| `neighborhoods` | Class streets (10-lot rotation across layouts 0..2 via `seq % 3`, shared tree light counter) | `id`; unique (`class_id`, `seq`) | 1 per 10 students |
+| `houses` | A child's home lot in their class neighborhood, cached tier/look/porch/jingle, and `moved_at` for cooldown | `id`; unique (`neighborhood_id`, `lot_no`), unique (`user_id`) | 1 per student |
+| `house_stickers` | Closed 8-icon positive porch stickers (`snowflake`,`heart`,`star`,`cocoa`,`snowman`,`mitten`,`bell`,`sparkle`), private to the house owner, one per giver/house/day | `id`; unique (`house_id`, `giver_user_id`, `local_day`) | 1 per visit/day |
+
+`student_live` also gains index `ix_student_live_nbhd (neighborhood_id)` in migration 0014. All three tables cascade on class/user deletion (`houses` and `house_stickers` are mapped as child data in `server/bin/data/map.php`).
+
 ### The sync (P-09, migration 0002)
 | Table | What it holds | Key | Rows |
 |---|---|---|---|
@@ -560,49 +569,6 @@ the lists above. `schema_test.php` creates and drops all of them against the rea
 valid. Each must also be added to `legal/data-columns.csv` when it is created.
 
 ```sql
--- P-41 (S5). Streets and lots: D15-D17, PLAT-57. Lots per street is copied from classes.lots_per_neighborhood, which
--- the API limits to what the map can hold (10 today; MP-31 change 6). Who is walking where is never stored.
-CREATE TABLE neighborhoods (
-  id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  class_id   INT UNSIGNED NOT NULL,
-  seq        SMALLINT UNSIGNED NOT NULL,
-  name_key   VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  lots       TINYINT UNSIGNED NOT NULL DEFAULT 10,
-  created_at DATETIME NOT NULL,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_nbhd_class_seq (class_id, seq),
-  CONSTRAINT fk_nbhd_class FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- The home lot only. uq_house_lot settles two children claiming one lot. The steps owned are inventory rows (X12).
-CREATE TABLE houses (
-  user_id         INT UNSIGNED NOT NULL,
-  class_id        INT UNSIGNED NOT NULL,
-  neighborhood_id INT UNSIGNED NOT NULL,
-  lot_no          TINYINT UNSIGNED NOT NULL,
-  claimed_at      DATETIME NOT NULL,
-  moved_at        DATETIME NULL,
-  PRIMARY KEY (user_id),
-  UNIQUE KEY uq_house_lot (neighborhood_id, lot_no),
-  KEY ix_house_class (class_id),
-  CONSTRAINT fk_house_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-  CONSTRAINT fk_house_class FOREIGN KEY (class_id) REFERENCES classes (id) ON DELETE CASCADE,
-  CONSTRAINT fk_house_nbhd FOREIGN KEY (neighborhood_id) REFERENCES neighborhoods (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- P-45 (S5). D42: positive stickers; only the house's owner sees who left each one. One per giver, house and day.
-CREATE TABLE house_stickers (
-  giver_id   INT UNSIGNED NOT NULL,
-  owner_id   INT UNSIGNED NOT NULL,
-  local_day  DATE NOT NULL,
-  sticker    VARCHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-  created_at DATETIME NOT NULL,
-  PRIMARY KEY (giver_id, owner_id, local_day),
-  KEY ix_stickers_owner (owner_id, local_day),
-  CONSTRAINT fk_stickers_giver FOREIGN KEY (giver_id) REFERENCES users (id) ON DELETE CASCADE,
-  CONSTRAINT fk_stickers_owner FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 -- P-46 (S6). The relay makes the match id (MP-31 change 4); its unique key is why a result reported twice pays once.
 CREATE TABLE matches (
   id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

@@ -11,8 +11,8 @@
          - 1 Sleigh-Bell / Drum percussion row (inst: "perc")
        Controls: instrument pills, tempo toggle (Slow 88 / Cozy 112 / Peppy 136 BPM),
        Play/Stop, Cozy Idea, Undo, Clear, and Save to My Porch! (SD.save.setPorch({ jingle })).
-   Performance: <45 draw calls (static cabin/stage/bench in 1 merged mesh, 5 xylophone bars,
-   1 sleigh drum head, 1 glow mesh, 1 halo mesh, 1 Points burst, S.ground, S.mountains, S.forest).
+   Performance: 27 draw calls (<= budget callsMax 28; static cabin/stage/bench in 1 merged mesh, 5 xylophone bars,
+   1 sleigh drum head, 1 glow mesh, 1 unified stage-FX/halo/glass mesh, 1 Points note/sparkle atlas, S.ground, S.mountains, S.forest).
    Test hook (harmless when unset): window.SD_STUDIO_TEST = { skipQuestions, auto }. */
 (function (SD) {
   "use strict";
@@ -67,7 +67,7 @@
   color:var(--ink,#1d2b4f);white-space:nowrap;transition:transform .08s,box-shadow .08s,filter .12s;
 }
 #sdStudioLayer .bs-pill:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink,#1d2b4f)}
-#sdStudioLayer .bs-pill[aria-pressed="true"]{background:linear-gradient(180deg,#ffe998,#ffcf4a);box-shadow:0 3px 0 var(--ink,#1d2b4f),0 0 0 3px rgba(255,207,74,.45)}
+#sdStudioLayer .bs-pill[aria-pressed="true"]{background:linear-gradient(180deg,#ffe998,#ffcf4a);box-shadow:0 3px 0 var(--ink,#1d2b4f),0 0 0 3px rgba(255,207,74,.45),0 0 12px rgba(255,207,74,.38)}
 #sdStudioLayer .bs-pill.locked{background:#edf2f8;border-color:#8b98b5;color:#5d6c8c;box-shadow:0 2px 0 #8b98b5;opacity:.82}
 #sdStudioLayer .bs-opts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #sdStudioLayer .bs-sound{background:#ffe0e3}
@@ -94,23 +94,25 @@
   box-shadow:0 3px 0 rgba(29,43,79,.22);font-family:var(--display,sans-serif);font-weight:800;
   font-size:clamp(13px,1.02vw,16px);color:var(--ink,#1d2b4f);text-align:left;transition:transform .08s;
 }
-#sdStudioLayer .bs-rlbl:active{transform:scale(.97)}
-#sdStudioLayer .bs-dot{flex:none;width:16px;height:16px;border-radius:50%;border:2.5px solid var(--ink,#1d2b4f);background:var(--rc,#ffcf4a)}
+#sdStudioLayer .bs-rlbl:active{transform:scale(.95) translateY(1px)}
+#sdStudioLayer .bs-rlbl.hit{transform:scale(1.05);box-shadow:0 0 0 3px var(--rc,#ffcf4a),0 0 14px var(--rc,#ffcf4a),0 3px 0 var(--ink,#1d2b4f)}
+#sdStudioLayer .bs-dot{flex:none;width:16px;height:16px;border-radius:50%;border:2.5px solid var(--ink,#1d2b4f);background:var(--rc,#ffcf4a);transition:transform .09s cubic-bezier(.2,1.6,.4,1),box-shadow .12s}
+#sdStudioLayer .bs-rlbl.hit .bs-dot{transform:scale(1.18);box-shadow:0 0 8px var(--rc,#ffcf4a)}
 #sdStudioLayer .bs-rlbl.perc{background:#fff8db}
 #sdStudioLayer .bs-cell{
   position:relative;height:clamp(32px,4.2vh,44px);padding:0;border-radius:11px;
   border:2.5px solid rgba(29,43,79,.26);background:#f6faff;
   box-shadow:inset 0 -3px 0 rgba(143,190,240,.26);display:grid;place-items:center;
-  transition:transform .08s,background .1s,border-color .1s,box-shadow .1s;
+  transition:transform .09s cubic-bezier(.2,1.55,.4,1),background .1s,border-color .1s,box-shadow .12s,filter .12s;
 }
 #sdStudioLayer .bs-cell.bar{background:#eef6ff;border-color:rgba(29,43,79,.42)}
 #sdStudioLayer .bs-cell::after{
-  content:"";width:7px;height:7px;border-radius:50%;background:rgba(29,43,79,.16);transition:transform .1s,background .1s;
+  content:"";width:7px;height:7px;border-radius:50%;background:rgba(29,43,79,.16);transition:transform .1s cubic-bezier(.2,1.5,.4,1),background .1s;
 }
 #sdStudioLayer .bs-cell[aria-pressed="true"]{
   border:3px solid var(--ink,#1d2b4f);
   background:linear-gradient(180deg,var(--c1,#ffe588),var(--c2,#ffcf4a));
-  box-shadow:0 3px 0 var(--ink,#1d2b4f),inset 0 2px 0 rgba(255,255,255,.55);
+  box-shadow:0 3px 0 var(--ink,#1d2b4f),inset 0 2px 0 rgba(255,255,255,.68),0 0 8px -2px var(--c2,#ffcf4a);
 }
 #sdStudioLayer .bs-cell[aria-pressed="true"]::after{
   width:12px;height:12px;background:#fff;box-shadow:0 0 0 2px rgba(29,43,79,.45);
@@ -118,9 +120,15 @@
 #sdStudioLayer .bs-cell.perc[aria-pressed="true"]::after{
   content:"🔔";width:auto;height:auto;background:none;box-shadow:none;font-size:clamp(14px,1.8vh,18px);line-height:1;
 }
-#sdStudioLayer .bs-cell.now{box-shadow:0 0 0 3px #ffcf4a,0 3px 0 var(--ink,#1d2b4f);border-color:var(--ink,#1d2b4f)}
+#sdStudioLayer .bs-cell.now{box-shadow:0 0 0 3px #ffcf4a,0 0 12px rgba(255,207,74,.45),0 3px 0 var(--ink,#1d2b4f);border-color:var(--ink,#1d2b4f)}
 #sdStudioLayer .bs-cell[aria-pressed="true"].now{transform:scale(1.06)}
-#sdStudioLayer .bs-cell:active{transform:translateY(2px)}
+#sdStudioLayer .bs-cell.hit{
+  transform:scale(1.11) translateY(-1px);filter:brightness(1.1);
+  border-color:var(--ink,#1d2b4f);
+  box-shadow:0 0 0 3px #fff,0 0 15px var(--c1,#ffe588),0 4px 0 var(--ink,#1d2b4f);
+}
+#sdStudioLayer .bs-cell.hit::after{transform:scale(1.22)}
+#sdStudioLayer .bs-cell:active{transform:scale(.94) translateY(2px);box-shadow:0 1px 0 var(--ink,#1d2b4f)}
 #sdStudioLayer .bs-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:2px}
 #sdStudioLayer .bs-tr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #sdStudioLayer .bs-btn{
@@ -168,9 +176,15 @@
 }
 @media (max-width:520px) and (min-height:481px){ #sdStudioLayer .bs-dock{max-height:calc(100vh - 136px)}
   #sdStudioLayer .bs-insts,#sdStudioLayer .bs-opts{width:100%;flex-wrap:nowrap;overflow-x:auto;touch-action:pan-x;padding-bottom:4px} #sdStudioLayer .bs-pill{flex:none} }   /* the top bar may have two rows */
+#sdStudioLayer.bs-calm .bs-dock{animation:none}
+#sdStudioLayer.bs-calm .bs-cell,#sdStudioLayer.bs-calm .bs-rlbl,#sdStudioLayer.bs-calm .bs-dot,#sdStudioLayer.bs-calm .bs-pill{transition:none}
+#sdStudioLayer.bs-calm .bs-cell.hit,#sdStudioLayer.bs-calm .bs-cell[aria-pressed="true"].now,#sdStudioLayer.bs-calm .bs-rlbl.hit{transform:none;filter:none;box-shadow:0 0 0 2px var(--c1,#ffe588),0 3px 0 var(--ink,#1d2b4f)}
+#sdStudioLayer.bs-calm .bs-rlbl.hit .bs-dot{transform:none}
 @media (prefers-reduced-motion:reduce){
   #sdStudioLayer .bs-dock{animation:none}
-  #sdStudioLayer .bs-pill,#sdStudioLayer .bs-cell,#sdStudioLayer .bs-rlbl{transition:none}
+  #sdStudioLayer .bs-pill,#sdStudioLayer .bs-cell,#sdStudioLayer .bs-rlbl,#sdStudioLayer .bs-dot{transition:none}
+  #sdStudioLayer .bs-cell.hit,#sdStudioLayer .bs-cell[aria-pressed="true"].now,#sdStudioLayer .bs-rlbl.hit{transform:none;filter:none}
+  #sdStudioLayer .bs-rlbl.hit .bs-dot{transform:none}
 }
 `;
 
@@ -241,9 +255,12 @@
     }
   }
 
-  /* ---------- Cozy Music Cabin 3D Scene (< 45 draw calls total incl. kid) ---------- */
+  /* ---------- Cozy Music Cabin 3D Scene (27 draw calls total incl. kid, <= callsMax 28) ---------- */
   function buildStudioScene(ctx) {
     const THREE = ctx.THREE, E = ctx.E, S = ctx.Scenery, U = ctx.U;
+    const isCalm = () => !!(ctx.settings && ctx.settings.calmMode);
+    const isReduce = () => !!E.reduceMotion;
+    const isLite = () => !!E.lite;
     const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
     const cyl = (r1, r2, h, n) => new THREE.CylinderGeometry(r1, r2, h, n || 8);
     const ball = (r, a, b) => new THREE.SphereGeometry(r, a || 8, b || 6);
@@ -251,7 +268,12 @@
     const torus = (r, t, sr, st) => new THREE.TorusGeometry(r, t, sr || 6, st || 14);
     const VM = () => E.vmat({ sparkle: false, rim: 0.9, fill: 0.16 });
     const GLOW = () => (S.glowMat ? S.glowMat() : E.basic(0xffffff, { vertexColors: true }));
-    const HALO = () => (S.haloMat ? S.haloMat() : E.basic(0xffd282, { transparent: true, opacity: 0.2, depthWrite: false }));
+
+    // Snapshot global scene lights so exit restores them cleanly
+    const origSunCol = E.sun && E.sun.color ? E.sun.color.clone() : null;
+    const origSunInt = E.sun && typeof E.sun.intensity === "number" ? E.sun.intensity : 0;
+    const origHemiCol = E.hemi && E.hemi.color ? E.hemi.color.clone() : null;
+    const origHemiInt = E.hemi && typeof E.hemi.intensity === "number" ? E.hemi.intensity : 0;
 
     // 1. Snow clearing, distant peaks & framing evergreens outside cabin windows (4 draw calls)
     ctx.add(S.ground(80));
@@ -281,11 +303,11 @@
       P.push({ g: new THREE.SphereGeometry(0.55, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), c: 0xc2d8f2, c2: 0xf4f9ff, p: [sx, 0, sz], s: [i === 4 ? 3.8 : 1.3, 0.38, 0.85] });
     });
 
-    // Cozy woven circular studio rug under the kid
+    // Cozy woven circular studio rug under the kid (20/18/16 segs saves 24 tris vs old 22/20/18)
     P.push(
-      { g: cyl(1.38, 1.42, 0.03, 22), c: 0xb83546, c2: 0xd94858, p: [KID_POS.x, STAGE_Y + 0.025, KID_POS.z] },
-      { g: cyl(1.06, 1.06, 0.036, 20), c: 0xf4e8d2, c2: 0xfff8ec, p: [KID_POS.x, STAGE_Y + 0.028, KID_POS.z] },
-      { g: cyl(0.68, 0.68, 0.04, 18), c: 0x357863, c2: 0x489a7f, p: [KID_POS.x, STAGE_Y + 0.03, KID_POS.z] }
+      { g: cyl(1.38, 1.42, 0.03, 20), c: 0xb83546, c2: 0xd94858, p: [KID_POS.x, STAGE_Y + 0.025, KID_POS.z] },
+      { g: cyl(1.06, 1.06, 0.036, 18), c: 0xf4e8d2, c2: 0xfff8ec, p: [KID_POS.x, STAGE_Y + 0.028, KID_POS.z] },
+      { g: cyl(0.68, 0.68, 0.04, 16), c: 0x357863, c2: 0x489a7f, p: [KID_POS.x, STAGE_Y + 0.03, KID_POS.z] }
     );
 
     // Back timber cabin wall (z = -2.1) with two panoramic windows (x = +/-2.95)
@@ -391,21 +413,204 @@
       P.push({ g: ball(0.055, 6, 5), c: 0xffdf6b, p: [dx0 + Math.cos(a) * 0.48, STAGE_Y + 0.88 + Math.sin(a) * 0.14, dz0 + Math.sin(a) * 0.44] });
     }
 
-    ctx.add(E.mesh(E.merge(P, { groundAo: true }), VM()));
-    ctx.add(E.mesh(E.merge(L), GLOW()));
-    const haloMesh = E.mesh(E.merge(HL.map(([x, y, z, s, c]) => ({ g: new THREE.PlaneGeometry(1, 1), c, p: [x, y, z], s }))), HALO());
-    haloMesh.renderOrder = 3;
-    ctx.add(haloMesh);
+    const staticMesh = E.mesh(E.merge(P, { groundAo: true }), VM());
+    const glowMesh = E.mesh(E.merge(L), GLOW());
+    ctx.add(staticMesh);
+    ctx.add(glowMesh);
 
-    // Subtle frosty pane tint across the 2 back windows (1 draw call)
-    const glassMat = new THREE.MeshBasicMaterial({ color: 0xdff2ff, transparent: true, opacity: 0.16, depthWrite: false });
-    const glassGeo = E.merge([
-      { g: new THREE.PlaneGeometry(1.98, 1.62), p: [-2.9, 2.4, wz + 0.02] },
-      { g: new THREE.PlaneGeometry(1.98, 1.62), p: [2.9, 2.4, wz + 0.02] }
-    ]);
-    const glassMesh = E.mesh(glassGeo, glassMat);
-    glassMesh.renderOrder = 2;
-    ctx.add(glassMesh);
+    // Unified single-draw-call atmospheric FX mesh (replaces BOTH haloMesh + glassMesh => -1 draw call!):
+    // kind 0 = frosted window glass, kind 1 = lantern/bulb halos, kind 2 = beat-synced sound-stage floor rings,
+    // kind 3 = warm overhead spotlight washes shifting color on harmony/streak moments.
+    // Premultiplied alpha NormalBlending handles normal glass (a>0) and pure additive glow (a=0) in 1 pass.
+    const FX_QUADS = 2 + HL.length + 1 + 3; // 21 quads = 42 tris
+    const fxPos = new Float32Array(FX_QUADS * 4 * 3);
+    const fxUv = new Float32Array(FX_QUADS * 4 * 2);
+    const fxCol = new Float32Array(FX_QUADS * 4 * 3);
+    const fxInfo = new Float32Array(FX_QUADS * 4 * 4);
+    const fxIdx = new Uint16Array(FX_QUADS * 6);
+    const fxColorTmp = new THREE.Color();
+    let fxQi = 0;
+
+    function pushFxQuad(p0, p1, p2, p3, hex, kind, phase, param, alpha) {
+      const vb = fxQi * 4, ib = fxQi * 6;
+      fxColorTmp.setHex(hex);
+      const pts = [p0, p1, p2, p3];
+      const uvs = [0, 0, 1, 0, 1, 1, 0, 1];
+      for (let k = 0; k < 4; k++) {
+        fxPos[(vb + k) * 3] = pts[k][0];
+        fxPos[(vb + k) * 3 + 1] = pts[k][1];
+        fxPos[(vb + k) * 3 + 2] = pts[k][2];
+        fxUv[(vb + k) * 2] = uvs[k * 2];
+        fxUv[(vb + k) * 2 + 1] = uvs[k * 2 + 1];
+        fxCol[(vb + k) * 3] = fxColorTmp.r;
+        fxCol[(vb + k) * 3 + 1] = fxColorTmp.g;
+        fxCol[(vb + k) * 3 + 2] = fxColorTmp.b;
+        fxInfo[(vb + k) * 4] = kind;
+        fxInfo[(vb + k) * 4 + 1] = phase;
+        fxInfo[(vb + k) * 4 + 2] = param;
+        fxInfo[(vb + k) * 4 + 3] = alpha;
+      }
+      fxIdx[ib] = vb;
+      fxIdx[ib + 1] = vb + 1;
+      fxIdx[ib + 2] = vb + 2;
+      fxIdx[ib + 3] = vb;
+      fxIdx[ib + 4] = vb + 2;
+      fxIdx[ib + 5] = vb + 3;
+      fxQi++;
+    }
+
+    function pushBillboardQuad(cx, cy, cz, hw, hh, hex, kind, phase, param, alpha) {
+      pushFxQuad(
+        [cx - hw, cy - hh, cz],
+        [cx + hw, cy - hh, cz],
+        [cx + hw, cy + hh, cz],
+        [cx - hw, cy + hh, cz],
+        hex, kind, phase, param, alpha
+      );
+    }
+
+    // 2 frosted window panes (kind 0)
+    pushBillboardQuad(-2.9, 2.4, wz + 0.02, 0.99, 0.81, 0xdff2ff, 0, 0, 0, 0.16);
+    pushBillboardQuad(2.9, 2.4, wz + 0.02, 0.99, 0.81, 0xdff2ff, 0, 1, 0, 0.16);
+    // 15 lantern & fairy-light halos (kind 1)
+    HL.forEach(([x, y, z, s, c], i) => {
+      pushBillboardQuad(x, y, z, s * 0.5, s * 0.5, c, 1, i * 0.71, i < 2 ? 1.0 : 0.0, i < 2 ? 0.34 : 0.30);
+    });
+    // 1 full-stage sound-stage floor rings plane (kind 2, facing +Y, x in [-4.4, 4.4], z in [-2.1, 2.5])
+    const fy = STAGE_Y + 0.052;
+    pushFxQuad([-4.4, fy, 2.5], [4.4, fy, 2.5], [4.4, fy, -2.1], [-4.4, fy, -2.1], 0xffcf4a, 2, 0, 0, 1.0);
+    // 3 warm volumetric overhead spotlight washes (kind 3)
+    pushBillboardQuad(KID_POS.x, 2.38, -0.55, 1.72, 1.98, 0xffdf96, 3, 0.0, 0.0, 1.0);
+    pushBillboardQuad(BENCH_POS.x, 2.38, -0.55, 1.82, 1.98, 0xffc67a, 3, 1.0, 1.0, 1.0);
+    pushBillboardQuad(0.0, 2.58, -1.70, 3.05, 1.65, 0xffd584, 3, 2.0, 0.5, 0.85);
+
+    const stageFxGeo = new THREE.BufferGeometry();
+    stageFxGeo.setAttribute("position", new THREE.BufferAttribute(fxPos, 3));
+    stageFxGeo.setAttribute("aUv", new THREE.BufferAttribute(fxUv, 2));
+    stageFxGeo.setAttribute("aCol", new THREE.BufferAttribute(fxCol, 3));
+    stageFxGeo.setAttribute("aFx", new THREE.BufferAttribute(fxInfo, 4));
+    stageFxGeo.setIndex(new THREE.BufferAttribute(fxIdx, 1));
+
+    const stageFxU = {
+      uTime: { value: 0 },
+      uBeat: { value: 0 },
+      uBeatPulse: { value: 0 },
+      uBarPulse: { value: 0 },
+      uBarCol: { value: new THREE.Color(0xffcf4a) },
+      uDrumPulse: { value: 0 },
+      uHarmony: { value: 0 },
+      uPlaying: { value: 0 },
+      uSpotColA: { value: new THREE.Color(0xffdf96) },
+      uSpotColB: { value: new THREE.Color(0xffc070) },
+      uCalm: { value: isCalm() ? 1 : 0 },
+      uReduce: { value: isReduce() ? 1 : 0 },
+      uLite: { value: isLite() ? 1 : 0 }
+    };
+
+    const stageFxMat = new THREE.ShaderMaterial({
+      uniforms: stageFxU,
+      transparent: true,
+      premultipliedAlpha: true,
+      blending: THREE.NormalBlending,
+      depthWrite: false,
+      depthTest: true,
+      fog: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+      vertexShader: [
+        "attribute vec2 aUv;",
+        "attribute vec3 aCol;",
+        "attribute vec4 aFx;",
+        "varying vec2 vUv;",
+        "varying vec3 vCol;",
+        "varying vec4 vFx;",
+        "void main(){",
+        "  vUv = aUv; vCol = aCol; vFx = aFx;",
+        "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "uniform float uTime;",
+        "uniform float uBeat;",
+        "uniform float uBeatPulse;",
+        "uniform float uBarPulse;",
+        "uniform vec3 uBarCol;",
+        "uniform float uDrumPulse;",
+        "uniform float uHarmony;",
+        "uniform float uPlaying;",
+        "uniform vec3 uSpotColA;",
+        "uniform vec3 uSpotColB;",
+        "uniform float uCalm;",
+        "uniform float uReduce;",
+        "uniform float uLite;",
+        "varying vec2 vUv;",
+        "varying vec3 vCol;",
+        "varying vec4 vFx;",
+        "void main(){",
+        "  float kind = vFx.x;",
+        "  if (kind < 0.5) {",
+        // Frosted window panes (normal premultiplied blend)
+        "    float sheen = smoothstep(0.0, 1.0, vUv.y) * 0.04;",
+        "    float edge = smoothstep(0.42, 0.50, max(abs(vUv.x - 0.5), abs(vUv.y - 0.5)));",
+        "    float a = clamp(vFx.w + edge * 0.045, 0.0, 0.28);",
+        "    vec3 gc = vCol + uSpotColA * (uHarmony * 0.08 + sheen);",
+        "    gl_FragColor = vec4(gc * a, a);",
+        "  } else if (kind < 1.5) {",
+        // Lantern & string-light additive halos
+        "    float d = length(vUv - 0.5);",
+        "    float m = clamp(1.0 - d * 2.0, 0.0, 1.0);",
+        "    float soft = m * m;",
+        "    float mov = (1.0 - uReduce) * (1.0 - uCalm * 0.65);",
+        "    float tw = 0.88 + 0.12 * sin(uTime * 3.1 + vFx.y) * mov;",
+        "    float boost = 1.0 + uBeatPulse * 0.48 * mov + uHarmony * 0.55;",
+        "    vec3 hc = mix(vCol, uSpotColA, 0.18 + uHarmony * 0.28);",
+        "    float inten = vFx.w * soft * tw * boost * mix(1.0, 0.72, uLite);",
+        "    gl_FragColor = vec4(hc * inten, 0.0);",
+        "  } else if (kind < 2.5) {",
+        // Beat-synced glowing sound-stage floor rings
+        "    vec2 p = vec2(mix(-4.4, 4.4, vUv.x), mix(2.5, -2.1, vUv.y));",
+        "    float ex = smoothstep(0.0, 0.09, min(vUv.x, 1.0 - vUv.x));",
+        "    float ez = smoothstep(0.0, 0.12, min(vUv.y, 1.0 - vUv.y));",
+        "    float emask = ex * ez;",
+        "    float mov = (1.0 - uReduce) * (1.0 - uCalm * 0.6);",
+        // Kid rug rim + expanding beat wave
+        "    float rk = length(p - vec2(-1.85, 0.45));",
+        "    float rimK = (1.0 - smoothstep(0.0, 0.24, abs(rk - 1.40))) * (0.20 + uPlaying * 0.16 + uBeatPulse * 0.26 * mov);",
+        "    float waveR = mix(0.60, 2.08, uBeat);",
+        "    float waveK = (1.0 - smoothstep(0.0, 0.16, abs(rk - waveR))) * (1.0 - uBeat) * uPlaying * 0.34 * mov * (1.0 - uLite);",
+        "    vec3 kidRingCol = mix(uSpotColA, uBarCol, 0.35 + uHarmony * 0.35);",
+        // Xylophone bench harmonic halo
+        "    vec2 bp = (p - vec2(1.35, 0.45)) * vec2(0.72, 1.28);",
+        "    float rb = length(bp);",
+        "    float rimB = (1.0 - smoothstep(0.0, 0.28, abs(rb - 1.02))) * (0.14 + uBarPulse * 0.56);",
+        "    float fillB = (1.0 - smoothstep(0.2, 1.10, rb)) * uBarPulse * 0.16;",
+        // Sleigh drum golden percussion shockwave
+        "    float rd = length(p - vec2(3.35, 0.55));",
+        "    float dWaveR = mix(0.46, 1.22, 1.0 - uDrumPulse);",
+        "    float rimD = (1.0 - smoothstep(0.0, 0.16, abs(rd - dWaveR))) * uDrumPulse * 0.52 * (1.0 - uLite * 0.4);",
+        "    vec3 fc = kidRingCol * (rimK + waveK) + uBarCol * (rimB + fillB) + vec3(1.0, 0.85, 0.38) * rimD;",
+        "    gl_FragColor = vec4(fc * emask, 0.0);",
+        "  } else {",
+        // Warm joyful overhead spotlight washes (tapered soft cone beams)
+        "    float mov = (1.0 - uReduce) * (1.0 - uCalm * 0.72);",
+        "    float sway = sin(uTime * 0.72 + vFx.y * 2.15) * 0.06 * (1.0 - vUv.y) * mov;",
+        "    float hw = mix(0.46, 0.14, vUv.y);",
+        "    float horiz = 1.0 - smoothstep(hw * 0.16, hw, abs(vUv.x - 0.5 + sway));",
+        "    float vert = smoothstep(0.0, 0.30, vUv.y) * (1.0 - smoothstep(0.62, 1.0, vUv.y));",
+        "    float shape = horiz * vert * vFx.w;",
+        "    vec3 sc = mix(uSpotColA, uSpotColB, clamp(vFx.z, 0.0, 1.0));",
+        "    float baseA = 0.075 + uPlaying * 0.055 + uHarmony * 0.125 + uBeatPulse * 0.05 * mov;",
+        "    float calmCap = mix(1.0, 0.62, uCalm);",
+        "    float liteCap = mix(1.0, 0.55, uLite);",
+        "    gl_FragColor = vec4(sc * (shape * baseA * calmCap * liteCap), 0.0);",
+        "  }",
+        "}"
+      ].join("\n")
+    });
+    const stageFxMesh = new THREE.Mesh(stageFxGeo, stageFxMat);
+    stageFxMesh.renderOrder = 3;
+    ctx.add(stageFxMesh);
 
     // 3. 5 Animated Xylophone Bars (left-to-right low Do -> high La = degrees 0..4, 5 draw calls)
     const bars = [];
@@ -419,7 +624,7 @@
       m.userData.barIdx = i;
       m.userData.deg = row.deg;
       ctx.add(m);
-      bars.push({ mesh: m, baseY, hit: 0, hex: row.hex });
+      bars.push({ mesh: m, baseY, y: 0, vy: 0, tilt: 0, vtilt: 0, glow: 0, hex: row.hex });
     });
 
     // 4. 1 Animated Sleigh Drum Head (1 draw call)
@@ -428,115 +633,452 @@
     drumHead.rotation.set(0.34, 0, -0.15);
     drumHead.userData.isDrum = true;
     ctx.add(drumHead);
-    const drumState = { mesh: drumHead, baseY: STAGE_Y + 1.07, hit: 0 };
+    const drumState = { mesh: drumHead, baseY: STAGE_Y + 1.07, y: 0, vy: 0, tilt: 0, vtilt: 0, glow: 0 };
 
-    // 5. Musical Note / Star Sparkles (THREE.Points, 1 draw call)
-    const NP = 36;
+    // 5. Buoyant Pooled Music-Note & Sparkle Burst Particles (1 draw call, 1 single 2x2 atlas texture!)
+    const NP = 56;
     const pPos = new Float32Array(NP * 3);
     const pCol = new Float32Array(NP * 3);
     const pVel = new Float32Array(NP * 3);
     const pLife = new Float32Array(NP);
+    const pMax = new Float32Array(NP);
+    const pSeed = new Float32Array(NP);
+    const pTile = new Float32Array(NP);
+    const pSize = new Float32Array(NP);
+    const pAlpha = new Float32Array(NP);
+    const pRot = new Float32Array(NP);
     for (let i = 0; i < NP; i++) pPos[i * 3 + 1] = -9999;
+
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
-    pGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
-    const starTex = E.canvasTex(64, 64, (g) => {
+    pGeo.setAttribute("aCol", new THREE.BufferAttribute(pCol, 3));
+    pGeo.setAttribute("aTile", new THREE.BufferAttribute(pTile, 1));
+    pGeo.setAttribute("aSize", new THREE.BufferAttribute(pSize, 1));
+    pGeo.setAttribute("aAlpha", new THREE.BufferAttribute(pAlpha, 1));
+    pGeo.setAttribute("aRot", new THREE.BufferAttribute(pRot, 1));
+
+    const atlasTex = E.canvasTex(128, 128, (g) => {
+      g.clearRect(0, 0, 128, 128);
+      g.lineJoin = "round";
+      g.lineCap = "round";
+      // Tile 0 (top-left): plump 5-point sparkle star
+      g.save();
       g.translate(32, 32);
       g.beginPath();
       for (let i = 0; i < 10; i++) {
         const a = -Math.PI / 2 + (i * Math.PI) / 5;
-        const r = i % 2 ? 11 : 27;
+        const r = i % 2 ? 9.5 : 21;
         g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
       }
       g.closePath();
       g.fillStyle = "#ffffff";
       g.fill();
       g.lineWidth = 4;
-      g.strokeStyle = "rgba(29,43,79,0.75)";
+      g.strokeStyle = "rgba(29,43,79,0.78)";
       g.stroke();
+      g.restore();
+
+      // Tile 1 (top-right): buoyant single eighth note
+      g.save();
+      g.translate(96, 32);
+      g.strokeStyle = "rgba(29,43,79,0.82)";
+      g.fillStyle = "#ffffff";
+      g.lineWidth = 4.5;
+      g.beginPath();
+      g.moveTo(-2, 11);
+      g.lineTo(-2, -16);
+      g.quadraticCurveTo(13, -15, 14, -2);
+      g.stroke();
+      g.beginPath();
+      g.ellipse(-8, 12, 9.5, 7, -0.35, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.strokeStyle = "#ffffff";
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(-2, 9);
+      g.lineTo(-2, -15);
+      g.quadraticCurveTo(12, -14, 13, -3);
+      g.stroke();
+      g.restore();
+
+      // Tile 2 (bottom-left): bouncy beamed pair of eighth notes
+      g.save();
+      g.translate(32, 96);
+      g.strokeStyle = "rgba(29,43,79,0.82)";
+      g.fillStyle = "#ffffff";
+      g.lineWidth = 4.5;
+      g.beginPath();
+      g.moveTo(-9, 10); g.lineTo(-9, -15); g.lineTo(13, -19); g.lineTo(13, 6);
+      g.stroke();
+      g.beginPath(); g.ellipse(-14, 12, 7.5, 5.5, -0.3, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(8, 8, 7.5, 5.5, -0.3, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.strokeStyle = "#ffffff";
+      g.lineWidth = 4.2;
+      g.beginPath();
+      g.moveTo(-9, 8); g.lineTo(-9, -14); g.lineTo(13, -18); g.lineTo(13, 4);
+      g.stroke();
+      g.restore();
+
+      // Tile 3 (bottom-right): 4-point diamond glint
+      g.save();
+      g.translate(96, 96);
+      g.beginPath();
+      g.moveTo(0, -21);
+      g.quadraticCurveTo(4, -4, 21, 0);
+      g.quadraticCurveTo(4, 4, 0, 21);
+      g.quadraticCurveTo(-4, 4, -21, 0);
+      g.quadraticCurveTo(-4, -4, 0, -21);
+      g.closePath();
+      g.fillStyle = "#ffffff";
+      g.fill();
+      g.lineWidth = 3.5;
+      g.strokeStyle = "rgba(29,43,79,0.72)";
+      g.stroke();
+      g.restore();
     });
-    const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.34, map: starTex, transparent: true, depthWrite: false, vertexColors: true, alphaTest: 0.04 }));
+
+    const pScaleU = E.uPointScale || { value: 520 };
+    const pMat = new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: atlasTex }, uScale: pScaleU },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: [
+        "uniform float uScale;",
+        "attribute vec3 aCol;",
+        "attribute float aTile;",
+        "attribute float aSize;",
+        "attribute float aAlpha;",
+        "attribute float aRot;",
+        "varying vec3 vCol;",
+        "varying float vTile;",
+        "varying float vAlpha;",
+        "varying float vRot;",
+        "void main(){",
+        "  vCol = aCol; vTile = aTile; vAlpha = aAlpha; vRot = aRot;",
+        "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+        "  gl_PointSize = clamp(aSize * uScale / max(-mv.z, 0.5), 0.0, 96.0);",
+        "  gl_Position = projectionMatrix * mv;",
+        "}"
+      ].join("\n"),
+      fragmentShader: [
+        "uniform sampler2D uMap;",
+        "varying vec3 vCol;",
+        "varying float vTile;",
+        "varying float vAlpha;",
+        "varying float vRot;",
+        "void main(){",
+        "  if (vAlpha < 0.02) discard;",
+        "  vec2 pc = gl_PointCoord - 0.5;",
+        "  float c = cos(vRot);",
+        "  float s = sin(vRot);",
+        "  vec2 rp = vec2(pc.x * c - pc.y * s, pc.x * s + pc.y * c) + 0.5;",
+        "  if (rp.x < 0.0 || rp.x > 1.0 || rp.y < 0.0 || rp.y > 1.0) discard;",
+        "  rp.y = 1.0 - rp.y;",
+        "  float ti = floor(vTile + 0.5);",
+        "  float tx = mod(ti, 2.0);",
+        "  float ty = floor(ti * 0.5);",
+        "  vec2 uv = vec2((tx + clamp(rp.x, 0.03, 0.97)) * 0.5, (1.0 - ty + clamp(rp.y, 0.03, 0.97)) * 0.5);",
+        "  vec4 tex = texture2D(uMap, uv);",
+        "  if (tex.a < 0.04) discard;",
+        "  gl_FragColor = vec4(tex.rgb * vCol, tex.a * vAlpha);",
+        "}"
+      ].join("\n")
+    });
+    const pts = new THREE.Points(pGeo, pMat);
     pts.frustumCulled = false;
     pts.renderOrder = 4;
     ctx.add(pts);
-    let pCursor = 0, pActive = 0;
-    const tmpCol = new THREE.Color();
 
-    function spawnSpark(x, y, z, hex) {
-      if (E.reduceMotion) return;
+    // Pre-allocated state & scratch colors (zero per-frame allocations)
+    let pCursor = 0, pActive = 0, fxTime = 0;
+    let beatPulse = 0, barPulse = 0, drumPulse = 0;
+    let harmony = 0, harmonyGoal = 0, playFade = 0;
+    const tmpCol = new THREE.Color();
+    const targetBarCol = new THREE.Color(0xffcf4a);
+    const baseSpotA = new THREE.Color(0xffdf96);
+    const baseSpotB = new THREE.Color(0xffbe72);
+    const peachSpotA = new THREE.Color(0xffcf6a);
+    const peachSpotB = new THREE.Color(0xffa46a);
+    const joySpotA = new THREE.Color(0xffa6df);
+    const joySpotB = new THREE.Color(0x7be8ff);
+    const tmpSpotA = new THREE.Color();
+    const tmpSpotB = new THREE.Color();
+    const sunHarmCol = new THREE.Color(0xffe0c4);
+    const sunJoyCol = new THREE.Color(0xffd2e6);
+    const hemiHarmCol = new THREE.Color(0xffe4f0);
+    const drumGoldHex = 0xffd34d;
+    const barEmCol = new THREE.Color();
+    const drumEmCol = new THREE.Color();
+    const noteCols = [0xff6b7a, 0xffb84d, 0x5ad48a, 0x57b8ff, 0xb788ff, 0xffcf4a];
+
+    function emitParticle(x, y, z, hex, tile, speedScale, sizeBase) {
+      const i = pCursor;
+      pCursor = (pCursor + 1) % NP;
+      const j = i * 3;
       tmpCol.setHex(hex || 0xffcf4a);
-      for (let k = 0; k < 2; k++) {
-        const i = pCursor;
-        pCursor = (pCursor + 1) % NP;
-        pPos[i * 3] = x + U.rand(-0.08, 0.08);
-        pPos[i * 3 + 1] = y + 0.06;
-        pPos[i * 3 + 2] = z + U.rand(-0.08, 0.08);
-        pVel[i * 3] = U.rand(-0.45, 0.45);
-        pVel[i * 3 + 1] = U.rand(1.1, 1.9);
-        pVel[i * 3 + 2] = U.rand(-0.25, 0.35);
-        pLife[i] = 0.72;
-        pCol[i * 3] = tmpCol.r;
-        pCol[i * 3 + 1] = tmpCol.g;
-        pCol[i * 3 + 2] = tmpCol.b;
+      pPos[j] = x + U.rand(-0.14, 0.14);
+      pPos[j + 1] = y + U.rand(0.02, 0.12);
+      pPos[j + 2] = z + U.rand(-0.12, 0.12);
+      pVel[j] = U.rand(-0.55, 0.55) * speedScale;
+      pVel[j + 1] = U.rand(1.05, 1.85) * speedScale;
+      pVel[j + 2] = U.rand(-0.22, 0.34) * speedScale;
+      const life = isCalm() ? 1.15 : 0.96 + U.rand(0, 0.25);
+      pLife[i] = life;
+      pMax[i] = life;
+      pSeed[i] = U.rand(0, 6.283);
+      pTile[i] = tile;
+      pSize[i] = sizeBase;
+      pAlpha[i] = 0.01;
+      pRot[i] = U.rand(-0.24, 0.24);
+      pCol[j] = tmpCol.r;
+      pCol[j + 1] = tmpCol.g;
+      pCol[j + 2] = tmpCol.b;
+    }
+
+    function spawnSpark(x, y, z, hex, count) {
+      if (isReduce()) return;
+      const calm = isCalm();
+      const lite = isLite();
+      const n = Math.max(1, calm ? Math.ceil((count || 3) * 0.5) : lite ? Math.min(2, count || 2) : (count || 3));
+      const spd = calm ? 0.58 : 1.0;
+      for (let k = 0; k < n; k++) {
+        const tile = k === 0 ? ((Math.random() < 0.55) ? 1 : 2) : (Math.random() < 0.5 ? 0 : 3);
+        const sz = tile === 1 || tile === 2 ? U.rand(0.42, 0.52) : U.rand(0.30, 0.42);
+        emitParticle(x, y, z, hex || 0xffcf4a, tile, spd, sz);
       }
       pActive = 2;
       pGeo.attributes.position.needsUpdate = true;
-      pGeo.attributes.color.needsUpdate = true;
+      pGeo.attributes.aCol.needsUpdate = true;
+      pGeo.attributes.aTile.needsUpdate = true;
+      pGeo.attributes.aSize.needsUpdate = true;
+      pGeo.attributes.aAlpha.needsUpdate = true;
+      pGeo.attributes.aRot.needsUpdate = true;
+    }
+
+    function pulseHarmony(strength) {
+      const cap = isCalm() ? 0.4 : 1.0;
+      harmonyGoal = Math.min(cap, Math.max(harmonyGoal, strength || 0.7));
+      if (!isReduce() && !isLite()) {
+        const n = isCalm() ? 2 : 5;
+        for (let k = 0; k < n; k++) {
+          const sx = (k / Math.max(1, n - 1) - 0.5) * 3.4;
+          const col = noteCols[(k + ((fxTime * 3) | 0)) % noteCols.length];
+          emitParticle(sx, STAGE_Y + 1.05, 0.35, col, k % 2 ? 2 : 1, isCalm() ? 0.55 : 1.05, U.rand(0.42, 0.56));
+        }
+        pActive = 2;
+        pGeo.attributes.position.needsUpdate = true;
+        pGeo.attributes.aCol.needsUpdate = true;
+        pGeo.attributes.aTile.needsUpdate = true;
+        pGeo.attributes.aSize.needsUpdate = true;
+        pGeo.attributes.aAlpha.needsUpdate = true;
+        pGeo.attributes.aRot.needsUpdate = true;
+      }
+    }
+
+    function pulseBeat(strength) {
+      beatPulse = Math.max(beatPulse, strength == null ? 1.0 : strength);
     }
 
     function pulseBar(deg) {
       const b = bars[deg];
       if (!b) return;
-      b.hit = 1;
-      spawnSpark(b.mesh.position.x, b.baseY + 0.08, bz, b.hex);
+      b.glow = 1.0;
+      if (!isReduce()) {
+        b.vy = isCalm() ? -1.4 : -3.1;
+        b.vtilt = isCalm() ? 0 : (Math.random() < 0.5 ? 1 : -1) * 1.45;
+      }
+      targetBarCol.setHex(b.hex);
+      barPulse = 1.0;
+      spawnSpark(b.mesh.position.x, b.baseY + 0.1, bz, b.hex, 3);
     }
 
     function pulseDrum() {
-      drumState.hit = 1;
-      spawnSpark(dx0, drumState.baseY + 0.08, dz0, 0xffd34d);
+      drumState.glow = 1.0;
+      if (!isReduce()) {
+        drumState.vy = isCalm() ? -1.5 : -3.4;
+        drumState.vtilt = isCalm() ? 0 : (Math.random() < 0.5 ? 1 : -1) * 1.1;
+      }
+      drumPulse = 1.0;
+      spawnSpark(dx0, drumState.baseY + 0.1, dz0, drumGoldHex, 3);
+    }
+
+    function setMood(isPlaying, beatFrac, streakNorm, harmBoost) {
+      stageFxU.uPlaying.value = isPlaying ? 1 : 0;
+      stageFxU.uBeat.value = beatFrac;
+      const cap = isCalm() ? 0.38 : 1.0;
+      const target = Math.min(cap, Math.max(streakNorm * 0.62, harmBoost || 0));
+      if (target > harmonyGoal) harmonyGoal = target;
     }
 
     function stepEffects(dt) {
+      const sdt = Math.min(Math.max(dt, 0), 0.033);
+      fxTime += sdt;
+      const reduce = isReduce();
+      const calm = isCalm();
+      const lite = isLite();
+
+      // Damped spring integration for each xylophone bar (press down -> crisp bounce!)
       for (let i = 0; i < bars.length; i++) {
         const b = bars[i];
-        if (b.hit > 0) {
-          b.hit = Math.max(0, b.hit - dt * 4.5);
-          const e = b.hit * b.hit;
-          b.mesh.position.y = b.baseY + Math.sin(e * Math.PI) * 0.11;
-          b.mesh.scale.set(1 + e * 0.08, 1 + e * 0.25, 1 + e * 0.06);
-          b.mesh.material.emissive.setHex(b.hex).multiplyScalar(e * 0.55);
+        if (b.glow > 0 || Math.abs(b.y) > 0.0008 || Math.abs(b.vy) > 0.005 || Math.abs(b.tilt) > 0.001) {
+          b.glow = Math.max(0, b.glow - sdt * (calm ? 2.6 : 4.2));
+          if (!reduce) {
+            const k = calm ? 120 : 185;
+            const c = calm ? 16 : 14.5;
+            b.vy += (-k * b.y - c * b.vy) * sdt;
+            b.y += b.vy * sdt;
+            b.vtilt += (-110 * b.tilt - 13 * b.vtilt) * sdt;
+            b.tilt += b.vtilt * sdt;
+          } else {
+            b.y = 0; b.vy = 0; b.tilt = 0; b.vtilt = 0;
+          }
+          const press = Math.max(-0.08, Math.min(0.08, b.y));
+          const squash = -press * 2.4;
+          b.mesh.position.y = b.baseY + press;
+          b.mesh.rotation.z = b.tilt;
+          b.mesh.scale.set(1 + squash * 0.08 + b.glow * 0.04, 1 - squash * 0.20 + b.glow * 0.14, 1 + squash * 0.06);
+          barEmCol.setHex(b.hex).multiplyScalar(b.glow * b.glow * (calm ? 0.35 : 0.68));
+          b.mesh.material.emissive.copy(barEmCol);
         }
       }
-      if (drumState.hit > 0) {
-        drumState.hit = Math.max(0, drumState.hit - dt * 5.0);
-        const e = drumState.hit * drumState.hit;
-        drumState.mesh.position.y = drumState.baseY - Math.sin(e * Math.PI) * 0.035;
-        drumState.mesh.scale.set(1 + e * 0.09, 1, 1 + e * 0.09);
-        drumState.mesh.material.emissive.setHex(0xffd34d).multiplyScalar(e * 0.5);
+
+      // Damped spring thump for sleigh drum head
+      if (drumState.glow > 0 || Math.abs(drumState.y) > 0.0008 || Math.abs(drumState.vy) > 0.005 || Math.abs(drumState.tilt) > 0.001) {
+        drumState.glow = Math.max(0, drumState.glow - sdt * (calm ? 2.8 : 4.5));
+        if (!reduce) {
+          const k = calm ? 125 : 195;
+          const c = calm ? 16 : 15;
+          drumState.vy += (-k * drumState.y - c * drumState.vy) * sdt;
+          drumState.y += drumState.vy * sdt;
+          drumState.vtilt += (-120 * drumState.tilt - 14 * drumState.vtilt) * sdt;
+          drumState.tilt += drumState.vtilt * sdt;
+        } else {
+          drumState.y = 0; drumState.vy = 0; drumState.tilt = 0; drumState.vtilt = 0;
+        }
+        const press = Math.max(-0.07, Math.min(0.07, drumState.y));
+        const stretch = -press * 2.0 + drumState.glow * 0.08;
+        drumState.mesh.position.y = drumState.baseY + press;
+        drumState.mesh.rotation.set(0.34, 0, -0.15 + drumState.tilt);
+        drumState.mesh.scale.set(1 + stretch, Math.max(0.75, 1 - stretch * 0.6), 1 + stretch);
+        drumEmCol.setHex(drumGoldHex).multiplyScalar(drumState.glow * drumState.glow * (calm ? 0.3 : 0.56));
+        drumState.mesh.material.emissive.copy(drumEmCol);
       }
+
+      // Decay stage pulses & harmony spotlight shift smoothly
+      beatPulse = Math.max(0, beatPulse - sdt * (calm ? 2.4 : 3.6));
+      barPulse = Math.max(0, barPulse - sdt * (calm ? 2.0 : 2.8));
+      drumPulse = Math.max(0, drumPulse - sdt * (calm ? 2.2 : 3.2));
+      harmonyGoal = Math.max(0, harmonyGoal - sdt * (calm ? 0.35 : 0.28));
+      const hRate = calm ? 1.4 : 2.8;
+      harmony += (harmonyGoal - harmony) * Math.min(1, sdt * hRate);
+      playFade += (stageFxU.uPlaying.value - playFade) * Math.min(1, sdt * 4.0);
+
+      // Update unified shader uniforms (zero allocations)
+      stageFxU.uTime.value = fxTime;
+      stageFxU.uBeatPulse.value = reduce ? 0 : beatPulse;
+      stageFxU.uBarPulse.value = barPulse;
+      stageFxU.uBarCol.value.lerp(targetBarCol, Math.min(1, sdt * 10));
+      stageFxU.uDrumPulse.value = drumPulse;
+      stageFxU.uHarmony.value = harmony;
+      stageFxU.uCalm.value = calm ? 1 : 0;
+      stageFxU.uReduce.value = reduce ? 1 : 0;
+      stageFxU.uLite.value = lite ? 1 : 0;
+
+      // Smooth warm-amber -> peach-gold -> joyful rose/mint spotlight shift
+      const shift = reduce ? harmony * 0.35 : harmony;
+      if (shift < 0.5) {
+        const u = shift * 2.0;
+        tmpSpotA.copy(baseSpotA).lerp(peachSpotA, u);
+        tmpSpotB.copy(baseSpotB).lerp(peachSpotB, u);
+      } else {
+        const u = Math.min(1, (shift - 0.5) * 2.0);
+        tmpSpotA.copy(peachSpotA).lerp(joySpotA, u * (calm ? 0.35 : 0.72));
+        tmpSpotB.copy(peachSpotB).lerp(joySpotB, u * (calm ? 0.35 : 0.68));
+      }
+      stageFxU.uSpotColA.value.copy(tmpSpotA);
+      stageFxU.uSpotColB.value.copy(tmpSpotB);
+
+      // Subtle matching key-light warmth (zero draw calls, zero shader recompiles)
+      if (E.sun && origSunCol) {
+        const glowAmt = harmony * (calm ? 0.14 : 0.28) + (reduce ? 0 : beatPulse * 0.08 * playFade);
+        E.sun.color.copy(origSunCol).lerp(shift > 0.55 ? sunJoyCol : sunHarmCol, Math.min(0.45, glowAmt));
+        E.sun.intensity = origSunInt + glowAmt * 0.22;
+      }
+      if (E.hemi && origHemiCol) {
+        E.hemi.color.copy(origHemiCol).lerp(hemiHarmCol, Math.min(0.28, harmony * (calm ? 0.1 : 0.2)));
+        E.hemi.intensity = origHemiInt + harmony * 0.06;
+      }
+
+      // Buoyant pooled music-note / sparkle particle update
       if (pActive) {
         let any = false;
         for (let i = 0; i < NP; i++) {
           if (pLife[i] <= 0) continue;
-          pLife[i] -= dt;
+          pLife[i] -= sdt;
           any = true;
           const j = i * 3;
-          pVel[j + 1] -= 0.7 * dt;
-          pPos[j] += pVel[j] * dt;
-          pPos[j + 1] += pVel[j + 1] * dt;
-          pPos[j + 2] += pVel[j + 2] * dt;
-          if (pLife[i] <= 0) pPos[j + 1] = -9999;
+          if (pLife[i] <= 0) {
+            pPos[j + 1] = -9999;
+            pAlpha[i] = 0;
+            continue;
+          }
+          const u = 1.0 - pLife[i] / Math.max(0.01, pMax[i]);
+          const seed = pSeed[i];
+          // Buoyant lift settles into cozy upward float with gentle sinusoidal sway
+          const sway = Math.sin(fxTime * 3.8 + seed) * (calm ? 0.28 : 0.68);
+          pVel[j + 1] += (0.55 - pVel[j + 1]) * Math.min(1, sdt * 1.6);
+          pPos[j] += (pVel[j] + sway) * sdt;
+          pPos[j + 1] += pVel[j + 1] * sdt;
+          pPos[j + 2] += pVel[j + 2] * sdt;
+          // Soft pop-in, bright cruise, graceful fade-out
+          const fadeIn = Math.min(1, u * 6.5);
+          const fadeOut = Math.max(0, 1.0 - Math.max(0, u - 0.45) / 0.55);
+          pAlpha[i] = fadeIn * fadeOut;
+          pRot[i] = Math.sin(fxTime * 3.2 + seed) * (calm ? 0.08 : 0.22);
         }
         pGeo.attributes.position.needsUpdate = true;
+        pGeo.attributes.aAlpha.needsUpdate = true;
+        pGeo.attributes.aRot.needsUpdate = true;
         if (!any) pActive--;
       }
+    }
+
+    function dispose() {
+      // Restore global lights
+      if (E.sun && origSunCol) {
+        E.sun.color.copy(origSunCol);
+        E.sun.intensity = origSunInt;
+      }
+      if (E.hemi && origHemiCol) {
+        E.hemi.color.copy(origHemiCol);
+        E.hemi.intensity = origHemiInt;
+      }
+      // Explicitly dispose every geometry, material, and texture created here (double-dispose safe)
+      if (staticMesh.geometry && !staticMesh.geometry.userData.shared) staticMesh.geometry.dispose();
+      if (glowMesh.geometry && !glowMesh.geometry.userData.shared) glowMesh.geometry.dispose();
+      stageFxGeo.dispose();
+      stageFxMat.dispose();
+      for (let i = 0; i < bars.length; i++) {
+        if (bars[i].mesh.geometry) bars[i].mesh.geometry.dispose();
+        if (bars[i].mesh.material) bars[i].mesh.material.dispose();
+      }
+      if (drumHead.geometry) drumHead.geometry.dispose();
+      if (drumHead.material) drumHead.material.dispose();
+      pGeo.dispose();
+      pMat.dispose();
+      atlasTex.dispose();
     }
 
     return {
       hitObjects: bars.map((b) => b.mesh).concat([drumState.mesh]),
       pulseBar,
       pulseDrum,
-      stepEffects
+      pulseBeat,
+      pulseHarmony,
+      setMood,
+      stepEffects,
+      dispose
     };
   }
 
@@ -612,38 +1154,92 @@
       if (n >= 3) unlocked.add("sleigh");
     }
 
-    // Build scene (<45 draw calls)
+    // Build scene (27 draw calls, <= budget callsMax 28)
     const sceneFx = buildStudioScene(ctx);
+    ctx._studioDispose = sceneFx.dispose;
     E.snowAt(0, -4);
     E.env("afternoon");
     kid.place(KID_POS.x, KID_POS.z, KID_POS.face);
     kid.root.position.y = STAGE_Y;
     ctx.camera(CAM_POS, CAM_LOOK, true);
 
-    // Beat-synced kid dance groove via poseHook
+    const isCalm = () => !!(ctx.settings && ctx.settings.calmMode);
+    let beatStreak = 0;
+    let beatFrac = 0;
+    let nodPulse = 0;
+    let padHitActive = 0;
+    const padHitT = new Float32Array(6 * 16);
+    const rowHitT = new Float32Array(6);
+
+    function flashPad(rowIdx, col) {
+      if (!dom || rowIdx < 0 || rowIdx > 5 || col < 0 || col >= 16) return;
+      const cell = dom.cells[rowIdx][col];
+      if (!cell) return;
+      cell.classList.add("hit");
+      padHitT[rowIdx * 16 + col] = isCalm() ? 0.16 : 0.13;
+      padHitActive = 1;
+    }
+
+    function flashRow(rowIdx) {
+      if (!dom || !dom.rowLbls || rowIdx < 0 || rowIdx > 5) return;
+      const lbl = dom.rowLbls[rowIdx];
+      if (!lbl) return;
+      lbl.classList.add("hit");
+      rowHitT[rowIdx] = 0.15;
+      padHitActive = 1;
+    }
+
+    function degToRowIdx(deg) {
+      return Math.max(0, Math.min(4, 4 - deg));
+    }
+
+    // Synchronized beat-locked kid rhythmic head-bob / bounce via poseHook (reduceMotion & calmMode safe)
     let dancePhase = 0;
     kid.poseHook = (k, dt) => {
       if (k.act) return; // never interrupt explicit cheer / hop / dance / oops reactions
+      const reduce = !!E.reduceMotion;
+      const calm = isCalm();
+      if (reduce) {
+        if (nodPulse > 0) nodPulse = 0;
+        return; // zero bounce, sway, or head-bob when reduceMotion is active
+      }
+      if (nodPulse > 0) {
+        nodPulse = Math.max(0, nodPulse - dt * 4.5);
+        k.head.rotation.x += Math.sin(nodPulse * Math.PI) * (calm ? 0.06 : 0.14);
+      }
       if (playing) {
+        // Lock groove phase tightly to sequencer quarter-note beatFrac when advancing
+        const targetPhase = beatFrac * Math.PI;
         dancePhase += dt * (bpm / 60) * Math.PI;
+        const diff = Math.atan2(Math.sin(2 * (targetPhase - dancePhase)), Math.cos(2 * (targetPhase - dancePhase))) * 0.5;
+        dancePhase += diff * Math.min(1, dt * 10);
         const bounce = Math.abs(Math.sin(dancePhase));
         const sway = Math.sin(dancePhase * 0.5);
-        k.body.position.y += bounce * 0.095;
-        const sq = 1 + (bounce - 0.5) * 0.055;
-        k.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-        k.torso.rotation.z += sway * 0.085;
-        k.head.rotation.z -= sway * 0.075;
-        k.head.rotation.x += Math.sin(dancePhase * 2) * 0.04;
-        k.arms[0].rotation.z -= 0.32 + Math.max(0, sway) * 0.45;
-        k.arms[1].rotation.z += 0.32 + Math.max(0, -sway) * 0.45;
-        k.arms[0].rotation.x -= 0.25 + bounce * 0.22;
-        k.arms[1].rotation.x -= 0.25 + bounce * 0.22;
-        k.legs[0].rotation.x += sway * 0.12;
-        k.legs[1].rotation.x -= sway * 0.12;
+        const energy = calm ? 0.25 : (1.0 + Math.min(0.28, beatStreak * 0.035));
+        if (calm) {
+          k.torso.rotation.z += sway * 0.025;
+          k.head.rotation.z -= sway * 0.022;
+          k.head.rotation.x += Math.sin(dancePhase * 2) * 0.02;
+        } else {
+          k.body.position.y += bounce * 0.095 * energy;
+          const sq = 1 + (bounce - 0.5) * 0.06 * energy;
+          k.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+          k.torso.rotation.z += sway * 0.09 * energy;
+          k.head.rotation.z -= sway * 0.08 * energy;
+          k.head.rotation.x += (bounce - 0.35) * 0.11 * energy;
+          k.arms[0].rotation.z -= 0.30 + Math.max(0, sway) * 0.45 * energy;
+          k.arms[1].rotation.z += 0.30 + Math.max(0, -sway) * 0.45 * energy;
+          k.arms[0].rotation.x -= 0.22 + bounce * 0.24 * energy;
+          k.arms[1].rotation.x -= 0.22 + bounce * 0.24 * energy;
+          k.legs[0].rotation.x += sway * 0.12 * energy;
+          k.legs[1].rotation.x -= sway * 0.12 * energy;
+        }
       } else if (phase === "compose") {
+        const amp = calm ? 0.45 : 1.0;
         const idle = Math.sin(k.t * 2.2);
-        k.torso.rotation.z += idle * 0.02;
-        k.head.rotation.y += Math.sin(k.t * 1.1) * 0.06;
+        k.torso.rotation.z += idle * 0.02 * amp;
+        k.head.rotation.y += Math.sin(k.t * 1.1) * 0.06 * amp;
+        k.head.rotation.x += Math.sin(k.t * 2.2) * 0.025 * amp;
       }
     };
 
@@ -805,6 +1401,9 @@
         A.unlock();
         syncAudio(true);
       } else {
+        beatStreak = 0;
+        beatFrac = 0;
+        sceneFx.setMood(false, 0, 0, 0);
         syncAudio(false);
         refreshPlayheadUI(-1);
       }
@@ -825,6 +1424,8 @@
         if (percGrid[col]) {
           auditionNote(A, col % 5, "perc", true);
           sceneFx.pulseDrum();
+          flashPad(5, col);
+          nodPulse = 1.0;
         } else {
           A.sfx.tap();
         }
@@ -834,6 +1435,8 @@
         if (melGrid[deg][col]) {
           auditionNote(A, deg, inst, false);
           sceneFx.pulseBar(deg);
+          flashPad(degToRowIdx(deg), col);
+          nodPulse = 1.0;
         } else {
           A.sfx.tap();
         }
@@ -943,6 +1546,7 @@
       }
 
       A.sfx.sparkle();
+      sceneFx.pulseHarmony(1.0);
       kid.react("dance");
       const msg = savedNew ? "Saved to your porch! Walk by home in town to hear it!" : "Your Porch Jingle is still on your porch!";
       ctx.banner(msg, 3000, false);
@@ -977,6 +1581,7 @@
 
       const el = document.createElement("div");
       el.id = "sdStudioLayer";
+      if (isCalm() || E.reduceMotion) el.classList.add("bs-calm");
       el.setAttribute("role", "region");
       el.setAttribute("aria-label", "Porch Jingle Beat Studio");
 
@@ -1089,8 +1694,9 @@
       }
 
       const cells = [];
+      const rowLbls = [];
       // 5 pentatonic melody rows (top-to-bottom: La, So, Mi, Re, Do)
-      MEL_ROWS.forEach((row) => {
+      MEL_ROWS.forEach((row, rIdx) => {
         const lbl = document.createElement("button");
         lbl.type = "button";
         lbl.className = "bs-rlbl";
@@ -1100,8 +1706,11 @@
           A.unlock();
           auditionNote(A, row.deg, inst, false);
           sceneFx.pulseBar(row.deg);
+          flashRow(rIdx);
+          nodPulse = 1.0;
         };
         grid.appendChild(lbl);
+        rowLbls.push(lbl);
 
         const rowCells = [];
         for (let c = 0; c < 16; c++) {
@@ -1129,8 +1738,11 @@
         A.unlock();
         auditionNote(A, 2, "perc", true);
         sceneFx.pulseDrum();
+        flashRow(5);
+        nodPulse = 1.0;
       };
       grid.appendChild(pLbl);
+      rowLbls.push(pLbl);
 
       const percCells = [];
       for (let c = 0; c < 16; c++) {
@@ -1194,7 +1806,7 @@
       document.body.appendChild(el);
       layer = el;
       ctx.studioOverlay = el;
-      dom = { el, grid, beats, cells, instBtns, stepBtn, tempoBtn, soundBtn, playBtn, ideaBtn, undoBtn, clearBtn, saveBtn };
+      dom = { el, grid, beats, cells, rowLbls, instBtns, stepBtn, tempoBtn, soundBtn, playBtn, ideaBtn, undoBtn, clearBtn, saveBtn };
     }
 
     // 3D tapping on xylophone bars & sleigh drum
@@ -1213,16 +1825,40 @@
       }
     });
 
-    // Per-frame loop: playhead sync, 3D bar/drum animation
+    // Per-frame loop: playhead sync, beat-ring mood, tactile pad fade, 3D bar/drum spring animation
     let heldForLeave = false;
     ctx.every((dt) => {
-      sceneFx.stepEffects(dt);
+      const sdt = Math.min(Math.max(dt, 0), 0.05);
+      // Clear expired tactile pad hit classes without setTimeout timers or reflows
+      if (padHitActive && dom) {
+        let anyHit = false;
+        for (let r = 0; r < 6; r++) {
+          if (rowHitT[r] > 0) {
+            rowHitT[r] -= sdt;
+            if (rowHitT[r] <= 0 && dom.rowLbls[r]) dom.rowLbls[r].classList.remove("hit");
+            else anyHit = true;
+          }
+          const base = r * 16;
+          for (let c = 0; c < 16; c++) {
+            const idx = base + c;
+            if (padHitT[idx] > 0) {
+              padHitT[idx] -= sdt;
+              if (padHitT[idx] <= 0) dom.cells[r][c].classList.remove("hit");
+              else anyHit = true;
+            }
+          }
+        }
+        if (!anyHit) padHitActive = 0;
+      }
 
       // the music stops while the Leave window is up, and carries on if the child stays
       const leaving = !document.getElementById("confirm").hidden;
       if (leaving && playing) { setPlaying(false); heldForLeave = true; }
       else if (!leaving && heldForLeave) { heldForLeave = false; if (!saving) setPlaying(true); }
-      if (dom && A.mixerState) dom.soundBtn.hidden = A.mixerState().sfxOn;
+      if (dom) {
+        dom.el.classList.toggle("bs-calm", isCalm() || !!E.reduceMotion);
+        if (A.mixerState) dom.soundBtn.hidden = A.mixerState().sfxOn;
+      }
 
       if (playing && activePattern) {
         const stepDur = 60 / bpm / 2;
@@ -1232,22 +1868,50 @@
         }
         lastCtxRunning = ctxRunning;
         const elapsed = ctxRunning ? Math.max(0, A.ctx.currentTime - playAnchorCtx) : Math.max(0, (performance.now() - playAnchorMs) / 1000);
-        const stepIdx = Math.floor(elapsed / stepDur) % stepCount;
+        const stepF = elapsed / stepDur;
+        const stepIdx = Math.floor(stepF) % stepCount;
+        beatFrac = (stepF * 0.5) % 1;
         if (stepIdx !== curPlayStep) {
           curPlayStep = stepIdx;
           refreshPlayheadUI(curPlayStep);
         }
-        const absStep = Math.floor(elapsed / stepDur);
+        const absStep = Math.floor(stepF);
+        let harmStep = 0;
         if (absStep !== lastTriggeredStep) {
           lastTriggeredStep = absStep;
           if (phase === "compose" && fresh > 0) { fresh--; ctx.work(1); }
+          if (stepIdx % 2 === 0) sceneFx.pulseBeat(stepIdx % 4 === 0 ? 1.0 : 0.72);
+          let melCount = 0;
           for (let d = 0; d < 5; d++) {
-            if (melGrid[d][stepIdx]) sceneFx.pulseBar(d);
+            if (melGrid[d][stepIdx]) {
+              melCount++;
+              sceneFx.pulseBar(d);
+              flashPad(degToRowIdx(d), stepIdx);
+            }
           }
-          if (percGrid[stepIdx]) sceneFx.pulseDrum();
+          const hasPerc = !!percGrid[stepIdx];
+          if (hasPerc) {
+            sceneFx.pulseDrum();
+            flashPad(5, stepIdx);
+          }
+          if (melCount > 0 || hasPerc) {
+            beatStreak = Math.min(16, beatStreak + 1);
+            if (melCount >= 2) {
+              harmStep = 0.85;
+              sceneFx.pulseHarmony(0.85);
+            } else if (melCount >= 1 && hasPerc && beatStreak >= 4) {
+              harmStep = 0.55;
+            }
+          } else {
+            beatStreak = Math.max(0, beatStreak - 1);
+          }
         }
+        sceneFx.setMood(true, beatFrac, Math.min(1, beatStreak / 8), harmStep);
+      } else {
+        sceneFx.setMood(false, 0, 0, 0);
       }
 
+      sceneFx.stepEffects(dt);
       syncHook();
     });
 
@@ -1304,10 +1968,12 @@
 
     applyUnlocks(correct);
     if (correct === 3) {
+      sceneFx.pulseHarmony(1.0);
       kid.react("cheer");
       A.sfx.win();
       ctx.banner("3/3! All 5 voices!", 3200, "Awesome! You unlocked all 5 instruments!");
     } else if (correct >= 1) {
+      sceneFx.pulseHarmony(0.5);
       kid.react("hop");
       A.sfx.right();
       ctx.banner(`${correct}/3 right! New voices unlocked!`, 2800, true);
@@ -1363,8 +2029,13 @@
     exit(ctx) {
       if (SD.A && SD.A.porchJingle) SD.A.porchJingle(null);
       if (SD.A && SD.A.autoMusic) SD.A.autoMusic(true);
+      if (ctx && typeof ctx._studioDispose === "function") {
+        ctx._studioDispose();
+        ctx._studioDispose = null;
+      }
       const el = (ctx && ctx.studioOverlay) || document.getElementById("sdStudioLayer");
       if (el && el.parentNode) el.parentNode.removeChild(el);
+      if (ctx) ctx.studioOverlay = null;
       if (ctx && ctx.kid) {
         ctx.kid.poseHook = null;
         if (typeof ctx.kid.pose === "function") ctx.kid.pose(null);

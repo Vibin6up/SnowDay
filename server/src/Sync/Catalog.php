@@ -21,9 +21,11 @@ final class Catalog
     public const TIERS = ['low', 'mid', 'high'];
     /**
      * The kinds of mistake an answer may name ("err", "err2"). The question bank (P-10) adds its tags here; a tag that is
-     * not in this list is stored as "other".
+     * not in this list is stored as "other". The last five are the steps of a word problem (L-08, L-19) that SD.StepCoach
+     * coaches; js/core/adaptive.js keeps the same closed list.
      */
-    public const MISTAKES = ['near_fact', 'no_regroup', 'added_before_dividing', 'off_by_one', 'place_value', 'reversed', 'wrong_operation', 'guess'];
+    public const MISTAKES = ['near_fact', 'no_regroup', 'added_before_dividing', 'off_by_one', 'place_value', 'reversed', 'wrong_operation', 'guess',
+        'extra_number', 'missed_step', 'unit_mismatch', 'remainder_drop', 'remainder_ignore'];
     /** A fly-by's id as the game makes it: the school day and the number of the visit. Stored as it is; any other id only as its digest. */
     public const FLYBY = '/^d[0-9]{1,8}-[0-9]{1,2}$/D';
 

@@ -162,6 +162,94 @@
     kid.faceTo(0);
   }
 
+  /* ---------- Optional neighborhood multiplayer (lazy, flag-gated) ----------
+     Loads js/net/*.js strictly when neighborhoods !== "off" or a loopback ?rt=loop preview is requested.
+     100% inert (zero downloads, zero timers, zero sockets) on the default flag-OFF pilot build. */
+  const NET_SCRIPTS = [
+    "js/net/proto.js",
+    "js/net/layouts.js",
+    "js/net/capsules.js",
+    "js/net/porch_audio.js",
+    "js/net/street_events.js",
+    "js/net/teacher_mod.js",
+    "js/net/houses.js",
+    "js/net/stickers.js",
+    "js/net/live.js",
+    "js/net/arena_doors.js",
+    "js/net/session.js"
+  ];
+  let netLoad = null, netLiveUpd = null, netBound = false;
+  const netStamped = (file) => { const m = document.querySelector('meta[name="snowday-build"]'); return m ? `${file}?v=${m.content}` : file; };
+  function netFlagMode() {
+    const a = SD.Account;
+    if (a && a.config && a.config.flags && a.config.flags.neighborhoods) return String(a.config.flags.neighborhoods);
+    if (a && a.boot && a.boot.flags && a.boot.flags.neighborhoods) return String(a.boot.flags.neighborhoods);
+    if (SD.Flags && SD.Flags.neighborhoods) return String(SD.Flags.neighborhoods);
+    return "off";
+  }
+  function netLoopRequested() {
+    try {
+      const host = String(location.hostname || "").toLowerCase();
+      const local = window.SD_ALLOW_RT_LOOP === true || host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".local") || host.endsWith(".test");
+      return local && new URLSearchParams(location.search || "").get("rt") === "loop";
+    } catch (e) { return false; }
+  }
+  function loadNetScripts() {
+    if (netLoad) return netLoad;
+    netLoad = NET_SCRIPTS.reduce((chain, src) => chain.then(() => new Promise((ok, no) => {
+      const s = document.createElement("script");
+      s.src = netStamped(src);
+      s.onload = ok;
+      s.onerror = () => no(new Error("load failed: " + src));
+      document.body.appendChild(s);
+    })), Promise.resolve()).catch((e) => { netLoad = null; SD.Diag && SD.Diag.caught("net load", e); return false; });
+    return netLoad;
+  }
+  function bindNetToTown() {
+    if (netBound || !SD.Live || !SD.Town) return;
+    netBound = true;
+    const L = SD.Live;
+    L.on("join", (r) => {
+      if (mode !== "hub" || !r || r.invisible || r.vis === 1) return;
+      SD.Town.addRemote("rt-" + r.slot, null, r.name || "", {
+        capsule: true,
+        appearanceGrade: r.grade != null ? r.grade : r.appearance_grade,
+        role: r.role === 1 || r.role === "staff" ? "staff" : "student",
+        vis: r.vis === 1 ? 1 : 0,
+        seated: !!r.seated
+      });
+    });
+    L.on("leave", (r) => { if (r && r.slot != null) SD.Town.removeRemote("rt-" + r.slot); });
+    L.on("event", (ev) => { if (SD.Town.applyLiveEvent) SD.Town.applyLiveEvent(ev); });
+  }
+  function stopLiveTown() {
+    if (netLiveUpd && E.offLiveUpdate) { E.offLiveUpdate(netLiveUpd); netLiveUpd = null; }
+    if (SD.Live && typeof SD.Live.stop === "function" && SD.Live.isActive && SD.Live.isActive()) SD.Live.stop();
+    if (SD.Town && typeof SD.Town.remoteIds === "function") {
+      SD.Town.remoteIds().forEach((id) => { if (id.startsWith("rt-")) SD.Town.removeRemote(id); });
+    }
+  }
+  function startLiveTownIfEnabled() {
+    const flag = netFlagMode(), loop = netLoopRequested();
+    if (flag === "off" && !loop) return;
+    loadNetScripts().then((ok) => {
+      if (ok === false || mode !== "hub" || !SD.Live) return;
+      bindNetToTown();
+      const started = SD.Live.start({ flag, mode: loop ? "loop" : undefined });
+      if (started && E.onLiveUpdate && !netLiveUpd) {
+        netLiveUpd = E.onLiveUpdate((dt) => {
+          SD.Live.step(dt);
+          if (mode !== "hub") return;
+          const remotes = SD.Live.getRemotes();
+          for (let i = 0; i < remotes.length; i++) {
+            const r = remotes[i];
+            SD.Town.updateRemote("rt-" + r.slot, r.x, r.z, r.yaw);
+          }
+        });
+      }
+    });
+  }
+
   /* ---------- Title ---------- */
   const TITLE_WELCOME_TEXT = "It's a Snow Day! Are you ready to play?";
   let titleGreeted = false, titlePendingGreet = false;
@@ -183,6 +271,7 @@
     brainBoostPending = false; brainBoostStrict = false;
     lodgeShopOpen = false; E.paused = false; resetRoam();
     titleGreeted = false; titlePendingGreet = false;
+    stopLiveTown();
     UI.hideAll(); if ($("lodgeJumpBtn")) $("lodgeJumpBtn").hidden = true; if ($("lodgeDock")) $("lodgeDock").hidden = true; if ($("lodgeEmoteWheel")) $("lodgeEmoteWheel").hidden = true; SD.Town.exit(); if (SD.Lodge) SD.Lodge.exit(); SD.Hub.exit(); SD.save.player = null; mode = "title";
     // the kid on the title is the player who played last (a random kid on a new computer)
     const lastP = SD.save.players.filter((p) => !SD.Account || SD.Account.onTitle(p)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
@@ -422,6 +511,7 @@
     if (mode !== "hub") return;
     if (blindMode) showAudioHub(p);
     else if (at && !brainBoostPending && !brainBoostStrict) A.say(at === "home" || at === "rideshop" ? "Looking good!" : "Where to next?");
+    startLiveTownIfEnabled();
     if (!brainBoostPending && !brainBoostStrict && SD.Remediation && SD.Remediation.maybeShow) {
       await SD.Remediation.maybeShow(p);
     }
@@ -439,6 +529,7 @@
     if (mode !== "lodge") return;
     cleanupAssistive();
     if (SD.Access && SD.Access.apply) SD.Access.apply(p);
+    stopLiveTown();
     SD.Town.exit(); SD.Hub.exit();
     $("dock").hidden = true; UI.setGradePill(null); UI.banner(""); UI.chips(null); roamChipOn = false; lastRoamCeil = -1;
     UI.setPlayerChip(p); UI.setCoins(p.coins);
@@ -508,6 +599,7 @@
     await UI.fade(true);
     if (SD.Assets && SD.Assets.ready) await SD.Assets.ready(800);
     cleanupAssistive();
+    stopLiveTown();
     SD.Town.exit(); $("dock").hidden = true; $("hud").hidden = true; if ($("soundBtn")) $("soundBtn").hidden = true; if ($("audioMixer")) $("audioMixer").hidden = true; UI.setGradePill(null); UI.banner("");
     SD.Hub.enter(kid, () => {}, { noSigns: true }); E.pointerHandler = null;
     if (kid && typeof kid.setGrade === "function") kid.setGrade((p && p.grade) || 3);
@@ -541,6 +633,7 @@
     if (SD.Access && SD.Access.apply) SD.Access.apply(SD.save.player);
     const curP = SD.save.player;
     if (kid && typeof kid.setGrade === "function") kid.setGrade((curP && curP.grade) || 3);
+    stopLiveTown();
     SD.Town.exit(); SD.Hub.exit(); $("dock").hidden = true; if ($("lodgeJumpBtn")) $("lodgeJumpBtn").hidden = true; if ($("lodgeDock")) $("lodgeDock").hidden = true; if ($("lodgeEmoteWheel")) $("lodgeEmoteWheel").hidden = true; $("hud").hidden = false; if ($("soundBtn")) $("soundBtn").hidden = false; UI.setGradePill(null);
     SD.Games.start(id, kid, async (info) => {
       if (brainBoostPending && !(info && info.completed)) {

@@ -4,7 +4,7 @@
 import { useEffect, useState } from "../vendor/hooks.js";
 
 export const PRESETS = [["today", "Today", 1], ["7", "Last 7 days", 7], ["30", "Last 30 days", 30], ["90", "Last 90 days", 90]];
-const VIEWS = ["class", "skills", "map", "students", "student"], LISTS = ["skills", "levels", "students"], WORDS = ["subject", "game", "from", "to", "sort", "split"];
+const VIEWS = ["class", "skills", "map", "students", "student", "groups", "diff", "digest"], LISTS = ["skills", "levels", "students"], WORDS = ["subject", "game", "from", "to", "sort", "split"];
 const DAY = /^20\d\d-\d\d-\d\d$/;
 
 export function read() {

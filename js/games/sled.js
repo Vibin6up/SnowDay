@@ -94,6 +94,8 @@
 `;
   const LANE_COL = [0xe84855, 0x3a8ee6, 0xff9f1c, 0x9b5de5];
   const LANE_CSS = ["#e84855", "#3a8ee6", "#ff9f1c", "#9b5de5"];
+  const LANE_DARK = ["#a62432", "#1c58a6", "#c46200", "#6530a8"];
+  const LANE_RGB = [[0.91, 0.28, 0.33], [0.23, 0.56, 0.90], [1.0, 0.62, 0.11], [0.61, 0.36, 0.90]];
   const LANE_NAME = ["Red", "Blue", "Orange", "Purple"];
   let sledShadowMat = null;   // page-lifetime, made once (see the sled rig)
   const BARK = 0x7a4a2e, SNOW = 0xeef4fc, SHADE = 0xd3e0f0;   // the S.forest palette
@@ -178,10 +180,34 @@
   function drawGate(g, text, lane, state) {
     const W = 512, H = 256, cb = !!(SD.Access && SD.Access.is("colorblind"));
     g.clearRect(0, 0, W, H);
-    g.fillStyle = state === 1 ? "#14692f" : LANE_CSS[lane]; g.fillRect(0, 0, W, H);
-    rr(g, 16, 16, W - 32, H - 32, 34); g.fillStyle = state === 1 ? "#2fbf5b" : "#ffffff"; g.fill();
-    g.fillStyle = "rgba(255,255,255,.95)"; rr(g, 0, 0, W, 22, 10); g.fill();          // snow on top
-    if (state === 2) { rr(g, 13, 13, W - 26, H - 26, 34); g.lineWidth = 26; g.strokeStyle = "#ffcf4a"; g.stroke(); rr(g, 27, 27, W - 54, H - 54, 24); g.lineWidth = 5; g.strokeStyle = "#1d2b4f"; g.stroke(); }
+    // warm alpine-lit frame gradient
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    if (state === 1) { bg.addColorStop(0, "#24a84e"); bg.addColorStop(0.55, "#177e39"); bg.addColorStop(1, "#0f5927"); }
+    else { bg.addColorStop(0, LANE_CSS[lane]); bg.addColorStop(0.65, LANE_CSS[lane]); bg.addColorStop(1, LANE_DARK[lane]); }
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    // subtle warm golden sunlit sheen across top bezel
+    const sunG = g.createLinearGradient(0, 0, 0, 56);
+    sunG.addColorStop(0, "rgba(255,238,176,0.42)"); sunG.addColorStop(1, "rgba(255,238,176,0)");
+    g.fillStyle = sunG; g.fillRect(0, 0, W, 56);
+    // inner board with sunlit ivory-to-snow warmth (or radiant emerald-mint when right)
+    rr(g, 16, 16, W - 32, H - 32, 34);
+    const inner = g.createLinearGradient(0, 16, 0, H - 16);
+    if (state === 1) { inner.addColorStop(0, "#4ce37d"); inner.addColorStop(0.52, "#29bd58"); inner.addColorStop(1, "#1e9b47"); }
+    else { inner.addColorStop(0, "#fffdf6"); inner.addColorStop(0.55, "#ffffff"); inner.addColorStop(1, "#edf3fb"); }
+    g.fillStyle = inner; g.fill();
+    // sculpted snow cap with cool underside and warm sunlit crest
+    g.fillStyle = "rgba(202,224,248,0.85)"; rr(g, 0, 5, W, 21, 10); g.fill();
+    const cap = g.createLinearGradient(0, 0, 0, 22);
+    cap.addColorStop(0, "#fffef8"); cap.addColorStop(1, "rgba(244,250,255,0.96)");
+    g.fillStyle = cap; rr(g, 0, 0, W, 20, 10); g.fill();
+    if (state === 1) {
+      rr(g, 18, 18, W - 36, H - 36, 32); g.lineWidth = 6; g.strokeStyle = "rgba(255,236,148,0.85)"; g.stroke();
+    } else if (state === 2) {
+      rr(g, 8, 8, W - 16, H - 16, 38); g.lineWidth = 14; g.strokeStyle = "rgba(255,212,72,0.52)"; g.stroke();
+      rr(g, 13, 13, W - 26, H - 26, 34); g.lineWidth = 24; g.strokeStyle = "#ffc938"; g.stroke();
+      rr(g, 15, 15, W - 30, 58, 30); g.lineWidth = 6; g.strokeStyle = "rgba(255,246,196,0.72)"; g.stroke();
+      rr(g, 27, 27, W - 54, H - 54, 24); g.lineWidth = 5; g.strokeStyle = "#1d2b4f"; g.stroke();
+    }
     g.textAlign = "center"; g.textBaseline = "middle";
     const maxW = state === 1 ? W - 196 : W - 64;
     let fs = cb ? 168 : 196; g.font = `700 ${fs}px ${NUM_FONT}`;
@@ -195,11 +221,20 @@
   }
   function drawFinish(g) {
     const W = 512, H = 72, sq = 12;
-    g.fillStyle = "#d93a48"; g.fillRect(0, 0, W, H);
-    for (let y = 0; y < H; y += sq) for (let x = 0; x < 72; x += sq) { g.fillStyle = ((x + y) / sq) % 2 ? "#1d2b4f" : "#fff"; g.fillRect(x, y, sq, sq); g.fillRect(W - 72 + x, y, sq, sq); }
+    const bg = g.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#f2545b"); bg.addColorStop(0.5, "#cf2d3e"); bg.addColorStop(1, "#9a1d2d");
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    const glow = g.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, 200);
+    glow.addColorStop(0, "rgba(255,224,132,0.34)"); glow.addColorStop(1, "rgba(255,224,132,0)");
+    g.fillStyle = glow; g.fillRect(72, 0, W - 144, H);
+    g.fillStyle = "#ffd966"; g.fillRect(72, 0, W - 144, 5); g.fillRect(72, H - 5, W - 144, 5);
+    g.fillStyle = "#f4a226"; g.fillRect(72, 5, W - 144, 2); g.fillRect(72, H - 7, W - 144, 2);
+    for (let y = 0; y < H; y += sq) for (let x = 0; x < 72; x += sq) { g.fillStyle = ((x + y) / sq) % 2 ? "#1d2b4f" : "#fff9ec"; g.fillRect(x, y, sq, sq); g.fillRect(W - 72 + x, y, sq, sq); }
     g.textAlign = "center"; g.textBaseline = "middle"; g.font = `700 54px ${FONT}`;
-    g.lineWidth = 8; g.strokeStyle = "#7d1f2a"; g.strokeText("FINISH!", W / 2, H / 2 + 3);
-    g.fillStyle = "#fff"; g.fillText("FINISH!", W / 2, H / 2 + 3);
+    g.lineJoin = "round";
+    g.lineWidth = 10; g.strokeStyle = "#6e1722"; g.strokeText("FINISH!", W / 2, H / 2 + 3);
+    g.lineWidth = 3; g.strokeStyle = "rgba(255,222,126,0.45)"; g.strokeText("FINISH!", W / 2, H / 2 + 3);
+    g.fillStyle = "#fffdf6"; g.fillText("FINISH!", W / 2, H / 2 + 3);
   }
 
   /** Scalloped pine bough cone for distant ridges (crisp notched silhouette, lean triangle count). */
@@ -377,7 +412,13 @@
       let CRUISE = tier.cruise, BOOST = tier.boost, SLOW = tier.slow;
       try { if (document.fonts && document.fonts.load) document.fonts.load("700 100px Andika"); } catch (e) { /* the fallback font still works */ }
       const vmat = E.mat(0xffffff, { vertexColors: true, sparkle: false });   // sparkle is world-space: it would slide on moving things
-      const sfx = (name, alt) => { const f = A.sfx[name] || A.sfx[alt] || A.sfx.tap; try { f(); } catch (e) { /* audio is optional */ } };
+      const gateMat = E.mat(0xffffff, { vertexColors: true, emissive: 0xffc978, emissiveIntensity: 0.11, rim: 1, sparkle: false });   // warm alpine sunlight glow shared across gates & finish arch (0 extra draw calls)
+      const sfx = (name, alt, arg) => {
+        const bank = (A && A.sfx) || (SD.A && SD.A.sfx);
+        if (!bank) return;
+        const f = bank[name] || (alt ? bank[alt] : alt === null ? null : bank.tap);
+        if (typeof f === "function") { try { f(arg); } catch (e) { /* audio is optional */ } }
+      };
       const say = (text, ms, speak) => {
         if (ctx.banner.length >= 3) ctx.banner(text, ms, speak);
         else { ctx.banner(text, ms); if (speak) A.say(speak); }
@@ -526,7 +567,7 @@
       const shearK = new THREE.Matrix4(); shearK.elements[9] = K;
       const onHill = (tpl) => {
         const g = new THREE.Group(), inner = new THREE.Group(); inner.matrixAutoUpdate = false; inner.matrix.copy(shearK);
-        const kids = tpl.children ? tpl.children : [tpl];
+        const kids = tpl.children && tpl.children.length ? tpl.children : [tpl];
         for (const ch of kids) inner.add(ch.clone());   // shares geometry + material with the template
         g.add(inner); return g;
       };
@@ -618,9 +659,9 @@
         for (let i = 0; i < 8; i++) {
           const f = fan[i]; f.z += dz;
           if (f.z > CL_KILL) { f.z -= CL_SPAN; f.x = f.side * U.rand(FN_X + 1.3, FN_X + 2); }
-          const near = U.clamp(1 - Math.abs(f.z - (SZ - 7)) / 16, 0, 1), calm = E.reduceMotion ? 0.3 : 1;   // hop + wave as the sled comes by
-          fanD.position.set(f.x, h(f.z) + Math.abs(Math.sin(T * 7.5 + f.ph)) * 0.22 * near * calm, f.z);
-          fanD.rotation.set(0, Math.atan2(-f.side, 0.7), Math.sin(T * (2 + 5.5 * near) + f.ph) * (0.05 + 0.1 * near) * calm);
+          const near = U.clamp(1 - Math.abs(f.z - (SZ - 7)) / 16, 0, 1), fanCalm = calm() ? 0.3 : 1;   // hop + wave as the sled comes by
+          fanD.position.set(f.x, h(f.z) + Math.abs(Math.sin(T * 7.5 + f.ph)) * 0.22 * near * fanCalm, f.z);
+          fanD.rotation.set(0, Math.atan2(-f.side, 0.7), Math.sin(T * (2 + 5.5 * near) + f.ph) * (0.05 + 0.1 * near) * fanCalm);
           fanD.scale.setScalar(f.s); fanD.updateMatrix();
           fans[i >> 2].setMatrixAt(i & 3, fanD.matrix);
         }
@@ -705,6 +746,34 @@
           emit(spark, x + ca * rad, y + Math.abs(sa) * rad * 0.45, z, ca * spd, Math.abs(sa) * spd * 0.55 + 1.2, U.rand(0.4, 1.4), U.rand(0.65, 1.0), c[0], c[1], c[2]); }
       }
       function puffBurst(x, y, z, n, spd) { for (let i = 0; i < n; i++) emit(puff, x + U.rand(-0.5, 0.5), y + U.rand(0, 0.6), z + U.rand(-0.5, 0.5), U.rand(-spd, spd), U.rand(0.5, 1.6) * spd, U.rand(-spd, spd), U.rand(0.5, 0.9)); }
+      /** Zero-allocation boost-gate pass ribbon burst from both arch posts using existing spark + mist pools. */
+      function gateRibbonBurst(x, y, z, laneIdx, scale) {
+        const fx = E.lite ? 0.55 : 1, isCalm = calm();
+        const rgb = LANE_RGB[(laneIdx || 0) & 3], hw = GATE_HW * (scale || 1);
+        const nSp = Math.max(4, Math.round((isCalm ? 6 : 16) * fx));
+        for (let s = -1; s <= 1; s += 2) {
+          const px = x + s * hw;
+          for (let i = 0; i < nSp; i++) {
+            const u = i / nSp, ang = u * 6.283 + (s > 0 ? 0 : 1.57);
+            const gold = i % 3 === 0, white = i % 3 === 1;
+            const cr = gold ? 1.0 : white ? 0.96 : rgb[0];
+            const cg = gold ? 0.86 : white ? 0.99 : rgb[1];
+            const cb = gold ? 0.34 : white ? 1.0 : rgb[2];
+            emit(spark, px + Math.cos(ang) * 0.25, y + 0.6 + u * 3.4, z + Math.sin(ang) * 0.25,
+              s * (1.8 + u * 3.6) + Math.cos(ang) * 1.1, 1.8 + (1 - u) * 3.2, 1.4 + u * 3.4,
+              U.rand(0.55, 0.95), cr, cg, cb);
+          }
+          if (!isCalm) {
+            const nM = Math.max(2, Math.round(5 * fx));
+            for (let i = 0; i < nM; i++) {
+              const u = i / nM;
+              emit(mist, px, y + 0.8 + u * 2.8, z + 0.2,
+                s * U.rand(1.2, 3.0), U.rand(0.8, 2.2), U.rand(1.0, 2.6),
+                U.rand(0.42, 0.72), 1.0, 0.92, 0.66);
+            }
+          }
+        }
+      }
 
       // gates: 4 arches (one per lane colour) + 4 sign boards; finish arch
       const GATE_HW = 1.9;
@@ -725,7 +794,7 @@
         });
         l.push({ g: new THREE.BoxGeometry(GATE_HW * 2 + 0.74, 2.5, 0.3), c, p: [0, SIGN_Y, 0.06], ao: 0.85 });   // in front of the posts: they never cover the answer
         const grp = new THREE.Group(); grp.visible = false;
-        grp.add(new THREE.Mesh(bake(THREE, l), vmat));
+        grp.add(new THREE.Mesh(bake(THREE, l), gateMat));
         const tex = E.canvasTex(512, 256, (g) => drawGate(g, "", lane, 0)); tex.anisotropy = ANISO;
         const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.44, 2.22), new THREE.MeshBasicMaterial({ map: tex }));
         sign.position.set(0, SIGN_Y, 0.225); grp.add(sign);
@@ -745,7 +814,7 @@
         l.push({ g: new THREE.BoxGeometry(19.6, 0.06, 0.06), c: 0x6b4a32, p: [0, 4.95, 0] });
         for (let i = 0; i < 24; i++) l.push({ g: P.cone(0.32, 0.75, 3), c: RB[i % 6], p: [-9.2 + i * 0.8, 4.55 - Math.sin(i / 23 * Math.PI) * 0.35, 0], r: [Math.PI, 0, 0], s: [1, 1, 0.25] });
         const grp = new THREE.Group(); grp.visible = false;
-        grp.add(new THREE.Mesh(bake(THREE, l), vmat));
+        grp.add(new THREE.Mesh(bake(THREE, l), gateMat));
         const ftex = E.canvasTex(512, 72, drawFinish); ftex.anisotropy = ANISO;
         const fmat = new THREE.MeshBasicMaterial({ map: ftex }), fgeo = new THREE.PlaneGeometry(18.6, 2.62);
         const sign = new THREE.Mesh(fgeo, fmat); sign.position.set(0, 6.5, 0.07); grp.add(sign);
@@ -854,7 +923,8 @@
          wears its own scarf (kid.look.scarf). ----- */
       const SC_SEG = 7, SC_L = 0.95, SC_W = 0.085;
       const scarf = (kid.look && kid.look.scarf && kid.look.scarf !== "none") ? { m: null, on: false } : (() => {
-        const ring = new THREE.TorusGeometry(0.25, 0.085, 6, 16).toNonIndexed(); ring.rotateX(Math.PI / 2); ring.translate(0, -0.04, 0);
+        const ringIdx = new THREE.TorusGeometry(0.25, 0.085, 6, 16);
+        const ring = ringIdx.toNonIndexed(); ringIdx.dispose(); ring.rotateX(Math.PI / 2); ring.translate(0, -0.04, 0);
         const rn = ring.attributes.position.count, tn = SC_SEG * 6, n = rn + tn;
         const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
         pos.set(ring.attributes.position.array); nor.set(ring.attributes.normal.array);
@@ -943,14 +1013,17 @@
       const wkMat = new THREE.MeshBasicMaterial({ map: stTex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
       const wakeMesh = new THREE.Mesh(wkGeo, wkMat); wakeMesh.frustumCulled = false; wakeMesh.visible = false; wakeMesh.renderOrder = 2; ctx.add(wakeMesh);
       const wk = []; for (let i = 0; i < WK_N; i++) wk.push({ x: 0, y: 0, z: SZ + 10, len: 1.5, w: 0.08, life: 0 });
-      let wkAcc = 0;
+      let wkAcc = 0, wkIdx = 0;
       function stepWake(dt, amt) {
-        if (phase === "run" && amt > 0.04 && !E.reduceMotion) {
-          wkAcc += dt * (12 + amt * 26);
+        if (phase === "run" && amt > 0.04 && !calm()) {
+          const fx = E.lite ? 0.55 : 1;
+          wkAcc += dt * (12 + amt * 26) * fx;
           const span = tier.id === "bunny" ? 0.62 : tier.id === "pine" ? 0.42 : 0.48;
           while (wkAcc >= 1) {
             wkAcc -= 1;
-            const slot = wk.find((w) => w.life <= 0) || wk[(Math.random() * WK_N) | 0];
+            let slot = null;
+            for (let k = 0; k < WK_N; k++) { const cand = wk[(wkIdx + k) % WK_N]; if (cand.life <= 0) { slot = cand; wkIdx = (wkIdx + k + 1) % WK_N; break; } }
+            if (!slot) { slot = wk[wkIdx]; wkIdx = (wkIdx + 1) % WK_N; }
             const side = Math.random() < 0.5 ? -1 : 1;
             slot.x = sx + side * U.rand(0.18, span);
             slot.y = h(SZ) + hopY + U.rand(0.12, 0.72);
@@ -1077,6 +1150,7 @@
       let T = 0, phase = "intro", introStep = 0, runStartT = 0, finT = 0, ended = false;
       let v = 0, sx = 0, tx = 0, vx = 0, knock = 0, hopY = 0, hopV = 0, sprayAcc = 0, powderAcc = 0;
       let boostT = 0, slowT = 0, fovKick = 0, shake = 0, invT = 0, hillOff = 0, trackOff = 0, driftAcc = 0;
+      let boostRibbonT = 0, boostRibbonAcc = 0, sq = 0, sqV = 0, camBank = 0;
       let dist = 0, nextEvt = 10, lastLineX = 99;
       let rowT = 0, roundI = 0, rs = "idle", nextAskT = 5.4, askT = 0, rowZ = 0, q = null, ans = null, rightLane = 0, nAns = 0, lastPassT = 0;
       let choiceSpeech = "", finCut = false, holdT = 0, holdG = null, boostAcc = 0, confAcc = 0;
@@ -1098,6 +1172,7 @@
       const scanning = () => !!(SD.Access && SD.Access.is && SD.Access.is("switchScan"));
       const camP = [0, 0, 0], camL = [0, 0, 0], cam = { a: Math.PI * 0.9, r: 7.2, h: 1.5, c: 0 }, cl = new THREE.Vector3(0, h(SZ) + 1.3, SZ);
       const baseFov = E.camera.fov; let fov = baseFov;
+      const baseUpX = E.camera.up.x, baseUpY = E.camera.up.y, baseUpZ = E.camera.up.z;
       const report = (extra) => { if (HOOK) { HOOK.state = { phase, tier: tier.id, round: roundI, right, streak, tricks, flakes: nFlakes, coins: ctx.earned(), T: +T.toFixed(1), extra: extra || "" }; if (extra && HOOK.pauseOn === extra) { HOOK.pauseOn = ""; E.paused = true; } } };
       const chips = () => ctx.chips([{ id: "tier", icon: tier.icon, value: tier.shortName }, { id: "gates", icon: "🚩", value: `${roundI}/${ROUNDS}` }, { id: "flakes", icon: "❄️", value: nFlakes }]);
 
@@ -1300,7 +1375,7 @@
         for (let i = 0; i < 4; i++) {
           const G = gates[i];
           if (i >= nAns) { G.grp.visible = false; continue; }
-          G.x = gx[i] = (i - (nAns - 1) / 2) * spread; G.z = rowZ; G.sc = sc; G.pulse = 0; G.mark = 1; G.line.material.opacity = 0.8; G.green = false; G.fly = -1; G.text = String(ans[i].text);
+          G.x = gx[i] = (i - (nAns - 1) / 2) * spread; G.z = rowZ; G.sc = sc; G.pulse = 0; G.mark = 1; G.line.material.color.setHex(LANE_COL[i]); G.line.material.opacity = 0.8; G.green = false; G.fly = -1; G.text = String(ans[i].text);
           drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, 0); G.tex.needsUpdate = true;
           G.grp.visible = true; G.grp.scale.setScalar(0.01); G.grp.position.set(G.x, h(rowZ) - 3, rowZ);
         }
@@ -1345,7 +1420,7 @@
           const was = aim; aim = i; pickT = T; gates[i].pulse = 1;
           if (was >= 0) paintGate(was);
           paintGate(i);
-          for (let k = 0; k < nAns; k++) gates[k].line.material.opacity = k === i ? 1 : 0.35;
+          for (let k = 0; k < nAns; k++) { gates[k].line.material.color.setHex(k === i ? 0xffcf4a : LANE_COL[k]); gates[k].line.material.opacity = k === i ? 1 : 0.35; }
           if (was < 0 && goShown && !go) showGo();
         }
         if (sure) stillT = T + 0.6 * TS;
@@ -1366,20 +1441,22 @@
       }
       function showGates() {     // here they come
         rs = "gates"; goReq = false; choiceSpeech = "";
-        if (!calm()) { boostT = Math.max(boostT, 1.6); fovKick = Math.max(fovKick, 0.5); }
+        if (!calm()) { boostT = Math.max(boostT, 1.6); fovKick = Math.max(fovKick, 0.5); boostRibbonT = Math.max(boostRibbonT, 0.45); }
+        if (aim >= 0 && aim < nAns && gates[aim]) gateRibbonBurst(gates[aim].x, h(rowZ), rowZ, aim, gates[aim].sc);
         sfx("whoosh"); hideGo(); report("gates");
       }
-      function setGreen(G, i) { if (G.green) return; G.green = true; drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, 1); G.tex.needsUpdate = true; G.pulse = 1; }
+      function setGreen(G, i) { if (G.green) return; G.green = true; G.line.material.color.setHex(0x3ee676); G.line.material.opacity = 0.95; drawGate(G.tex.sdCanvas.getContext("2d"), G.text, i, 1); G.tex.needsUpdate = true; G.pulse = 1; }
       let laterT = -1, laterText = "";
       /** Right answer (already paid when it was recorded): a boost. label = the answer to show ("" after the card, which showed it already). */
       function rideRight(label) {
         streak++; if (streak > bestStreak) bestStreak = streak;
         right++;
-        sfx("right"); sfx("boost", "whoosh");
-        if (streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(streak);
-        boostT = 2.4; fovKick = 1; slowT = 0; shake = Math.max(shake, E.reduceMotion ? 0 : 0.22);
-        sparkBurst(sx, h(SZ) + 0.35, SZ + 0.85, 24, 4.2);
-        ringBurst(sx, h(SZ) + 0.35, SZ + 0.85, 22, 1.9, 4.5);
+        sfx("right"); sfx("boost", "whoosh"); sfx("sparkle", null);
+        if (streak >= 2) sfx("combo", null, streak);
+        const isCalm = calm();
+        boostT = 2.4; boostRibbonT = isCalm ? 0 : 0.95; fovKick = isCalm ? 0 : 1; slowT = 0; shake = Math.max(shake, isCalm ? 0 : 0.22);
+        sparkBurst(sx, h(SZ) + 0.35, SZ + 0.85, E.lite ? 14 : 24, 4.2);
+        ringBurst(sx, h(SZ) + 0.35, SZ + 0.85, E.lite ? 12 : 22, 1.9, 4.5);
         flash(0x8dff8a, 0.8);
         const streakTag = streak >= 2 ? `  🔥 x${streak}` : "";
         const ansLabel = label && /[a-zA-Z]/.test(label) ? '"' + label + '"' : label;
@@ -1393,9 +1470,9 @@
       function rideWrong() {
         streak = 0;
         sfx("wrong"); sfx("splat");
-        slowT = 1.7; v *= 0.7; boostT = 0; shake = 0.6;
+        slowT = 1.7; v *= 0.7; boostT = 0; boostRibbonT = 0; shake = calm() ? 0 : 0.6;
         hopV = Math.max(hopV, 4.2);                                  // a snow-puff bump
-        puffBurst(sx, h(SZ) + 0.6, SZ - 1, 30, 3.4); puffBurst(sx, h(SZ) + 0.3, SZ + 0.5, 14, 2.2);
+        puffBurst(sx, h(SZ) + 0.6, SZ - 1, E.lite ? 16 : 30, 3.4); puffBurst(sx, h(SZ) + 0.3, SZ + 0.5, E.lite ? 8 : 14, 2.2);
         kid.react("oops");
       }
       function judge() {
@@ -1414,7 +1491,8 @@
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
         if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();
         if (ok) {
-          sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, 34, 6.2);
+          sparkBurst(G.x, h(rowZ) + SIGN_Y * G.sc, rowZ, E.lite ? 18 : 34, 6.2);
+          gateRibbonBurst(G.x, h(rowZ), rowZ, rightLane, G.sc);
           rideRight(rightText);
         } else {
           rideWrong();
@@ -1436,30 +1514,31 @@
       function bump(o) {
         o.hit = true;
         if (o.kind === "ramp") {
+          const isCalm = calm();
           invT = 0.55;
           hopV = tier.jumpV + v * 0.14;
           boostT = Math.max(boostT, tier.id === "peak" ? 1.65 : 1.1);
-          fovKick = Math.max(fovKick, 0.85);
-          const calm = !!(E.reduceMotion || (ctx.settings && ctx.settings.calmMode));
+          fovKick = isCalm ? 0 : Math.max(fovKick, 0.85);
+          if (!isCalm) { sq = Math.max(sq, 0.22); sqV = 1.1; }
           trick.active = true; trick.t = 0; trick.dur = Math.max(0.65, (2 * hopV / 22) * 0.88);
           trick.style = (trick.style + 1) % 2;
-          if (calm) { trick.spin = 0; trick.flip = -0.35; }
+          if (isCalm) { trick.spin = 0; trick.flip = -0.35; }
           else if (tier.id === "bunny") { trick.spin = (Math.random() < 0.5 ? 1 : -1) * Math.PI * 2; trick.flip = 0; }
           else { trick.spin = trick.style ? (Math.random() < 0.5 ? 1 : -1) * Math.PI * 2 : 0; trick.flip = trick.style ? 0 : -Math.PI * 2; }
-          if (SD.A && SD.A.sfx && SD.A.sfx.jump) SD.A.sfx.jump(); else sfx("whoosh");
-          puffBurst(sx, h(SZ) + 0.5, SZ, 12, 2.4);
-          sparkBurst(sx, h(SZ) + 0.35, SZ + 0.85, 18, 4.4);
+          sfx("jump", "whoosh");
+          puffBurst(sx, h(SZ) + 0.5, SZ, E.lite ? 7 : 12, 2.4);
+          sparkBurst(sx, h(SZ) + 0.35, SZ + 0.85, E.lite ? 10 : 18, 4.4);
           kid.react("cheer");
           return;
         }
         invT = 0.7;
-        if (o.kind === "bump") { hopV = 5.5 + v * 0.12; sfx("whoosh"); return; }
+        if (o.kind === "bump") { hopV = 5.5 + v * 0.12; if (!calm()) { sq = Math.max(sq, 0.12); sqV = 0.5; } sfx("whoosh"); return; }
         const soft = o.kind === "slalom";
         v = Math.max(7, v * (soft ? 0.72 : 0.55));
         knock = (sx >= o.x ? 1 : -1) * (soft ? 6.5 : 9);
-        shake = soft ? 0.45 : 0.7;
-        if (o.kind === "tree" || soft) { o.wob = 1; puffBurst(o.x, h(o.z) + (soft ? 1.6 : 2.6 * o.s), o.z, 16, 2); }
-        puffBurst(sx, h(SZ) + 0.5, SZ - 0.8, 12, 2.4);
+        shake = calm() ? 0 : (soft ? 0.45 : 0.7);
+        if (o.kind === "tree" || soft) { o.wob = 1; puffBurst(o.x, h(o.z) + (soft ? 1.6 : 2.6 * o.s), o.z, E.lite ? 9 : 16, 2); }
+        puffBurst(sx, h(SZ) + 0.5, SZ - 0.8, E.lite ? 7 : 12, 2.4);
         sfx("crunch"); sfx("splat", "pop");
         if (!kid.act) kid.react("oops");
       }
@@ -1515,7 +1594,7 @@
         }
 
         // speed
-        boostT -= dt; slowT -= dt; invT -= dt;
+        boostT -= dt; boostRibbonT = Math.max(0, boostRibbonT - dt); slowT -= dt; invT -= dt;
         let vt = phase === "run" ? (boostT > 0 ? BOOST : slowT > 0 ? SLOW : CRUISE) : 0;
         if (phase === "finish") vt = Math.max(0, SZ + 6 - finish.z) * 1.6;   // glide to a stop with the arch just behind the kid
         v += (vt - v) * Math.min(1, dt * (phase === "finish" ? 3 : vt > v ? 1.6 : 2.5));
@@ -1549,20 +1628,36 @@
         if (hopV !== 0 || hopY > 0) {
           hopV -= 22 * dt; hopY += hopV * dt;
           if (hopY <= 0) {
+            const impact = Math.abs(hopV), imp01 = U.clamp((impact - 2.0) / 14.0, 0.18, 1.0);
+            const fx = E.lite ? 0.55 : 1, isCalm = calm();
+            const runOff = tier.id === "bunny" ? 0.52 : tier.id === "pine" ? 0.22 : 0.16;
             hopY = 0;
+            if (!isCalm && (trick.active || impact > 1.8)) {
+              sq = Math.min(sq, -(0.14 + 0.14 * imp01));
+              sqV = -(1.5 + 1.2 * imp01);
+            }
             if (trick.active) {
               trick.active = false; trick.t = 0; tricks++;
-              if (SD.A && SD.A.sfx && SD.A.sfx.land) SD.A.sfx.land(); else sfx("crunch");
-              sparkBurst(sx, h(SZ) + 0.35, SZ + 0.85, 20, 4.4);
-              puffBurst(sx, h(SZ) + 0.25, SZ, 12, 2.6);
-              shake = Math.max(shake, E.reduceMotion ? 0 : 0.35);
+              sfx("land", "crunch");
+              sparkBurst(sx, h(SZ) + 0.35, SZ + 0.85, Math.round(20 * fx), 4.4);
+              puffBurst(sx - runOff, h(SZ) + 0.22, SZ + 0.28, Math.max(4, Math.round((8 + 6 * imp01) * fx)), 2.5 + imp01 * 1.1);
+              puffBurst(sx + runOff, h(SZ) + 0.22, SZ + 0.28, Math.max(4, Math.round((8 + 6 * imp01) * fx)), 2.5 + imp01 * 1.1);
+              const nArc = Math.max(6, Math.round((10 + 6 * imp01) * fx));
+              for (let i = 0; i < nArc; i++) { const sd = i % 2 ? 1 : -1; emit(spray, sx + sd * runOff, h(SZ) + 0.18, SZ + 0.35, sd * U.rand(1.8, 4.4 + imp01 * 1.4), U.rand(2.4, 4.8 + imp01), U.rand(0.6, 2.6), U.rand(0.36, 0.62)); }
+              if (!isCalm) {
+                for (let i = 0; i < Math.max(2, Math.round(6 * fx)); i++) { const sd = i % 2 ? 1 : -1; emit(mist, sx + sd * (runOff + 0.15), h(SZ) + 0.2, SZ + 0.3, sd * U.rand(1.4, 3.6), U.rand(1.2, 2.6), U.rand(0.4, 1.8), U.rand(0.45, 0.78), 0.9, 0.96, 1.0); }
+                shake = Math.max(shake, 0.32 * imp01 + 0.08);
+              }
               if (rs === "idle" || rs === "after") say(tier.id === "peak" ? "Big Air Trick! 🏂" : "Awesome Jump! ✨", 1500);
               chips();
-            } else if (hopV < -2.2) {
-              const runOff = tier.id === "bunny" ? 0.52 : tier.id === "pine" ? 0.20 : 0.14;
-              puffBurst(sx - runOff, h(SZ) + 0.18, SZ + 0.35, 6, 2.2); puffBurst(sx + runOff, h(SZ) + 0.18, SZ + 0.35, 6, 2.2);
-              for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1; emit(spray, sx + s * runOff, h(SZ) + 0.15, SZ + 0.4, s * U.rand(1.4, 3.6), U.rand(2.0, 4.2), U.rand(0.5, 2.5), U.rand(0.3, 0.55)); }
-              shake = Math.max(shake, 0.25); sfx("crunch");
+            } else if (impact > 2.2) {
+              const pN = Math.max(3, Math.round((6 + 4 * imp01) * fx));
+              puffBurst(sx - runOff, h(SZ) + 0.18, SZ + 0.35, pN, 2.2 + imp01 * 0.7);
+              puffBurst(sx + runOff, h(SZ) + 0.18, SZ + 0.35, pN, 2.2 + imp01 * 0.7);
+              const nArc = Math.max(5, Math.round((8 + 6 * imp01) * fx));
+              for (let i = 0; i < nArc; i++) { const sd = i % 2 ? 1 : -1; emit(spray, sx + sd * runOff, h(SZ) + 0.15, SZ + 0.4, sd * U.rand(1.4, 3.6 + imp01), U.rand(2.0, 4.2 + imp01 * 0.8), U.rand(0.5, 2.5), U.rand(0.32, 0.56)); }
+              if (!isCalm) shake = Math.max(shake, 0.22 * imp01 + 0.06);
+              sfx("land", "crunch");
             }
             hopV = 0;
           }
@@ -1660,8 +1755,16 @@
             if (G.pulse > 0) G.pulse = Math.max(0, G.pulse - dt / TS * 2.2);
             G.mark += ((i === aim ? 1.16 : 1) - G.mark) * Math.min(1, dt / TS * 10);
             const bounce = 1 + Math.sin(G.pulse * Math.PI) * 0.22;
-            // going through the right gate: it lights up green with a tick just before the pass
-            if (rs === "gates" && i === rightLane && !G.green && rowZ >= SZ - 10 && Math.abs(sx - gx[i]) < GATE_HW * G.sc + 0.25) { setGreen(G, i); report("green"); }
+            // going through the right gate: it lights up green with a tick just before the pass + ribbon burst & whoosh accent
+            if (rs === "gates" && i === rightLane && !G.green && rowZ >= SZ - 10 && Math.abs(sx - gx[i]) < GATE_HW * G.sc + 0.25) {
+              setGreen(G, i);
+              gateRibbonBurst(G.x, h(rowZ), rowZ, i, G.sc);
+              sfx("whoosh");
+              report("green");
+            }
+            if (G.line && G.line.visible) {
+              if (i === aim && (rs === "ask" || rs === "gates")) G.line.material.opacity = calm() ? 0.95 : 0.84 + 0.16 * Math.sin(T * 5.2);
+            }
             if (G.fly >= 0) {
               // wrong pass: the right gate pops out ahead of the kid and rides along for a moment, then pops away
               const pf = G.fly; G.fly += dt / TS / 2.1;
@@ -1710,46 +1813,76 @@
           if (finT >= 4.2) { end(); return; }   // finish() runs exit(): touch nothing after it
         }
 
-        // particles: lush bright-white continuous snow-spray & carved runner rooster tails
-        const steer = Math.abs(vx), sprayOff = tier.id === "bunny" ? 0.52 : tier.id === "pine" ? 0.22 : 0.16;
-        sprayAcc += dt * (v > 1 && hopY <= 0.25 ? 42 + v * 6.4 + steer * 34 + (boostT > 0 ? 72 : 0) : 0);
+        // particles: speed-scaled carving snow rooster-tail spray & boost-gate pass ribbons (zero allocations, existing pools)
+        const steer = Math.abs(vx), sp01 = U.clamp(v / BOOST, 0, 1), carve01 = U.clamp(steer / 10, 0, 1);
+        const fxScale = E.lite ? 0.55 : 1, isCalm = calm(), sprayOff = tier.id === "bunny" ? 0.52 : tier.id === "pine" ? 0.22 : 0.16;
+        sprayAcc += dt * fxScale * (v > 1 && hopY <= 0.25 ? (36 + sp01 * 110 + carve01 * (95 + sp01 * 155) + (boostT > 0 ? 64 : 0)) : 0);
         while (sprayAcc >= 1) {
           sprayAcc -= 1;
-          const turning = steer > 1.2 && Math.random() < 0.78;
+          const turning = carve01 > 0.12 && Math.random() < (0.58 + carve01 * 0.32);
           const s = turning ? (vx > 0 ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1);
-          const kick = turning ? steer * U.rand(0.36, 0.68) : 0, out = s * (U.rand(1.1, 3.4) + kick);
-          emit(spray, sx + s * sprayOff, h(SZ) + 0.18, SZ + U.rand(0.15, 1.45), out, U.rand(3.2, 6.2) + v * 0.09 + kick * 0.85, U.rand(1.2, 4.2), U.rand(0.42, 0.76) + kick * 0.05);
-          if (v > 9 && Math.random() < 0.45) {
-            emit(spray, sx - s * sprayOff, h(SZ) + 0.16, SZ + U.rand(0.25, 1.25), -s * U.rand(0.8, 2.2), U.rand(2.4, 4.6) + v * 0.06, U.rand(1.1, 3.2), U.rand(0.34, 0.58));
+          const fan = turning ? carve01 * (0.45 + sp01 * 1.15) : sp01 * 0.25;
+          const out = s * (U.rand(1.0, 2.8) + fan * U.rand(2.8, 5.2));
+          const lift = U.rand(2.6, 5.2) + sp01 * 2.2 + fan * U.rand(1.2, 2.8);
+          const back = U.rand(1.1, 3.4) + sp01 * 2.0 + fan * 1.4;
+          emit(spray, sx + s * sprayOff, h(SZ) + 0.16, SZ + U.rand(0.18, 1.35), out, lift, back, U.rand(0.38, 0.68) + fan * 0.08);
+          if (v > 8 && Math.random() < (0.34 + sp01 * 0.24)) {
+            emit(spray, sx - s * sprayOff, h(SZ) + 0.15, SZ + U.rand(0.25, 1.25), -s * U.rand(0.7, 2.0 + sp01 * 0.8), U.rand(2.1, 4.0) + sp01 * 1.4, U.rand(1.0, 2.9), U.rand(0.30, 0.54));
+          }
+          if (!isCalm && turning && carve01 > 0.32 && sp01 > 0.42 && Math.random() < 0.14) {
+            emit(spark, sx + s * (sprayOff + 0.14), h(SZ) + 0.32, SZ + U.rand(0.45, 1.15), out * 0.85, lift * 0.82, back * 0.9, U.rand(0.28, 0.48), 0.78, 0.94, 1.0);
           }
         }
-        powderAcc += dt * (v > 2 && hopY <= 0.25 ? 20 + v * 1.6 + steer * 12 + (boostT > 0 ? 28 : 0) : 0);
+        powderAcc += dt * fxScale * (v > 2 && hopY <= 0.25 ? (16 + sp01 * 32 + carve01 * (24 + sp01 * 34) + (boostT > 0 ? 24 : 0)) : 0);
         while (powderAcc >= 1) {
           powderAcc -= 1;
-          const carving = steer > 1.1 && Math.random() < 0.74;
+          const carving = carve01 > 0.11 && Math.random() < (0.56 + carve01 * 0.3);
           const s = carving ? (vx > 0 ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1);
-          const kick = carving ? steer * 0.36 : 0;
-          emit(puff, sx + s * (sprayOff + 0.08), h(SZ) + 0.24, SZ + U.rand(0.55, 1.45), s * (U.rand(0.8, 2.0) + kick), U.rand(1.5, 3.3) + kick * 0.38, U.rand(1.2, 2.8), U.rand(0.40, 0.66));
+          const kick = carving ? carve01 * (1.2 + sp01 * 2.4) : 0;
+          emit(puff, sx + s * (sprayOff + 0.08), h(SZ) + 0.22, SZ + U.rand(0.55, 1.45), s * (U.rand(0.8, 1.9) + kick), U.rand(1.3, 3.0) + kick * 0.42, U.rand(1.1, 2.7), U.rand(0.38, 0.64));
         }
-        if ((boostT > 0 || trick.active || (hopY <= 0.25 && (steer > 1.2 || v > 10))) && phase === "run") {   // soft bright snow-dust plumes behind runners
-          boostAcc += dt * (trick.active ? 54 : boostT > 0 ? 48 : 26);
+        if ((boostT > 0 || trick.active || (hopY <= 0.25 && (carve01 > 0.12 || sp01 > 0.35))) && phase === "run") {   // soft bright snow-dust plumes behind runners
+          boostAcc += dt * fxScale * (trick.active ? 50 : boostT > 0 ? 44 : 22 + carve01 * sp01 * 24);
           while (boostAcc >= 1) {
             boostAcc -= 1;
-            const s = Math.random() < 0.5 ? -1 : 1, iceBlue = Math.random() < 0.34;
+            const s = (carve01 > 0.2 && Math.random() < 0.7) ? (vx > 0 ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1), iceBlue = Math.random() < 0.34;
             emit(mist, sx + s * U.rand(0.24, 0.74), h(SZ) + hopY + U.rand(0.08, 0.40), SZ + U.rand(0.65, 1.45),
-              s * U.rand(0.6, 2.2), U.rand(0.7, 2.2), U.rand(0.6, 1.8), U.rand(0.44, 0.76),
+              s * (U.rand(0.6, 2.2) + carve01 * sp01 * 1.6), U.rand(0.7, 2.2), U.rand(0.6, 1.8), U.rand(0.44, 0.76),
               iceBlue ? 0.86 : 0.98, iceBlue ? 0.94 : 0.99, 1.0);
           }
         }
-        if (phase === "run" && !E.reduceMotion) {   // blowing snow low over the run, coming at the camera faster than the hill
-          driftAcc += dt * v * 1.5;
+        if (boostRibbonT > 0 && phase === "run" && !isCalm) {   // twin shimmering gold/mint/ice boost-gate ribbon trail
+          boostRibbonAcc += dt * fxScale * 34;
+          while (boostRibbonAcc >= 1) {
+            boostRibbonAcc -= 1;
+            for (let sd = -1; sd <= 1; sd += 2) {
+              const sw = Math.sin(T * 18 + sd * 1.57) * 0.22;
+              const isGold = Math.random() < 0.5;
+              emit(spark, sx + sd * (sprayOff + 0.36 + sw * 0.4), h(SZ) + hopY + 0.42 + sw * 0.65, SZ + U.rand(0.72, 1.25),
+                sd * U.rand(0.6, 1.8), U.rand(0.6, 2.1), U.rand(0.8, 2.4), U.rand(0.38, 0.62),
+                isGold ? 1.0 : 0.45, isGold ? 0.86 : 0.96, isGold ? 0.32 : 0.72);
+            }
+          }
+        }
+        if (phase === "run" && !isCalm) {   // blowing snow low over the run, coming at the camera faster than the hill
+          driftAcc += dt * fxScale * v * 1.5;
           while (driftAcc >= 1) { driftAcc -= 1; const z = SZ - U.rand(12, 42), vz = v * U.rand(0.7, 1.1); emit(drift, cam.c + U.rand(-14, 14), h(z) + U.rand(0.15, 1.7), z, U.rand(-1.2, 1.2), vz * K, vz, 1.5); }
         }
         stepPts(spray, dt, 14, v, 0.5); stepPts(puff, dt, 2.5, v, 2.2); stepPts(mist, dt, 1.8, v, 2.0); stepPts(spark, dt, 4, v * 0.6, 1.2); stepPts(drift, dt, 0, v, 0);
         if (mounted) stepTrail(dz, sx, hopY > 0.12, steer); else stepTrail(dz, sx, false, steer);
-        stepScarf(U.clamp(v / BOOST, 0, 1));
+        stepScarf(sp01);
 
-        // rider + trick arc
+        // rider + trick arc + squash-stretch spring
+        if (isCalm || phase === "intro") {
+          sq = 0; sqV = 0; rig.scale.set(1, 1, 1);
+        } else {
+          const sdt = Math.min(dt, 0.05);
+          sqV += (-135 * sq - 13 * sqV) * sdt;
+          sq = U.clamp(sq + sqV * sdt, -0.28, 0.26);
+          if (Math.abs(sq) < 0.001 && Math.abs(sqV) < 0.005) { sq = 0; sqV = 0; }
+          const sy = 1 + sq, sxz = 1 / Math.sqrt(Math.max(0.5, sy));
+          rig.scale.set(sxz, sy, sxz);
+        }
         let trickSpin = 0, trickFlip = 0;
         if (trick.active) {
           trick.t = Math.min(1, trick.t + dt / trick.dur);
@@ -1792,21 +1925,29 @@
         if (finCut) { finCut = false; cam.a = gA; cam.r = gR + 1.5; cam.h = gH; cam.c = gC; cl.set(glx, gly, glz); }   // cut to the finish shot
         cam.a += (gA - cam.a) * kc; cam.r += (gR - cam.r) * kc; cam.h += (gH - cam.h) * kc; cam.c += (gC - cam.c) * kc;
         cl.x += (glx - cl.x) * kc; cl.y += (gly - cl.y) * kc; cl.z += (glz - cl.z) * kc;
-        shake = Math.max(0, shake - dt * 1.6);
+        shake = isCalm ? 0 : Math.max(0, shake - dt * 1.6);
         camP[0] = cam.c + Math.sin(cam.a) * cam.r + Math.sin(T * 53) * shake * 0.3;
-        camP[1] = h(SZ) + cam.h + Math.cos(T * 47) * shake * 0.22 + (E.reduceMotion ? 0 : Math.sin(T * 61) * 0.014 * Math.max(0, sp));   // a fine rumble at boost speed
+        camP[1] = h(SZ) + cam.h + Math.cos(T * 47) * shake * 0.22 + (isCalm ? 0 : Math.sin(T * 61) * 0.014 * Math.max(0, sp));   // a fine rumble at boost speed
         camP[2] = SZ + Math.cos(cam.a) * cam.r;
         camL[0] = cl.x; camL[1] = cl.y; camL[2] = cl.z;
         E.setCamera(camP, camL, true);
-        const r = phase === "run" ? U.clamp(vx * 0.012, -0.12, 0.12) * (E.reduceMotion ? 0.3 : 1) : 0;   // dynamic camera bank into turns
-        E.camera.up.set(Math.sin(r), Math.cos(r), 0);
-        fovKick = Math.max(0, fovKick - dt * 1.3);
-        const fGoal = phase === "intro" ? baseFov : phase === "finish" ? 58 : U.clamp(64 + Math.max(0, v - CRUISE) / (BOOST - CRUISE) * (E.reduceMotion ? 5 : 10) + fovKick * 4, 62, 78);
-        fov += (fGoal - fov) * Math.min(1, dt * 4);
+        if (isCalm) {
+          camBank = 0; fovKick = 0; fov = baseFov;
+          E.camera.up.set(baseUpX, baseUpY, baseUpZ);
+        } else {
+          const bankGoal = phase === "run" ? U.clamp(vx * 0.0115 + (sx / XMAX) * 0.018, -0.11, 0.11) : 0;   // smooth slope-banked camera lean into turns
+          camBank += (bankGoal - camBank) * (1 - Math.exp(-dt * 6.5));
+          if (Math.abs(camBank) < 0.0005 && bankGoal === 0) camBank = 0;
+          E.camera.up.set(Math.sin(camBank), Math.cos(camBank), 0);
+          fovKick = Math.max(0, fovKick - dt * 1.3);
+          const runBase = Math.max(baseFov, 63);
+          const fGoal = phase === "intro" ? baseFov : phase === "finish" ? Math.min(baseFov, 58) : U.clamp(runBase + Math.max(0, sp) * 7.5 + fovKick * 3.5 + (hopY > 0.25 ? 1.6 : 0), baseFov, 76);
+          fov += (fGoal - fov) * (1 - Math.exp(-dt * 4.5));
+        }
         if (Math.abs(E.camera.fov - fov) > 0.02) { E.camera.fov = fov; E.camera.updateProjectionMatrix(); }
-        const streakAmt = phase === "run" ? Math.max(E.reduceMotion ? 0 : U.clamp((v - 11) / (BOOST - 11), 0, 1) * 0.55, boostT > 0 ? U.clamp((v - CRUISE * 0.8) / (BOOST - CRUISE * 0.8), 0.35, 1) : 0, hopY > 0.4 ? 0.75 : 0) : 0;
+        const streakAmt = phase === "run" && !isCalm ? Math.max(U.clamp((v - 11) / (BOOST - 11), 0, 1) * 0.55, boostT > 0 ? U.clamp((v - CRUISE * 0.8) / (BOOST - CRUISE * 0.8), 0.35, 1) : 0, boostRibbonT > 0 ? 0.65 : 0, hopY > 0.4 ? 0.75 : 0) : 0;
         stepStreaks(dt, streakAmt);
-        stepWake(dt, phase === "run" ? U.clamp((v - 10) / (BOOST - 10), 0, 1) * (boostT > 0 || hopY > 0.3 ? 1.1 : 0.75) : 0);
+        stepWake(dt, phase === "run" ? U.clamp((v - 10) / (BOOST - 10), 0, 1) * (boostT > 0 || boostRibbonT > 0 || hopY > 0.3 ? 1.15 : 0.75) : 0);
         stepFlash(dt);
       });
 
@@ -1814,6 +1955,7 @@
       const FIN_R = 10.5;
       function dismount(cheer) {
         if (!mounted) return; mounted = false;
+        sq = 0; sqV = 0; rig.scale.set(1, 1, 1);
         kid.poseHook = null;
         E.scene.add(kid.root);
         kid.body.rotation.set(0, 0, 0); kid.torso.rotation.set(0, 0, 0); kid.torso.position.set(0, 0, 0); kid.head.rotation.set(0, 0, 0);
@@ -1843,7 +1985,8 @@
         for (let i = 0; i < 2; i++) kid.legs[i].rotation.z = 0;
         if (scarf.m) { if (scarf.m.parent) scarf.m.parent.remove(scarf.m); scarf.g.dispose(); scarf.mat.dispose(); }
         scarf.on = false;
-        E.camera.up.set(0, 1, 0); E.camera.fov = baseFov; E.camera.updateProjectionMatrix();
+        sq = 0; sqV = 0; camBank = 0; boostRibbonT = 0; boostRibbonAcc = 0; rig.scale.set(1, 1, 1);
+        E.camera.up.set(baseUpX, baseUpY, baseUpZ); E.camera.fov = baseFov; E.camera.updateProjectionMatrix();
         E.snowAt(0, 0);
       };
     },

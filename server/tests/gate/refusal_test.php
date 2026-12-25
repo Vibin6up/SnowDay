@@ -102,7 +102,7 @@ $shape = function (array $r) use ($names, $headersAllowed): array {
     foreach (explode("\n", $h['set-cookie'] ?? '') as $line) {
         $line === '' || preg_match('/^sd(_nonce|_mail|_pad)?=[A-Za-z0-9._~-]*; Path=\/[a-z0-9\/]*; HttpOnly; SameSite=(Lax|Strict)(; Max-Age=\d+)?$/D', $line) || $wrong[] = "with an odd cookie: $line";
     }
-    if ($r['status'] === 0 || $r['status'] >= 500 && !in_array($r['json']['error']['code'] ?? '', ['maintenance', 'accounts_off'], true)) {
+    if ($r['status'] === 0 || $r['status'] >= 500 && !in_array($r['json']['error']['code'] ?? '', ['maintenance', 'accounts_off', 'neighborhoods_off', 'neighborhoods_saved', 'rt_not_configured', 'rt_unavailable'], true)) {
         $wrong[] = 'the server broke';
     }
     if ($r['status'] >= 400 && $r['text'] !== '' && array_diff(array_map(fn ($n) => preg_replace('/^error\.fields\..+/', 'error.fields', $n), array_keys($names($r['json']))),

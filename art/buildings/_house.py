@@ -234,7 +234,7 @@ def wall_paint(p, seed=1):
 # ---------------------------------------------------------------------------------------------------------------
 def ring_frame(w, h, bar=0.13, depth=0.16):
     """A window or door frame round an opening w x h: outer side, front and inner reveal: 24 triangles."""
-    b = min(bar * 0.3, 0.035)
+    b = min(bar * 0.32, 0.040)
     cs = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
     V, N = [], []
     for sx, sy in cs:                                            # outer back
@@ -243,8 +243,8 @@ def ring_frame(w, h, bar=0.13, depth=0.16):
         V.append((sx * (w / 2 + bar - b), sy * (h / 2 + bar - b), depth)); N.append((sx * 0.45, sy * 0.45, 1.0))
     for sx, sy in cs:                                            # inner front
         V.append((sx * w / 2, sy * h / 2, depth)); N.append((-sx * 0.35, -sy * 0.35, 1.0))
-    for sx, sy in cs:                                            # inner back (the reveal down to the glass)
-        V.append((sx * (w / 2 - 0.01), sy * (h / 2 - 0.01), depth * 0.30)); N.append((-sx, -sy, 0.3))
+    for sx, sy in cs:                                            # inner back (the deeper cozy reveal down to the glass)
+        V.append((sx * (w / 2 - 0.015), sy * (h / 2 - 0.015), depth * 0.26)); N.append((-sx, -sy, 0.25))
     T = []
     for ring in (0, 4, 8):
         for k in range(4):
@@ -254,69 +254,73 @@ def ring_frame(w, h, bar=0.13, depth=0.16):
     return fix_winding(part(np.array(V), N / np.linalg.norm(N, axis=1, keepdims=True), T))
 
 
-def glow_pane(w, h, z, hot=(0.0, -0.12), cool=False):
-    """The lit glass: a warm gradient, brightest a little below the middle (a lamp inside), amber toward the frame."""
+def glow_pane(w, h, z, hot=(0.0, -0.10), cool=False):
+    """The lit glass: a warm gradient, brightest a little below the middle (a lamp inside), cozy amber toward the frame."""
     cs = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
     p = quadpart([(x, y, z) for x, y in cs], (0, 0, 1), sub=(hot[0] * w, hot[1] * h, z))
     core, edge, low = (("ice", "ice_deep", "sky_blue") if cool else ("flame", "window_glow", "ember"))
     cc, ce, cl = A(*P.ROLE_RGB[core]), A(*P.ROLE_RGB[edge]), A(*P.ROLE_RGB[low])
-    col = np.array([lerp(ce, cl, 0.45), lerp(ce, cl, 0.45), ce, ce, lerp(cc, ce, 0.15)])
+    col = np.array([lerp(ce, cl, 0.50), lerp(ce, cl, 0.50), lerp(ce, cl, 0.12), lerp(ce, cl, 0.12), lerp(cc, ce, 0.08)])
     return paint(p, lambda v: col, fam="glow")
 
 
 def window(w=1.5, h=1.5, shutters=True, sill=True, snow=True, cross=True, cool=False, shutter_slot="accent", seed=1, rich=True):
-    """A window with a deep frame (slot trim), lit glass, glazing bars, a sill with a pillow of snow and shutters.
+    """A window with a deeper recessed frame (slot trim), lit glass, sturdy mullions, a cushioned snow sill and softly angled shutters.
     rich = False: a window seen less (side walls): no glazing bars in relief, a plain sill."""
     lod = clay.LOD
-    bar, depth = 0.14, 0.17
+    bar, depth = 0.145, 0.195
     out = []
     if lod == 0:
         out.append(paint(ring_frame(w, h, bar, depth), slot="trim"))
-        out.append(glow_pane(w, h, depth * 0.52, cool=cool))          # in front of the lap boards behind it (they stand 0.07 proud at most)
+        out.append(glow_pane(w, h, depth * 0.44, cool=cool))          # cozily recessed behind the thick casing
     else:                                                        # mid and far: the frame is a flat board, the glass a lit face on it
         out.append(paint(sbox((0, 0, 0.05), (w / 2 + bar, h / 2 + bar, 0.05), "z-"), slot="trim"))
         out.append(glow_pane(w, h, 0.105, cool=cool))
     if cross and lod == 0:
-        t, zz = 0.045, depth * 0.85
+        t, zz = 0.054, depth * 0.88
         out.append(paint(quadpart([(-t, -h / 2, zz), (t, -h / 2, zz), (t, h / 2, zz), (-t, h / 2, zz)], (0, 0, 1)), slot="trim"))
         out.append(paint(quadpart([(-w / 2, 0.12 * h - t, zz), (w / 2, 0.12 * h - t, zz), (w / 2, 0.12 * h + t, zz), (-w / 2, 0.12 * h + t, zz)], (0, 0, 1)), slot="trim"))
     if sill and lod == 0:
-        out.append(paint(sbox((0, -h / 2 - bar - 0.05, 0.16), (w / 2 + bar + 0.12, 0.065, 0.17), "z-"), slot="trim"))
+        out.append(paint(sbox((0, -h / 2 - bar - 0.05, 0.175), (w / 2 + bar + 0.14, 0.072, 0.185), "z-"), slot="trim"))
         if snow:
-            out.append(mound((0.04, -h / 2 - bar + 0.015, 0.19), (w / 2 + bar + 0.05, 0.15, 0.15), 8 if rich else 6, 2, seed, 0.025))
+            out.append(mound((0.04, -h / 2 - bar + 0.022, 0.21), (w / 2 + bar + 0.08, 0.175, 0.175), 8 if rich else 6, 2, seed, 0.028))
     elif sill and lod == 1 and snow:                             # mid: the sill and its snow are one white soft box
-        out.append(paint(sbox((0.03, -h / 2 - bar + 0.02, 0.17), (w / 2 + bar + 0.08, 0.10, 0.16), "z- y-"), "snow_lit", fam="snow"))
+        out.append(paint(sbox((0.03, -h / 2 - bar + 0.025, 0.175), (w / 2 + bar + 0.09, 0.11, 0.165), "z- y-"), "snow_lit", fam="snow"))
     if shutters:
-        sw = w * 0.16
+        sw = w * 0.165
         for sx in (-1, 1):
-            c = (sx * (w / 2 + bar + sw + 0.03), 0, 0.045)
-            out.append(paint(sbox(c, (sw, h / 2 + 0.07, 0.045), "z-"), slot=shutter_slot))
+            c = (sx * (w / 2 + bar + sw + 0.035), 0, 0.050)
+            rot_y = -sx * 0.09 if lod == 0 else None             # subtly tilted shutters catch warm storybook side-light
+            sh = sbox((0, 0, 0), (sw, h / 2 + 0.075, 0.048), "z-")
+            out.append(paint(_turn(sh, rot_y, 0.0, c) if rot_y else xf(sh, c), slot=shutter_slot))
             if lod == 0 and rich:
                 for yy in (-0.3 * h, 0.3 * h):
-                    out.append(paint(quadpart([(c[0] - sw * 0.8, yy - 0.05, 0.095), (c[0] + sw * 0.8, yy - 0.05, 0.095), (c[0] + sw * 0.8, yy + 0.05, 0.095), (c[0] - sw * 0.8, yy + 0.05, 0.095)], (0, 0, 1)), slot="trim"))
+                    bar_p = quadpart([(-sw * 0.82, yy - 0.055, 0.054), (sw * 0.82, yy - 0.055, 0.054), (sw * 0.82, yy + 0.055, 0.054), (-sw * 0.82, yy + 0.055, 0.054)], (0, 0, 1))
+                    out.append(paint(_turn(bar_p, rot_y, 0.0, c), slot="trim"))
     return out
 
 
 def door(w=1.3, h=2.5, knob_side=1, window_h=0.62):
-    """The front door: frame (slot trim), slab (slot accent) with two raised panels, a small lit window and a brass knob.
-    Built with its foot on y = 0 and the wall plane at z = 0."""
+    """The front door: deep recessed frame with welcoming lintel cap (slot trim), slab (slot accent) with two raised panels,
+    a cozy lit window and a brass knob. Built with its foot on y = 0 and the wall plane at z = 0."""
     lod = clay.LOD
     out = []
     cy = h / 2
     if lod == 0:
-        out.append(xf(paint(ring_frame(w, h, 0.17, 0.20), slot="trim"), (0, cy, 0)))
+        out.append(xf(paint(ring_frame(w, h, 0.175, 0.22), slot="trim"), (0, cy, 0)))
+        out.append(paint(sbox((0, h + 0.21, 0.15), (w / 2 + 0.28, 0.065, 0.16), "z-"), slot="trim"))
     else:
         out.append(paint(sbox((0, cy, 0.05), (w / 2 + 0.17, h / 2 + 0.17, 0.05), "z-"), slot="trim"))
-    zs = 0.085 if lod == 0 else 0.105
+    zs = 0.088 if lod == 0 else 0.105
     out.append(paint(quadpart([(-w / 2, 0, zs), (w / 2, 0, zs), (w / 2, h, zs), (-w / 2, h, zs)], (0, 0, 1)), slot="accent"))
     wy = h - 0.30 - window_h / 2
     if lod == 0:
-        out.append(xf(paint(ring_frame(w * 0.52, window_h, 0.06, 0.07), slot="trim"), (0, wy, zs)))
-        out.append(xf(glow_pane(w * 0.52, window_h, 0.03), (0, wy, zs)))
+        out.append(xf(paint(ring_frame(w * 0.52, window_h, 0.062, 0.078), slot="trim"), (0, wy, zs)))
+        out.append(xf(glow_pane(w * 0.52, window_h, 0.032), (0, wy, zs)))
         for (py, ph) in ((h * 0.47, 0.50), (h * 0.17, 0.52)):
-            pn = sbox((0, py, zs + 0.012), (w * 0.33, ph / 2, 0.022), "z-")
-            out.append(paint(pn, slot="accent", slot2="fluff", mix=0.16))
-        kn = ball((knob_side * w * 0.36, h * 0.44, zs + 0.07), 0.075, Q(7, 5), Q(4, 3))
+            pn = sbox((0, py, zs + 0.015), (w * 0.34, ph / 2, 0.025), "z-")
+            out.append(paint(pn, slot="accent", slot2="fluff", mix=0.18))
+        kn = ball((knob_side * w * 0.36, h * 0.44, zs + 0.075), 0.078, Q(7, 5), Q(4, 3))
         out.append(paint(kn, "brass", fam="metal"))
     else:
         out.append(xf(glow_pane(w * 0.52, window_h, 0.004), (0, wy, zs)))
@@ -326,17 +330,18 @@ def door(w=1.3, h=2.5, knob_side=1, window_h=0.62):
 # ---------------------------------------------------------------------------------------------------------------
 # The roof every body shares: ridge along X, the big front slope facing the street
 # ---------------------------------------------------------------------------------------------------------------
-def roof_y(z, rise=ROOF_RISE, run=ROOF_RUN, eave=ROOF_EAVE, power=1.2):
-    """Height of the roof's top surface above the wall top, at distance z from the ridge line: a slow curve that
-    is steep at the ridge and flares toward the eave (the storybook roof; no straight line)."""
-    t = np.clip(np.abs(z) / run, 0, 1)
-    return rise * (1 - t) ** power + eave
+def roof_y(z, rise=ROOF_RISE, run=ROOF_RUN, eave=ROOF_EAVE, power=1.34):
+    """Height of the roof's top surface above the wall top, at distance z from the ridge line: a gentle storybook
+    curve steep near the ridge that flares softly outward into a charming eave tip."""
+    t = np.clip(np.abs(z) / run, 0.0, 1.0)
+    flare = 0.08 * np.maximum(0.0, (t - 0.74) / 0.26) ** 2.0
+    return rise * (1.0 - t) ** power + eave + flare
 
 
-def roof_half_at(y, thick=ROOF_THICK, rise=ROOF_RISE, run=ROOF_RUN, eave=ROOF_EAVE, power=1.2):
+def roof_half_at(y, thick=ROOF_THICK, rise=ROOF_RISE, run=ROOF_RUN, eave=ROOF_EAVE, power=1.34):
     """Half depth of the gable wall at height y above the wall top (just under the roof's underside)."""
-    k = np.clip((y + thick * 1.15 - eave) / rise, 0, 1)
-    return np.minimum(run * (1 - k ** (1 / power)), HZ)
+    k = np.clip((y + thick * 1.15 - eave) / rise, 0.0, 1.0)
+    return np.minimum(run * (1.0 - k ** (1.0 / power)), HZ)
 
 
 def roof_slope(courses=6, x0=-ROOF_OVER_X, x1=ROOF_OVER_X, nx=3, lip=0.07, thick=ROOF_THICK, side=1, yfn=roof_y, run=ROOF_RUN, z0=0.0, rake=(True, True), under=True):
@@ -402,15 +407,15 @@ def roof_snow_field(cover=0.36, thick=0.30, rolls=((-3.6, 1.3), (1.2, 1.7), (4.4
             lobe = np.maximum(lobe, np.exp(-((x - rx) / (hl * 0.80)) ** 2))
         front = run * cover + wave + lobe * (run * (1 - cover) + 0.15)
         edge = np.where(z < 0, run * min(1.0, cover + 0.18) + wave, front)       # the back keeps a little more snow, with no lobes
-        th = thick * (0.75 + 0.55 * np.exp(-(az / 0.9) ** 2)) * (1.0 - 0.30 * sstep(edge - 1.0, edge, az))
-        slab = smax(smax(d - th, -(d + 0.35), 0.05), az - edge, 0.24)
-        slab = smax(slab, np.abs(x) - (over_x + 0.10), 0.18)
+        th = thick * (0.82 + 0.58 * np.exp(-(az / 0.92) ** 2)) * (0.90 + 0.28 * np.exp(-((az - edge + 0.28) / 0.42) ** 2))
+        slab = smax(smax(d - th, -(d + 0.36), 0.055), az - edge, 0.26)
+        slab = smax(slab, np.abs(x) - (over_x + 0.14), 0.20)
         out = slab
         for (rx, hl) in rolls:
-            e = run + 0.02
-            q = np.stack([np.clip(x, rx - hl, rx + hl), np.full_like(y, float(yfn(e)) + 0.10), np.full_like(z, e)], 1)
-            rr = 0.24 + 0.05 * np.sin(x * 2.1 + rx)
-            out = smin(out, np.sqrt(((p - q) * A(1, 1.15, 1.0)) ** 2 @ np.ones(3)) - rr, 0.20)
+            e = run + 0.06
+            q = np.stack([np.clip(x, rx - hl, rx + hl), np.full_like(y, float(yfn(e)) + 0.07), np.full_like(z, e)], 1)
+            rr = 0.27 + 0.06 * np.sin(x * 2.1 + rx)
+            out = smin(out, np.sqrt(((p - q) * A(1, 1.08, 1.0)) ** 2 @ np.ones(3)) - rr, 0.22)
         return out
     return handmade(f, 0.035, 0.9, seed)
 
@@ -454,15 +459,15 @@ def gable_wall(side, wall_seed=1):
 
 
 def chimney(x=2.9, z=-0.55, top=ROOF_RISE + ROOF_EAVE + 1.15, w=0.5, seed=4):
-    """A brick stack with a stone cap, a clay pot and its own snow. Returns (parts, top y)."""
+    """A brick stack with a flared stone cap, rounded clay pot and plush asymmetric snow. Returns (parts, top y)."""
     lod = clay.LOD
     y0 = float(roof_y(abs(z) + w)) - 0.3
     brick = mixrole("barn_red", "timber", 0.45)
     out = [paint(box((x, (y0 + top) / 2, z), (w, (top - y0) / 2, w), 0.06, "y-"), brick)]
-    out.append(paint(box((x, top + 0.09, z), (w + 0.12, 0.10, w + 0.12), 0.04), "stone"))
+    out.append(paint(box((x, top + 0.095, z), (w + 0.15, 0.105, w + 0.15), 0.05), "stone"))
     if lod < 2:
-        out.append(paint(cyl((x, top + 0.17, z), 0.26, 0.30, Q(8, 6), 0.21), mixrole("carrot", "timber", 0.6)))
-        out.append(mound((x - 0.12, top + 0.17, z + 0.06), (w + 0.08, 0.22, w + 0.10), Q(8, 6), Q(3, 2), seed, 0.03))
+        out.append(paint(lathe([(0.27, 0.0), (0.22, 0.24), (0.27, 0.29), (0.22, 0.32)], Q(8, 6), (x, top + 0.18, z)), mixrole("carrot", "timber", 0.56)))
+        out.append(mound((x - 0.14, top + 0.18, z + 0.08), (w + 0.12, 0.25, w + 0.13), Q(8, 6), Q(3, 2), seed, 0.032))
     if lod == 0:
         for (dy, dx) in ((0.35, -1), (0.8, 1), (1.25, -1)):       # a few bricks that stand proud
             out.append(paint(sbox((x + dx * 0.18, y0 + dy + 0.5, z + w + 0.012), (0.20, 0.09, 0.03), "z-"), mixrole("barn_red", "timber_light", 0.35)))
@@ -481,13 +486,13 @@ BULBS = ("berry", "gold", "leaf", "sky_blue", "rose")
 
 
 def bulb(c, k, r=0.15):
-    """One bulb hanging from c: near a little eight-sided drop, mid a four-sided one."""
+    """One plump teardrop bulb hanging from c: near an eight-sided drop, mid a four-sided one."""
     x, y, z = c
     col = P.ROLE_RGB[BULBS[k % len(BULBS)]]
     if clay.LOD == 0:                                            # eight triangles near, three further off
-        b = lathe([(0.0, 0.0), (r, -r * 1.0), (0.0, -r * 2.3)], 4, (x, y, z))
+        b = lathe([(0.0, 0.02), (r * 1.10, -r * 1.15), (0.0, -r * 2.25)], 4, (x, y, z))
     else:
-        b = lathe([(r * 1.2, -r * 0.5), (0.0, -r * 2.5)], 3, (x, y, z))
+        b = lathe([(r * 1.28, -r * 0.55), (0.0, -r * 2.45)], 3, (x, y, z))
     b["ao"][:] = 1.0
     return paint(b, col, fam="glow")
 

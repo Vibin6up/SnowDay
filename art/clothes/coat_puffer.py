@@ -14,8 +14,8 @@ PW = 2.6
 SEAMS = (0.752, 0.918, 1.080)
 # (y, half width, half depth, z centre) of the FULL coat, without the seams: hem, three bands, yoke, neck
 FULL = [(0.703, 0.196, 0.156, 0.004), (0.722, 0.207, 0.164, 0.004), (0.746, 0.209, 0.166, 0.005),
-        (0.815, 0.221, 0.175, 0.007), (0.868, 0.219, 0.173, 0.008), (0.985, 0.213, 0.166, 0.007), (1.035, 0.209, 0.161, 0.005),
-        (1.150, 0.198, 0.144, -0.001), (1.210, 0.187, 0.130, -0.004), (1.262, 0.164, 0.113, -0.006), (1.305, 0.124, 0.096, -0.008), (1.336, 0.084, 0.082, -0.008)]
+        (0.815, 0.223, 0.176, 0.008), (0.868, 0.219, 0.173, 0.008), (0.985, 0.213, 0.166, 0.007), (1.035, 0.209, 0.161, 0.005),
+        (1.150, 0.198, 0.144, -0.001), (1.210, 0.184, 0.130, -0.004), (1.262, 0.162, 0.113, -0.006), (1.305, 0.120, 0.096, -0.008), (1.336, 0.084, 0.082, -0.008)]
 
 
 def full(y):
@@ -60,7 +60,7 @@ def build(lod):
     rows = []
     for y in ys:
         hw, hd, zc = full(y)
-        k = 0.915 if y in SEAMS else (1.004 if min(abs(y - s) for s in SEAMS) < 0.011 else 1.0)       # the pressed seam, and the puff that stands up beside it
+        k = 0.900 if y == SEAMS[1] else (0.915 if y in SEAMS else (1.004 if min(abs(y - s) for s in SEAMS) < 0.011 else 1.0))       # the pressed seam, and the puff that stands up beside it
         rows.append((y, hw * k, hd * k, zc))
     rows = [(0.700, 0.120, 0.100, 0.004)] + rows
     if lod == 1:
@@ -92,10 +92,10 @@ def build(lod):
     if lod < 2:
         # a stand-up collar: a band that is taller than it is thick, open at the front where the zip ends
         n = Q(12, 9)
-        ring = [(np.sin(a) * 0.100, 1.338 - 0.022 * np.cos(a), -0.012 + np.cos(a) * 0.094) for a in np.linspace(0, 2 * np.pi, n, endpoint=False)]
-        collar = tube(ring, 0.030, Q(5, 4), closed=True)
-        cy = np.interp(np.arctan2(collar["v"][:, 0], collar["v"][:, 2] + 0.012), [-np.pi, 0, np.pi], [1.360, 1.316, 1.360])
-        collar["v"][:, 1] = cy + (collar["v"][:, 1] - cy) * 1.45
+        ring = [(np.sin(a) * 0.100, 1.340 - 0.022 * np.cos(a), -0.012 + np.cos(a) * 0.094) for a in np.linspace(0, 2 * np.pi, n, endpoint=False)]
+        collar = tube(ring, 0.032, Q(5, 4), closed=True)
+        cy = np.interp(np.arctan2(collar["v"][:, 0], collar["v"][:, 2] + 0.012), [-np.pi, 0, np.pi], [1.362, 1.318, 1.362])
+        collar["v"][:, 1] = cy + (collar["v"][:, 1] - cy) * 1.55
         G.recalc_normals(collar)
         paint(collar, slot="trim", fam="wool")
         weights(collar, chest=0.75, neck=0.25)

@@ -45,15 +45,19 @@ test("the panel alone leaves the storage and the network as they are", () => {
   assert.equal(p.win.localStorage.getItem("snowDay.v1"), "real players"); assert.equal(p.win.fetch, f);
 });
 
+const registeredGames = () => fs.readdirSync(path.join(ROOT, "js/games"))
+  .filter((f) => f.endsWith(".js") && read(`js/games/${f}`).includes("SD.Games.register("))
+  .map((f) => f.replace(".js", ""));
+
 test("the lap knows how to play every game", () => {
-  const src = read("js/core/perf.js"), games = fs.readdirSync(path.join(ROOT, "js/games")).map((f) => f.replace(".js", ""));
+  const src = read("js/core/perf.js"), games = registeredGames();
   for (const g of games) { const m = new RegExp(`\\b${g}: "(SD_\\w+_TEST)"`).exec(src); assert.ok(m, `${g} is missing in HOOKS`); assert.ok(read(`js/games/${g}.js`).includes("window." + m[1]), `${g} has no ${m[1]}`); }
 });
 
 test("the budget file is complete, and its marks are the ones on the last screen", () => {
   const p = page("?perf=1"); p.perf();
   assert.equal(JSON.stringify(p.win.SD.Perf.MARKS), JSON.stringify(budgets.marks));
-  const games = fs.readdirSync(path.join(ROOT, "js/games")).map((f) => f.replace(".js", ""));
+  const games = registeredGames();
   for (const [name, m] of Object.entries(budgets.machines)) {
     assert.ok(m.what, name); const places = Object.keys(m.places);
     if (!places.length) { assert.equal(m.chip, "", `${name} has no numbers yet, so it names no chip`); continue; }
