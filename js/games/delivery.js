@@ -1362,7 +1362,13 @@
         cabinGrp.visible = true;
         cabinGrp.position.set(stopSide * 15.2, h(cabinZ), cabinZ);
         cabinGrp.rotation.y = stopSide > 0 ? -0.58 : 0.58;
-        if (neighbor) { neighbor.place(1.45, 3.25, 0.25); neighbor.root.position.y = 0.34; neighbor.react("wave"); }
+        if (neighbor) {
+          neighbor.place(1.45, 3.25, 0.25); neighbor.root.position.y = 0.34; neighbor.react("wave");
+          if (A && A.playVoiceClip && !(A.isSpeaking && A.isSpeaking())) {
+            const ng = neighbor.look && neighbor.look.type === "girl" ? "girl" : "boy";
+            A.playVoiceClip("npc:delivery_hi_" + U.randi(0, 3), ng, "");
+          }
+        }
         return cName;
       }
 
@@ -1461,7 +1467,13 @@
         sparkBurst(sx, h(PZ) + 1.4, PZ - 1.2, 26, 4.8);
         flash(0x96ff8e, 0.78);
         kid.react("cheer");
-        if (neighbor) neighbor.react("cheer");
+        if (neighbor) {
+          neighbor.react("cheer");
+          if (A && A.playVoiceClip && !(A.isSpeaking && A.isSpeaking())) {
+            const ng = neighbor.look && neighbor.look.type === "girl" ? "girl" : "boy";
+            A.playVoiceClip("npc:delivery_thanks_" + U.randi(0, 5), ng, "");
+          }
+        }
 
         const coinTag = ctx.money(ctx.gain());
         const streakTag = streak >= 3 ? ` 🔥 ${streak}x Streak!` : streak === 2 ? ` ⭐ 2x Streak!` : "";

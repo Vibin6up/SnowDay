@@ -1971,6 +1971,7 @@
       sceneFx.pulseHarmony(1.0);
       kid.react("cheer");
       A.sfx.win();
+      if (A && A.playVoiceClip && !(A.isSpeaking && A.isSpeaking())) A.playVoiceClip("npc:studio_cheer_" + U.randi(0, 2), "narrator", "");
       ctx.banner("3/3! All 5 voices!", 3200, "Awesome! You unlocked all 5 instruments!");
     } else if (correct >= 1) {
       sceneFx.pulseHarmony(0.5);

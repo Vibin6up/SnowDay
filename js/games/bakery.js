@@ -2315,6 +2315,7 @@
       if (premium) {
         kid.react("cheer");
         sfx("cheer");
+        if (A && A.playVoiceClip && !(A.isSpeaking && A.isSpeaking())) A.playVoiceClip("npc:bakery_yum_" + U.randi(0, 3), "narrator", "");
         ctx.banner(streak >= 3 ? `🔥 ${streak}x Streak! Boxed!` : "✨ Cookie boxed!", 2200);
       } else {
         kid.react("wave");

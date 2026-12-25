@@ -1542,22 +1542,48 @@
       }
       if (p && typeof p === "object") { lastSpeak = Date.now() + (+p.pause || 300); setTimeout(next, +p.pause || 300); return; }
       if (!p) { next(); return; }
+      const pText = String(p);
+      if (!voicePick() && !o.noClipMatch && SD.TTS && SD.TTS.findPhrase && SD.TTS.playClip) {
+        const hit = SD.TTS.findPhrase(pText, o.gender);
+        if (hit && hit.key) {
+          let moved = false;
+          const goNext = () => { if (moved || my !== token) return; moved = true; next(); };
+          const clipPromise = SD.TTS.playClip(hit.key, o.gender || "narrator", pText, {
+            noFallback: true,
+            rate: +o.rate || +settings().speechRate || 1,
+            onStart: () => { lastSpeak = Date.now(); if (my === token && o.onPart) o.onPart(idx); },
+            onDone: () => {}
+          });
+          if (clipPromise && typeof clipPromise.then === "function") {
+            clipPromise.then((ok) => {
+              if (my !== token) return;
+              if (ok) { goNext(); return; }
+              speakPartSynth(pText, idx, my, next, o);
+            });
+            return;
+          }
+        }
+      }
+      speakPartSynth(pText, idx, my, next, o);
+    };
+    const speakPartSynth = (text, idx, tok, nextFn, opts) => {
+      if (tok !== token) return;
       try {
-        const u = new SpeechSynthesisUtterance(String(p)), v = A.voice();
+        const u = new SpeechSynthesisUtterance(text), v = A.voice();
         if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US";
-        u.rate = +o.rate || +settings().speechRate || 0.93;
-        const guardMs = Math.max(4500, Math.min(25000, Math.round((String(p).length * 95) / (u.rate || 0.93)) + 2500));
+        u.rate = +opts.rate || +settings().speechRate || 0.93;
+        const guardMs = Math.max(4500, Math.min(25000, Math.round((text.length * 95) / (u.rate || 0.93)) + 2500));
         clearTimeout(stuckTimer);
         stuckTimer = setTimeout(() => {
-          if (my !== token) return;
+          if (tok !== token) return;
           try { speechSynthesis.cancel(); } catch (e) {}
-          next();
+          nextFn();
         }, guardMs);
-        u.onstart = () => { lastSpeak = Date.now(); if (my === token && o.onPart) o.onPart(idx); };
-        u.onend = u.onerror = () => { clearTimeout(stuckTimer); stuckTimer = null; next(); };
+        u.onstart = () => { lastSpeak = Date.now(); if (tok === token && opts.onPart) opts.onPart(idx); };
+        u.onend = u.onerror = () => { clearTimeout(stuckTimer); stuckTimer = null; nextFn(); };
         keep.push(u);                                  // Chrome drops onend if the utterance is garbage-collected
-        A.utter(u, () => my === token, u.onend);
-      } catch (e) { clearTimeout(stuckTimer); stuckTimer = null; next(); }
+        A.utter(u, () => tok === token, u.onend);
+      } catch (e) { clearTimeout(stuckTimer); stuckTimer = null; nextFn(); }
     };
     setTimeout(next, 40);                              // ~40 ms after cancel() so the first syllable isn't clipped
     return my;

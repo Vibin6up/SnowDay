@@ -1804,7 +1804,10 @@
         }
         if (phase === "finish") {
           const pf = finT; finT += dt;
-          if (pf < 2 && finT >= 2) { kid.react("cheer"); sparkBurst(kid.root.position.x, h(SZ) + 3.3, SZ - 0.8, 30, 4); sfx("jingle"); sfx("win", "jingle"); }
+          if (pf < 2 && finT >= 2) {
+            kid.react("cheer"); sparkBurst(kid.root.position.x, h(SZ) + 3.3, SZ - 0.8, 30, 4); sfx("jingle"); sfx("win", "jingle");
+            if (A && A.playVoiceClip && !(A.isSpeaking && A.isSpeaking())) A.playVoiceClip("npc:sled_cheer_" + U.randi(0, 3), "narrator", "");
+          }
           // confetti keeps falling BEHIND the arch (the sign hides it as it passes: the lettering stays clean)
           confAcc += dt * 34;
           while (confAcc >= 1) { confAcc -= 1; const c = SPARK_C[(Math.random() * SPARK_C.length) | 0], cz = finish.z + Math.max(0, SZ + 6 - finish.z) * 0.45 + U.rand(1, 4.5);

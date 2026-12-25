@@ -1591,6 +1591,15 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         kid.faceTo(KID_FACE);
         bubble(c, who(c, `<span>· order ${i + 1} of ${SHIFT}</span>`) + (c.vip ? `<div class="co-vip-badge">⭐ VIP Order!</div>` : "") + `<div class="co-say">One cocoa, please!</div>`, c.vip ? "vip" : "");
         bubEl.dataset.say = "One cocoa, please!";
+        if (SD.A && SD.A.playVoiceClip && !(SD.A.isSpeaking && SD.A.isSpeaking())) {
+          if (c.vip) {
+            const vi = U.randi(0, 1);
+            SD.A.playVoiceClip("npc:cocoa_vip_" + vi, "npc_grownup", "");
+          } else {
+            const hi = U.randi(0, 5), hg = c.kid && c.kid.look && c.kid.look.type === "girl" ? "girl" : "boy";
+            SD.A.playVoiceClip("npc:cocoa_hi_" + hi, hg, "");
+          }
+        }
         await wait(0.6);
         const ok = await ctx.askCard(nq.q);
         await setupCardMug();

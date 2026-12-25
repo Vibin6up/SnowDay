@@ -1912,6 +1912,7 @@
             finSpun = true;
             kid.react("cheer");
             sfx("jingle");
+            if (SD.A && SD.A.playVoiceClip && !(SD.A.isSpeaking && SD.A.isSpeaking())) SD.A.playVoiceClip("npc:skate_cheer_" + U.randi(0, 3), "narrator", "");
           }
           if (!E.reduceMotion) {
             confAcc += dt * (calmNow ? 14 : 26);

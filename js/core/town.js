@@ -2341,6 +2341,9 @@
     x.fly = { seed, at: x.p - ago };                          // below zero for one that began before this child came
     visitDone(x, seed, ago);
     saveSanta();   // now, so that no reload can bring the same visit back
+    if (santaOn() && A && A.playVoiceClip && !(A.isSpeaking && A.isSpeaking())) {
+      try { A.playVoiceClip("npc:santa_" + U.randi(0, 2), "npc_santa", ""); } catch (e) {}
+    }
     return true;
   }
   /** For a shared street. The fly-by joins in at the right point, also when the child comes outside in the middle of it. */

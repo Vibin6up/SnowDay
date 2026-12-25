@@ -1382,6 +1382,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     say(themeMatched ? `Meet ${name}! You matched the workshop request!` : `Meet ${name}!`);
     sfx("jingle");
     if (themeMatched) tween(0.2, () => {}).then(() => { if (ctx.alive) { sfx("combo", 6); sfx("sparkle"); } });
+    if (SD.A && SD.A.playVoiceClip && !(SD.A.isSpeaking && SD.A.isSpeaking())) SD.A.playVoiceClip("npc:snowman_cheer_" + U.randi(0, 3), "narrator", "");
     await new Promise((res) => { photoEl.querySelector("button").onclick = () => { sfx("tap"); res(); }; });
     photoEl.remove();
     if (kidHidden) kid.root.visible = true;

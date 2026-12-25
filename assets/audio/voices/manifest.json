@@ -1,1217 +1,2205 @@
 {
-  "version": 2,
+  "version": 3,
+  "engine": "kokoro-82m-v1.0",
   "voices": {
-    "girl": "en-US-AnaNeural",
-    "boy": "en-US-AndrewNeural",
-    "narrator": "en-US-AvaNeural"
+    "narrator": "af_heart",
+    "girl": "af_bella",
+    "boy": "am_puck",
+    "npc_girl_1": "af_bella",
+    "npc_girl_2": "af_sky",
+    "npc_girl_3": "af_nova",
+    "npc_boy_1": "am_puck",
+    "npc_boy_2": "am_liam",
+    "npc_boy_3": "am_fenrir",
+    "npc_grownup": "am_michael",
+    "npc_santa": "am_santa"
   },
   "clips": {
     "emote:wave": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_wave.mp3",
-        "text": "Hi there!"
+        "text": "Hi there!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_wave.mp3",
-        "text": "Hi there!"
+        "text": "Hi there!",
+        "voice": "am_puck"
       }
     },
     "emote:cheer": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_cheer.mp3",
-        "text": "Woohoo! Yeah!"
+        "text": "Woohoo! Yeah!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_cheer.mp3",
-        "text": "Woohoo! Yeah!"
+        "text": "Woohoo! Yeah!",
+        "voice": "am_puck"
       }
     },
     "emote:clap": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_clap.mp3",
-        "text": "Let's gooo!"
+        "text": "Let's gooo!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_clap.mp3",
-        "text": "Let's gooo!"
+        "text": "Let's gooo!",
+        "voice": "am_puck"
       }
     },
     "emote:hop": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_hop.mp3",
-        "text": "Boing!"
+        "text": "Boing!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_hop.mp3",
-        "text": "Boing!"
+        "text": "Boing!",
+        "voice": "am_puck"
       }
     },
     "emote:spin": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_spin.mp3",
-        "text": "Wheee!"
+        "text": "Wheee!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_spin.mp3",
-        "text": "Wheee!"
+        "text": "Wheee!",
+        "voice": "am_puck"
       }
     },
     "emote:dance": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_dance.mp3",
-        "text": "Let's dance!"
+        "text": "Let's dance!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_dance.mp3",
-        "text": "Let's dance!"
+        "text": "Let's dance!",
+        "voice": "am_puck"
       }
     },
     "emote:thumbsup": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_thumbsup.mp3",
-        "text": "Alright!"
+        "text": "Alright!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_thumbsup.mp3",
-        "text": "Alright!"
+        "text": "Alright!",
+        "voice": "am_puck"
       }
     },
     "emote:snowangel": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_snowangel.mp3",
-        "text": "Snow angel time!"
+        "text": "Snow angel time!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_snowangel.mp3",
-        "text": "Snow angel time!"
+        "text": "Snow angel time!",
+        "voice": "am_puck"
       }
     },
     "emote:backflip": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_backflip.mp3",
-        "text": "Ta-da!"
+        "text": "Ta-da!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_backflip.mp3",
-        "text": "Ta-da!"
+        "text": "Ta-da!",
+        "voice": "am_puck"
       }
     },
     "emote:juggle": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_juggle.mp3",
-        "text": "Watch this!"
+        "text": "Watch this!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_juggle.mp3",
-        "text": "Watch this!"
+        "text": "Watch this!",
+        "voice": "am_puck"
       }
     },
     "emote:waddle": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_waddle.mp3",
-        "text": "Waddle, waddle!"
+        "text": "Waddle, waddle!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_waddle.mp3",
-        "text": "Waddle, waddle!"
+        "text": "Waddle, waddle!",
+        "voice": "am_puck"
       }
     },
     "emote:robot": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_robot.mp3",
-        "text": "Beep boop!"
+        "text": "Beep boop!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_robot.mp3",
-        "text": "Beep boop!"
+        "text": "Beep boop!",
+        "voice": "am_puck"
       }
     },
     "emote:oops": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_oops.mp3",
-        "text": "Whoa, whoops!"
+        "text": "Whoa, whoops!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_oops.mp3",
-        "text": "Whoa, whoops!"
+        "text": "Whoa, whoops!",
+        "voice": "am_puck"
       }
     },
     "emote:sad": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_sad.mp3",
-        "text": "Aw, man."
+        "text": "Aw, man.",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_sad.mp3",
-        "text": "Aw, man."
+        "text": "Aw, man.",
+        "voice": "am_puck"
       }
     },
     "emote:throw": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_throw.mp3",
-        "text": "Heads up!"
+        "text": "Heads up!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_throw.mp3",
-        "text": "Heads up!"
+        "text": "Heads up!",
+        "voice": "am_puck"
       }
     },
     "emote:frostcomet": {
       "girl": {
         "path": "assets/audio/voices/emotes/girl_frostcomet.mp3",
-        "text": "To the snow-stars!"
+        "text": "To the snow-stars!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/emotes/boy_frostcomet.mp3",
-        "text": "To the snow-stars!"
+        "text": "To the snow-stars!",
+        "voice": "am_puck"
       }
     },
     "cocoa:thanks_0": {
       "girl": {
         "path": "assets/audio/voices/cocoa/girl_thanks_0.mp3",
-        "text": "Mmm, best cocoa ever! Thank you!"
+        "text": "Mmm, best cocoa ever! Thank you!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/cocoa/boy_thanks_0.mp3",
-        "text": "Mmm, best cocoa ever! Thank you!"
+        "text": "Mmm, best cocoa ever! Thank you!",
+        "voice": "am_puck"
       }
     },
     "cocoa:thanks_1": {
       "girl": {
         "path": "assets/audio/voices/cocoa/girl_thanks_1.mp3",
-        "text": "Ooh, toasted marshmallows! You're awesome!"
+        "text": "Ooh, toasted marshmallows! You're awesome!",
+        "voice": "af_sky"
       },
       "boy": {
         "path": "assets/audio/voices/cocoa/boy_thanks_1.mp3",
-        "text": "Ooh, toasted marshmallows! You're awesome!"
+        "text": "Ooh, toasted marshmallows! You're awesome!",
+        "voice": "am_liam"
       }
     },
     "cocoa:thanks_2": {
       "girl": {
         "path": "assets/audio/voices/cocoa/girl_thanks_2.mp3",
-        "text": "Sip, sip, hooray! So cozy!"
+        "text": "Sip, sip, hooray! So cozy!",
+        "voice": "af_nova"
       },
       "boy": {
         "path": "assets/audio/voices/cocoa/boy_thanks_2.mp3",
-        "text": "Sip, sip, hooray! So cozy!"
+        "text": "Sip, sip, hooray! So cozy!",
+        "voice": "am_fenrir"
       }
     },
     "cocoa:thanks_3": {
       "girl": {
         "path": "assets/audio/voices/cocoa/girl_thanks_3.mp3",
-        "text": "Whoa, that hits the spot! Thanks a bunch!"
+        "text": "Whoa, that hits the spot! Thanks a bunch!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/cocoa/boy_thanks_3.mp3",
-        "text": "Whoa, that hits the spot! Thanks a bunch!"
+        "text": "Whoa, that hits the spot! Thanks a bunch!",
+        "voice": "am_puck"
       }
     },
     "cocoa:thanks_4": {
       "girl": {
         "path": "assets/audio/voices/cocoa/girl_thanks_4.mp3",
-        "text": "Delicious! Keep the change!"
+        "text": "Delicious! Keep the change!",
+        "voice": "af_sky"
       },
       "boy": {
         "path": "assets/audio/voices/cocoa/boy_thanks_4.mp3",
-        "text": "Delicious! Keep the change!"
+        "text": "Delicious! Keep the change!",
+        "voice": "am_liam"
       }
     },
     "cocoa:thanks_5": {
       "girl": {
         "path": "assets/audio/voices/cocoa/girl_thanks_5.mp3",
-        "text": "So warm and chocolatey! Thank you!"
+        "text": "So warm and chocolatey! Thank you!",
+        "voice": "af_nova"
       },
       "boy": {
         "path": "assets/audio/voices/cocoa/boy_thanks_5.mp3",
-        "text": "So warm and chocolatey! Thank you!"
+        "text": "So warm and chocolatey! Thank you!",
+        "voice": "am_fenrir"
       }
     },
     "cocoa:thanks_6": {
       "girl": {
         "path": "assets/audio/voices/cocoa/girl_thanks_6.mp3",
-        "text": "Yum! Just what I ordered!"
+        "text": "Yum! Just what I ordered!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/cocoa/boy_thanks_6.mp3",
-        "text": "Yum! Just what I ordered!"
+        "text": "Yum! Just what I ordered!",
+        "voice": "am_puck"
       }
     },
     "cocoa:thanks_7": {
       "girl": {
         "path": "assets/audio/voices/cocoa/girl_thanks_7.mp3",
-        "text": "You make the best cocoa in town!"
+        "text": "You make the best cocoa in town!",
+        "voice": "af_sky"
       },
       "boy": {
         "path": "assets/audio/voices/cocoa/boy_thanks_7.mp3",
-        "text": "You make the best cocoa in town!"
+        "text": "You make the best cocoa in town!",
+        "voice": "am_liam"
       }
     },
     "cocoa:thanks_8": {
       "girl": {
         "path": "assets/audio/voices/cocoa/girl_thanks_8.mp3",
-        "text": "Warmest mug on a snow day! Thanks!"
+        "text": "Warmest mug on a snow day! Thanks!",
+        "voice": "af_nova"
       },
       "boy": {
         "path": "assets/audio/voices/cocoa/boy_thanks_8.mp3",
-        "text": "Warmest mug on a snow day! Thanks!"
+        "text": "Warmest mug on a snow day! Thanks!",
+        "voice": "am_fenrir"
       }
     },
     "cocoa:thanks_9": {
       "girl": {
         "path": "assets/audio/voices/cocoa/girl_thanks_9.mp3",
-        "text": "Sweet! Five stars from me!"
+        "text": "Sweet! Five stars from me!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/cocoa/boy_thanks_9.mp3",
-        "text": "Sweet! Five stars from me!"
+        "text": "Sweet! Five stars from me!",
+        "voice": "am_puck"
       }
     },
     "cocoa:thanks_10": {
       "girl": {
         "path": "assets/audio/voices/cocoa/girl_thanks_10.mp3",
-        "text": "Oh wow, this is magical! Thank you!"
+        "text": "Oh wow, this is magical! Thank you!",
+        "voice": "af_sky"
       },
       "boy": {
         "path": "assets/audio/voices/cocoa/boy_thanks_10.mp3",
-        "text": "Oh wow, this is magical! Thank you!"
+        "text": "Oh wow, this is magical! Thank you!",
+        "voice": "am_liam"
       }
     },
     "cocoa:thanks_11": {
       "girl": {
         "path": "assets/audio/voices/cocoa/girl_thanks_11.mp3",
-        "text": "Cheers to you! See you soon!"
+        "text": "Cheers to you! See you soon!",
+        "voice": "af_nova"
       },
       "boy": {
         "path": "assets/audio/voices/cocoa/boy_thanks_11.mp3",
-        "text": "Cheers to you! See you soon!"
+        "text": "Cheers to you! See you soon!",
+        "voice": "am_fenrir"
       }
     },
     "snowball:hit_0": {
       "girl": {
         "path": "assets/audio/voices/snowball/girl_hit_0.mp3",
-        "text": "Whoa, got me!"
+        "text": "Whoa, got me!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/snowball/boy_hit_0.mp3",
-        "text": "Whoa, got me!"
+        "text": "Whoa, got me!",
+        "voice": "am_puck"
       }
     },
     "snowball:hit_1": {
       "girl": {
         "path": "assets/audio/voices/snowball/girl_hit_1.mp3",
-        "text": "Brrr, direct hit!"
+        "text": "Brrr, direct hit!",
+        "voice": "af_sky"
       },
       "boy": {
         "path": "assets/audio/voices/snowball/boy_hit_1.mp3",
-        "text": "Brrr, direct hit!"
+        "text": "Brrr, direct hit!",
+        "voice": "am_liam"
+      }
+    },
+    "snowball:hit_2": {
+      "girl": {
+        "path": "assets/audio/voices/snowball/girl_hit_2.mp3",
+        "text": "Poof! Snow everywhere!",
+        "voice": "af_nova"
+      },
+      "boy": {
+        "path": "assets/audio/voices/snowball/boy_hit_2.mp3",
+        "text": "Poof! Snow everywhere!",
+        "voice": "am_fenrir"
+      }
+    },
+    "snowball:hit_3": {
+      "girl": {
+        "path": "assets/audio/voices/snowball/girl_hit_3.mp3",
+        "text": "Whoa, what a shot!",
+        "voice": "af_bella"
+      },
+      "boy": {
+        "path": "assets/audio/voices/snowball/boy_hit_3.mp3",
+        "text": "Whoa, what a shot!",
+        "voice": "am_puck"
       }
     },
     "snowball:dodge_0": {
       "girl": {
         "path": "assets/audio/voices/snowball/girl_dodge_0.mp3",
-        "text": "Missed me!"
+        "text": "Missed me!",
+        "voice": "af_sky"
       },
       "boy": {
         "path": "assets/audio/voices/snowball/boy_dodge_0.mp3",
-        "text": "Missed me!"
+        "text": "Missed me!",
+        "voice": "am_liam"
       }
     },
     "snowball:dodge_1": {
       "girl": {
         "path": "assets/audio/voices/snowball/girl_dodge_1.mp3",
-        "text": "Too slow, ha ha!"
+        "text": "Whoa, close one!",
+        "voice": "af_nova"
       },
       "boy": {
         "path": "assets/audio/voices/snowball/boy_dodge_1.mp3",
-        "text": "Too slow, ha ha!"
+        "text": "Whoa, close one!",
+        "voice": "am_fenrir"
+      }
+    },
+    "snowball:dodge_2": {
+      "girl": {
+        "path": "assets/audio/voices/snowball/girl_dodge_2.mp3",
+        "text": "Nice throw!",
+        "voice": "af_bella"
+      },
+      "boy": {
+        "path": "assets/audio/voices/snowball/boy_dodge_2.mp3",
+        "text": "Nice throw!",
+        "voice": "am_puck"
       }
     },
     "snowball:throw_0": {
       "girl": {
         "path": "assets/audio/voices/snowball/girl_throw_0.mp3",
-        "text": "Incoming!"
+        "text": "Incoming!",
+        "voice": "af_sky"
       },
       "boy": {
         "path": "assets/audio/voices/snowball/boy_throw_0.mp3",
-        "text": "Incoming!"
+        "text": "Incoming!",
+        "voice": "am_liam"
       }
     },
     "snowball:throw_1": {
       "girl": {
         "path": "assets/audio/voices/snowball/girl_throw_1.mp3",
-        "text": "Heads up, snow incoming!"
+        "text": "Heads up, snow incoming!",
+        "voice": "af_nova"
       },
       "boy": {
         "path": "assets/audio/voices/snowball/boy_throw_1.mp3",
-        "text": "Heads up, snow incoming!"
+        "text": "Heads up, snow incoming!",
+        "voice": "am_fenrir"
+      }
+    },
+    "snowball:throw_2": {
+      "girl": {
+        "path": "assets/audio/voices/snowball/girl_throw_2.mp3",
+        "text": "Here comes a snowball!",
+        "voice": "af_bella"
+      },
+      "boy": {
+        "path": "assets/audio/voices/snowball/boy_throw_2.mp3",
+        "text": "Here comes a snowball!",
+        "voice": "am_puck"
+      }
+    },
+    "snowball:throw_3": {
+      "girl": {
+        "path": "assets/audio/voices/snowball/girl_throw_3.mp3",
+        "text": "Watch out, special delivery!",
+        "voice": "af_sky"
+      },
+      "boy": {
+        "path": "assets/audio/voices/snowball/boy_throw_3.mp3",
+        "text": "Watch out, special delivery!",
+        "voice": "am_liam"
       }
     },
     "snowball:win_0": {
       "girl": {
         "path": "assets/audio/voices/snowball/girl_win_0.mp3",
-        "text": "Awesome snowball fight!"
+        "text": "Awesome snowball fight!",
+        "voice": "af_nova"
       },
       "boy": {
         "path": "assets/audio/voices/snowball/boy_win_0.mp3",
-        "text": "Awesome snowball fight!"
+        "text": "Awesome snowball fight!",
+        "voice": "am_fenrir"
       }
     },
     "snowball:win_1": {
       "girl": {
         "path": "assets/audio/voices/snowball/girl_win_1.mp3",
-        "text": "Snowball champs! Woo!"
+        "text": "Snowball champs! Woo!",
+        "voice": "af_bella"
       },
       "boy": {
         "path": "assets/audio/voices/snowball/boy_win_1.mp3",
-        "text": "Snowball champs! Woo!"
+        "text": "Snowball champs! Woo!",
+        "voice": "am_puck"
+      }
+    },
+    "snowball:win_2": {
+      "girl": {
+        "path": "assets/audio/voices/snowball/girl_win_2.mp3",
+        "text": "Best fort battle ever!",
+        "voice": "af_sky"
+      },
+      "boy": {
+        "path": "assets/audio/voices/snowball/boy_win_2.mp3",
+        "text": "Best fort battle ever!",
+        "voice": "am_liam"
+      }
+    },
+    "snowball:win_3": {
+      "girl": {
+        "path": "assets/audio/voices/snowball/girl_win_3.mp3",
+        "text": "High five! Good game!",
+        "voice": "af_nova"
+      },
+      "boy": {
+        "path": "assets/audio/voices/snowball/boy_win_3.mp3",
+        "text": "High five! Good game!",
+        "voice": "am_fenrir"
       }
     },
     "narrator:remed_intro": {
       "narrator": {
         "path": "assets/audio/voices/narrator/remed_intro.mp3",
-        "text": "It looks like you might not be too sure about this kind of problem. Let's take a look real quick together."
+        "text": "It looks like you might not be too sure about this kind of problem. Let's take a look real quick together.",
+        "voice": "af_heart"
       }
     },
     "narrator:remed_praise": {
       "narrator": {
         "path": "assets/audio/voices/narrator/remed_praise.mp3",
-        "text": "Nice work! You've got it! Let's get back to the snow!"
+        "text": "Nice work! You've got it! Let's get back to the snow!",
+        "voice": "af_heart"
       }
     },
     "narrator:remed_retry": {
       "narrator": {
         "path": "assets/audio/voices/narrator/remed_retry.mp3",
-        "text": "No worries at all! Let's try looking at how it works one more time together."
+        "text": "No worries at all! Let's try looking at how it works one more time together.",
+        "voice": "af_heart"
       }
     },
     "narrator:boost_lock": {
       "narrator": {
         "path": "assets/audio/voices/narrator/boost_lock.mp3",
-        "text": "Almost! Pick another game — this time, complete the whole game to head back to the neighborhood!"
+        "text": "Almost! Pick another game. This time, complete the whole game to head back to the neighborhood!",
+        "voice": "af_heart"
       }
     },
     "narrator:ach_unlock": {
       "narrator": {
         "path": "assets/audio/voices/narrator/ach_unlock.mp3",
-        "text": "Awesome job! You unlocked a brand new goal reward!"
+        "text": "Awesome job! You unlocked a brand new goal reward!",
+        "voice": "af_heart"
       }
     },
     "ui:title_welcome": {
       "narrator": {
         "path": "assets/audio/voices/ui/title_welcome.mp3",
-        "text": "It's a Snow Day! Are you ready to play?"
+        "text": "It's a Snow Day! Are you ready to play?",
+        "voice": "af_heart"
       }
     },
     "ui:page_name": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_name.mp3",
-        "text": "Tap the letters to type your name."
+        "text": "Tap the letters to type your name.",
+        "voice": "af_heart"
       }
     },
     "ui:page_grade": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_grade.mp3",
-        "text": "What grade are you in? Then pick what you want to practice."
+        "text": "What grade are you in? Then pick what you want to practice.",
+        "voice": "af_heart"
       }
     },
     "ui:page_me": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_me.mp3",
-        "text": "Pick boy or girl, and your skin."
+        "text": "Pick boy or girl, and your skin.",
+        "voice": "af_heart"
       }
     },
     "ui:page_face": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_face.mp3",
-        "text": "Pick your eyes, eyebrows, nose, chin, and smile."
+        "text": "Pick your eyes, eyebrows, nose, chin, and smile.",
+        "voice": "af_heart"
       }
     },
     "ui:page_hair": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_hair.mp3",
-        "text": "Pick your hair style and color."
+        "text": "Pick your hair style and color.",
+        "voice": "af_heart"
       }
     },
     "ui:page_clothes": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_clothes.mp3",
-        "text": "Pick your jacket, colors, pants, and boots."
+        "text": "Pick your jacket, colors, pants, and boots.",
+        "voice": "af_heart"
       }
     },
     "ui:page_extras": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_extras.mp3",
-        "text": "Pick a hat, a scarf, trim color, and your mittens."
+        "text": "Pick a hat, a scarf, trim color, and your mittens.",
+        "voice": "af_heart"
       }
     },
     "ui:page_gear": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_gear.mp3",
-        "text": "Shop for festive winter coats, holiday hats, and fun backpacks!"
+        "text": "Shop for festive winter coats, holiday hats, and fun backpacks!",
+        "voice": "af_heart"
       }
     },
     "ui:page_suits": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_suits.mp3",
-        "text": "Dress up in cozy animal snow suits!"
+        "text": "Dress up in cozy animal snow suits!",
+        "voice": "af_heart"
       }
     },
     "ui:page_rides": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_rides.mp3",
-        "text": "Rides make you faster in town! Pick a ride, snowmobile paint, or snow trail."
+        "text": "Rides make you faster in town! Pick a ride, snowmobile paint, or snow trail.",
+        "voice": "af_heart"
       }
     },
     "ui:page_pets": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_pets.mp3",
-        "text": "Pick a snowy buddy to follow you around the village!"
+        "text": "Pick a snowy buddy to follow you around the village!",
+        "voice": "af_heart"
       }
     },
     "ui:page_porch": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_porch.mp3",
-        "text": "Decorate your house door, wreath, roof lights, mailbox, and front yard!"
+        "text": "Decorate your house door, wreath, roof lights, mailbox, and front yard!",
+        "voice": "af_heart"
       }
     },
     "ui:page_emotes": {
       "narrator": {
         "path": "assets/audio/voices/ui/page_emotes.mp3",
-        "text": "Tap an emote to try it out, or unlock new moves!"
+        "text": "Tap an emote to try it out, or unlock new moves!",
+        "voice": "af_heart"
       }
     },
     "ui:pick_clothes": {
       "narrator": {
         "path": "assets/audio/voices/ui/pick_clothes.mp3",
-        "text": "Pick your clothes."
+        "text": "Pick your clothes.",
+        "voice": "af_heart"
       }
     },
     "ui:pick_gs": {
       "narrator": {
         "path": "assets/audio/voices/ui/pick_gs.mp3",
-        "text": "Pick your grade, and what you want to practice."
+        "text": "Pick your grade, and what you want to practice.",
+        "voice": "af_heart"
       }
     },
     "ui:grade_1": {
       "narrator": {
         "path": "assets/audio/voices/ui/grade_1.mp3",
-        "text": "First grade"
+        "text": "First grade",
+        "voice": "af_heart"
       }
     },
     "ui:grade_2": {
       "narrator": {
         "path": "assets/audio/voices/ui/grade_2.mp3",
-        "text": "Second grade"
+        "text": "Second grade",
+        "voice": "af_heart"
       }
     },
     "ui:grade_3": {
       "narrator": {
         "path": "assets/audio/voices/ui/grade_3.mp3",
-        "text": "Third grade"
+        "text": "Third grade",
+        "voice": "af_heart"
       }
     },
     "ui:grade_4": {
       "narrator": {
         "path": "assets/audio/voices/ui/grade_4.mp3",
-        "text": "Fourth grade"
+        "text": "Fourth grade",
+        "voice": "af_heart"
       }
     },
     "ui:grade_5": {
       "narrator": {
         "path": "assets/audio/voices/ui/grade_5.mp3",
-        "text": "Fifth grade"
+        "text": "Fifth grade",
+        "voice": "af_heart"
       }
     },
     "ui:subj_math": {
       "narrator": {
         "path": "assets/audio/voices/ui/subj_math.mp3",
-        "text": "Math"
+        "text": "Math",
+        "voice": "af_heart"
       }
     },
     "ui:subj_ela": {
       "narrator": {
         "path": "assets/audio/voices/ui/subj_ela.mp3",
-        "text": "Reading"
+        "text": "Reading",
+        "voice": "af_heart"
       }
     },
     "ui:subj_both": {
       "narrator": {
         "path": "assets/audio/voices/ui/subj_both.mp3",
-        "text": "Both, math and reading"
+        "text": "Both, math and reading",
+        "voice": "af_heart"
       }
     },
     "ui:buy_lodge": {
       "narrator": {
         "path": "assets/audio/voices/ui/buy_lodge.mp3",
-        "text": "Buy that in Timber Lodge!"
+        "text": "Buy that in Timber Lodge!",
+        "voice": "af_heart"
       }
     },
     "ui:back_clothes": {
       "narrator": {
         "path": "assets/audio/voices/ui/back_clothes.mp3",
-        "text": "Back in your winter clothes."
+        "text": "Back in your winter clothes.",
+        "voice": "af_heart"
       }
     },
     "ui:own_walk": {
       "narrator": {
         "path": "assets/audio/voices/ui/own_walk.mp3",
-        "text": "Going out on your own."
+        "text": "Going out on your own.",
+        "voice": "af_heart"
       }
     },
     "ui:spot_cleared": {
       "narrator": {
         "path": "assets/audio/voices/ui/spot_cleared.mp3",
-        "text": "Spot cleared."
+        "text": "Spot cleared.",
+        "voice": "af_heart"
       }
     },
     "ui:off_pack": {
       "narrator": {
         "path": "assets/audio/voices/ui/off_pack.mp3",
-        "text": "Took off backpack."
+        "text": "Took off backpack.",
+        "voice": "af_heart"
       }
     },
     "ui:off_hat": {
       "narrator": {
         "path": "assets/audio/voices/ui/off_hat.mp3",
-        "text": "Took off hat."
+        "text": "Took off hat.",
+        "voice": "af_heart"
       }
     },
     "ui:read_slower": {
       "narrator": {
         "path": "assets/audio/voices/ui/read_slower.mp3",
-        "text": "Reading slower."
+        "text": "Reading slower.",
+        "voice": "af_heart"
       }
     },
     "ui:read_faster": {
       "narrator": {
         "path": "assets/audio/voices/ui/read_faster.mp3",
-        "text": "Reading faster."
+        "text": "Reading faster.",
+        "voice": "af_heart"
       }
     },
     "ui:voice_intro": {
       "narrator": {
         "path": "assets/audio/voices/ui/voice_intro.mp3",
-        "text": "Hi! I will read the questions to you."
+        "text": "Hi! I will read the questions to you.",
+        "voice": "af_heart"
       }
     },
     "ui:voice_test": {
       "narrator": {
         "path": "assets/audio/voices/ui/voice_test.mp3",
-        "text": "Hi! I will read the questions to you. What is 6 times 7?"
+        "text": "Hi! I will read the questions to you. What is 6 times 7?",
+        "voice": "af_heart"
       }
     },
     "ui:rate_sample": {
       "narrator": {
         "path": "assets/audio/voices/ui/rate_sample.mp3",
-        "text": "This is how fast I will read."
+        "text": "This is how fast I will read.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:pic_snowman": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/pic_snowman.mp3",
+        "text": "snowman",
+        "voice": "af_heart"
+      }
+    },
+    "ui:pic_sled": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/pic_sled.mp3",
+        "text": "sled",
+        "voice": "af_heart"
+      }
+    },
+    "ui:pic_mitten": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/pic_mitten.mp3",
+        "text": "mitten",
+        "voice": "af_heart"
+      }
+    },
+    "ui:pic_star": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/pic_star.mp3",
+        "text": "star",
+        "voice": "af_heart"
+      }
+    },
+    "ui:pic_penguin": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/pic_penguin.mp3",
+        "text": "penguin",
+        "voice": "af_heart"
+      }
+    },
+    "ui:pic_fox": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/pic_fox.mp3",
+        "text": "fox",
+        "voice": "af_heart"
+      }
+    },
+    "ui:pic_owl": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/pic_owl.mp3",
+        "text": "owl",
+        "voice": "af_heart"
+      }
+    },
+    "ui:pic_fish": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/pic_fish.mp3",
+        "text": "fish",
+        "voice": "af_heart"
+      }
+    },
+    "ui:pic_cookie": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/pic_cookie.mp3",
+        "text": "cookie",
+        "voice": "af_heart"
+      }
+    },
+    "ui:pic_cocoa": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/pic_cocoa.mp3",
+        "text": "cup of cocoa",
+        "voice": "af_heart"
+      }
+    },
+    "ui:pic_gift": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/pic_gift.mp3",
+        "text": "shovel",
+        "voice": "af_heart"
+      }
+    },
+    "ui:pic_tree": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/pic_tree.mp3",
+        "text": "tree",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_type_code": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_type_code.mp3",
+        "text": "Type the class code",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_is_code": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_is_code.mp3",
+        "text": "Is this your class code?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_tap_go": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_tap_go.mp3",
+        "text": "Now tap the green Go button.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_all_go": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_all_go.mp3",
+        "text": "Is that all? Then tap the green Go button.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_find_shape": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_find_shape.mp3",
+        "text": "Find the shape from your card.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_find_shape_next": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_find_shape_next.mp3",
+        "text": "Find the shape from your card. It is next to your name.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_find_name": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_find_name.mp3",
+        "text": "Find your name.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_tap_pics": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_tap_pics.mp3",
+        "text": "Tap your pictures in order",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_wrong_pics": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_wrong_pics.mp3",
+        "text": "Not quite. Look at your card and try again.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_sign_in": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_sign_in.mp3",
+        "text": "Sign in",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_almost": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_almost.mp3",
+        "text": "Almost there!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_pick_school": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_pick_school.mp3",
+        "text": "Tap the button. Then pick your school account.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_ask_unlock": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_ask_unlock.mp3",
+        "text": "Ask your teacher to unlock your card",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_card_resting": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_card_resting.mp3",
+        "text": "Your card is resting. Your teacher can open it again.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_what_grade": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_what_grade.mp3",
+        "text": "What grade are you in?",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_pick_once": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_pick_once.mp3",
+        "text": "You pick this one time.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_bad_code": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_bad_code.mp3",
+        "text": "That code did not work. Check it with your teacher.",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_lets_go": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_lets_go.mp3",
+        "text": "Let's go!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:acct_signed_in_again": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/acct_signed_in_again.mp3",
+        "text": "You are signed in again!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_take_time": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_take_time.mp3",
+        "text": "Take your time!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_correct": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_correct.mp3",
+        "text": "Correct!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_got_it": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_got_it.mp3",
+        "text": "Got it!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_great_job": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_great_job.mp3",
+        "text": "Great job!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_awesome": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_awesome.mp3",
+        "text": "Awesome!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_nice_work": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_nice_work.mp3",
+        "text": "Nice work!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_way_to_go": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_way_to_go.mp3",
+        "text": "Way to go!",
+        "voice": "af_heart"
+      }
+    },
+    "ui:q_you_did_it": {
+      "narrator": {
+        "path": "assets/audio/voices/ui/q_you_did_it.mp3",
+        "text": "You did it!",
+        "voice": "af_heart"
       }
     },
     "town:where_next": {
       "narrator": {
         "path": "assets/audio/voices/town/where_next.mp3",
-        "text": "Where to next?"
+        "text": "Where to next?",
+        "voice": "af_heart"
       }
     },
     "town:looking_good": {
       "narrator": {
         "path": "assets/audio/voices/town/looking_good.mp3",
-        "text": "Looking good!"
+        "text": "Looking good!",
+        "voice": "af_heart"
       }
     },
     "town:lodge_welcome": {
       "narrator": {
         "path": "assets/audio/voices/town/lodge_welcome.mp3",
-        "text": "Welcome to Timber Lodge! Walk up to any corner to shop."
+        "text": "Welcome to Timber Lodge! Walk up to any corner to shop.",
+        "voice": "af_heart"
       }
     },
     "town:fireplace_cozy": {
       "narrator": {
         "path": "assets/audio/voices/town/fireplace_cozy.mp3",
-        "text": "Warm and cozy by the crackling fire!"
+        "text": "Warm and cozy by the crackling fire!",
+        "voice": "af_heart"
       }
     },
     "town:where_go": {
       "narrator": {
         "path": "assets/audio/voices/town/where_go.mp3",
-        "text": "Where do you want to go?"
+        "text": "Where do you want to go?",
+        "voice": "af_heart"
       }
     },
     "town:santa_lookup": {
       "narrator": {
         "path": "assets/audio/voices/town/santa_lookup.mp3",
-        "text": "Look up! Santa's sleigh is flying overhead!"
+        "text": "Look up! Santa's sleigh is flying overhead!",
+        "voice": "af_heart"
       }
     },
     "town:place_snowball": {
       "narrator": {
         "path": "assets/audio/voices/town/place_snowball.mp3",
-        "text": "Snowball Fight"
+        "text": "Snowball Fight",
+        "voice": "af_heart"
       }
     },
     "town:place_snowman": {
       "narrator": {
         "path": "assets/audio/voices/town/place_snowman.mp3",
-        "text": "Build a Snowman"
+        "text": "Build a Snowman",
+        "voice": "af_heart"
       }
     },
     "town:place_sled": {
       "narrator": {
         "path": "assets/audio/voices/town/place_sled.mp3",
-        "text": "Sled Hill"
+        "text": "Sled Hill",
+        "voice": "af_heart"
       }
     },
     "town:place_fishing": {
       "narrator": {
         "path": "assets/audio/voices/town/place_fishing.mp3",
-        "text": "Ice Fishing"
+        "text": "Ice Fishing",
+        "voice": "af_heart"
       }
     },
     "town:place_cocoa": {
       "narrator": {
         "path": "assets/audio/voices/town/place_cocoa.mp3",
-        "text": "Hot Cocoa Stand"
+        "text": "Hot Cocoa Stand",
+        "voice": "af_heart"
       }
     },
     "town:place_skating": {
       "narrator": {
         "path": "assets/audio/voices/town/place_skating.mp3",
-        "text": "Frozen Pond Skating"
+        "text": "Frozen Pond Skating",
+        "voice": "af_heart"
       }
     },
     "town:place_studio": {
       "narrator": {
         "path": "assets/audio/voices/town/place_studio.mp3",
-        "text": "Winter Music Studio"
+        "text": "Winter Music Studio",
+        "voice": "af_heart"
       }
     },
     "town:place_delivery": {
       "narrator": {
         "path": "assets/audio/voices/town/place_delivery.mp3",
-        "text": "Snowmobile Delivery"
+        "text": "Snowmobile Delivery",
+        "voice": "af_heart"
       }
     },
     "town:place_bakery": {
       "narrator": {
         "path": "assets/audio/voices/town/place_bakery.mp3",
-        "text": "Frosty Bakery"
+        "text": "Frosty Bakery",
+        "voice": "af_heart"
       }
     },
     "town:place_lodge": {
       "narrator": {
         "path": "assets/audio/voices/town/place_lodge.mp3",
-        "text": "Timber Lodge"
+        "text": "Timber Lodge",
+        "voice": "af_heart"
       }
     },
     "town:place_home": {
       "narrator": {
         "path": "assets/audio/voices/town/place_home.mp3",
-        "text": "Home"
+        "text": "Home",
+        "voice": "af_heart"
       }
     },
     "games:fb_yes": {
       "girl": {
         "path": "assets/audio/voices/games/fb_yes.mp3",
-        "text": "Yes!"
+        "text": "Yes!",
+        "voice": "af_bella"
       }
     },
     "games:fb_thats_it": {
       "girl": {
         "path": "assets/audio/voices/games/fb_thats_it.mp3",
-        "text": "That's it!"
+        "text": "That's it!",
+        "voice": "af_bella"
       }
     },
     "games:fb_not_quite": {
       "narrator": {
         "path": "assets/audio/voices/games/fb_not_quite.mp3",
-        "text": "Not quite."
+        "text": "Not quite.",
+        "voice": "af_heart"
       }
     },
     "games:fb_try_again": {
       "narrator": {
         "path": "assets/audio/voices/games/fb_try_again.mp3",
-        "text": "Not quite. Try again!"
+        "text": "Not quite. Try again!",
+        "voice": "af_heart"
       }
     },
     "games:race_ready": {
       "narrator": {
         "path": "assets/audio/voices/games/race_ready.mp3",
-        "text": "Ready…"
+        "text": "Ready...",
+        "voice": "af_heart"
       }
     },
     "games:race_set": {
       "narrator": {
         "path": "assets/audio/voices/games/race_set.mp3",
-        "text": "Set…"
+        "text": "Set...",
+        "voice": "af_heart"
       }
     },
     "games:race_go": {
       "narrator": {
         "path": "assets/audio/voices/games/race_go.mp3",
-        "text": "GO!"
+        "text": "GO!",
+        "voice": "af_heart"
       }
     },
     "games:steer_hint": {
       "narrator": {
         "path": "assets/audio/voices/games/steer_hint.mp3",
-        "text": "Drag left and right to steer!"
+        "text": "Drag left and right to steer!",
+        "voice": "af_heart"
       }
     },
     "games:rally_steer": {
       "narrator": {
         "path": "assets/audio/voices/games/rally_steer.mp3",
-        "text": "Snowmobile Rally! Drag left and right to steer!"
+        "text": "Snowmobile Rally! Drag left and right to steer!",
+        "voice": "af_heart"
       }
     },
     "games:rally_go": {
       "narrator": {
         "path": "assets/audio/voices/games/rally_go.mp3",
-        "text": "GO! Grab Cocoa & Hit Boost Pads!"
+        "text": "GO! Grab Cocoa and Hit Boost Pads!",
+        "voice": "af_heart"
       }
     },
     "games:rally_all5": {
       "narrator": {
         "path": "assets/audio/voices/games/rally_all5.mp3",
-        "text": "All 5 cabins served! Zoom to the finish!"
+        "text": "All 5 cabins served! Zoom to the finish!",
+        "voice": "af_heart"
       }
     },
     "games:rally_done": {
       "narrator": {
         "path": "assets/audio/voices/games/rally_done.mp3",
-        "text": "Delivery Rally Complete!"
+        "text": "Delivery Rally Complete!",
+        "voice": "af_heart"
       }
     },
     "games:sled_last": {
       "narrator": {
         "path": "assets/audio/voices/games/sled_last.mp3",
-        "text": "Last stretch! Ride to the finish!"
+        "text": "Last stretch! Ride to the finish!",
+        "voice": "af_heart"
       }
     },
     "games:win_made_it": {
       "narrator": {
         "path": "assets/audio/voices/games/win_made_it.mp3",
-        "text": "You made it!"
+        "text": "You made it!",
+        "voice": "af_heart"
       }
     },
     "games:win_strong": {
       "narrator": {
         "path": "assets/audio/voices/games/win_strong.mp3",
-        "text": "You made it! Strong run bonus!"
+        "text": "You made it! Strong run bonus!",
+        "voice": "af_heart"
       }
     },
     "games:jump_awesome": {
       "girl": {
         "path": "assets/audio/voices/games/jump_awesome.mp3",
-        "text": "Awesome Jump!"
+        "text": "Awesome Jump!",
+        "voice": "af_bella"
       }
     },
     "games:jump_big_air": {
       "girl": {
         "path": "assets/audio/voices/games/jump_big_air.mp3",
-        "text": "Big Air Trick!"
+        "text": "Big Air Trick!",
+        "voice": "af_bella"
       }
     },
     "games:snowman_photo": {
       "narrator": {
         "path": "assets/audio/voices/games/snowman_photo.mp3",
-        "text": "All picks used! Take a photo when you're ready."
+        "text": "All picks used! Take a photo when you're ready.",
+        "voice": "af_heart"
       }
     },
     "games:adv_snowball_intro": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_snowball_intro.mp3",
-        "text": "Snowball Fight! Pack snowballs and defend your snow fort by answering questions!"
+        "text": "Snowball Fight! Pack snowballs and defend your snow fort by answering questions!",
+        "voice": "af_heart"
       }
     },
     "games:adv_snowman_intro": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_snowman_intro.mp3",
-        "text": "Snowman Workshop! Roll big snowballs, stack them up, and dress your snowman!"
+        "text": "Snowman Workshop! Roll big snowballs, stack them up, and dress your snowman!",
+        "voice": "af_heart"
       }
     },
     "games:adv_sled_intro": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_sled_intro.mp3",
-        "text": "Sled Hill! Ready, set, go! Listen closely as you zoom down the slope toward the answer gates!"
+        "text": "Sled Hill! Ready, set, go! Listen closely as you zoom down the slope toward the answer gates!",
+        "voice": "af_heart"
       }
     },
     "games:adv_fishing_intro": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_fishing_intro.mp3",
-        "text": "Ice Fishing! Cast your line into the frozen pond and listen for a bobber bite!"
+        "text": "Ice Fishing! Cast your line into the frozen pond and listen for a bobber bite!",
+        "voice": "af_heart"
       }
     },
     "games:adv_cocoa_intro": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_cocoa_intro.mp3",
-        "text": "Hot Cocoa Stand! Warm mugs and fluffy marshmallows are ready for chilly customers!"
+        "text": "Hot Cocoa Stand! Warm mugs and fluffy marshmallows are ready for chilly customers!",
+        "voice": "af_heart"
       }
     },
     "games:adv_skating_intro": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_skating_intro.mp3",
-        "text": "Ice Skating! Lace up your skates and glide smoothly through the frozen pond arches!"
+        "text": "Ice Skating! Lace up your skates and glide smoothly through the frozen pond arches!",
+        "voice": "af_heart"
       }
     },
     "games:adv_studio_intro": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_studio_intro.mp3",
-        "text": "Porch Jingle Studio! Answer each musical measure to compose a winter chime melody!"
+        "text": "Porch Jingle Studio! Answer each musical measure to compose a winter chime melody!",
+        "voice": "af_heart"
       }
     },
     "games:adv_delivery_intro": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_delivery_intro.mp3",
-        "text": "Snowmobile Delivery Rally! Engine purring, sleigh bells ringing — deliver cocoa parcels across the village!"
+        "text": "Snowmobile Delivery Rally! Engine purring, sleigh bells ringing. Deliver cocoa parcels across the village!",
+        "voice": "af_heart"
       }
     },
     "games:adv_bakery_intro": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_bakery_intro.mp3",
-        "text": "Cabin Cookie Bakery! The oven is warm and sugar cookie trays are ready for frosting!"
+        "text": "Cabin Cookie Bakery! The oven is warm and sugar cookie trays are ready for frosting!",
+        "voice": "af_heart"
       }
     },
     "games:adv_snowball_1": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_snowball_1.mp3",
-        "text": "Round 1! Snowball packed, incoming toss! Answer to launch a return throw!"
+        "text": "Round 1! Snowball packed, incoming toss! Answer to launch a return throw!",
+        "voice": "af_heart"
       }
     },
     "games:adv_snowball_2": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_snowball_2.mp3",
-        "text": "Round 2! Footsteps crunch near the fort! Answer to defend your wall!"
+        "text": "Round 2! Footsteps crunch near the fort! Answer to defend your wall!",
+        "voice": "af_heart"
       }
     },
     "games:adv_snowball_3": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_snowball_3.mp3",
-        "text": "Round 3! A snow flurry flies overhead! Answer cleanly to score a hit!"
+        "text": "Round 3! A snow flurry flies overhead! Answer cleanly to score a hit!",
+        "voice": "af_heart"
       }
     },
     "games:adv_snowball_4": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_snowball_4.mp3",
-        "text": "Round 4! Fort snowballs stocked! Take aim with your next answer!"
+        "text": "Round 4! Fort snowballs stocked! Take aim with your next answer!",
+        "voice": "af_heart"
       }
     },
     "games:adv_snowball_5": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_snowball_5.mp3",
-        "text": "Final round! One last snowball volley for the win!"
+        "text": "Final round! One last snowball volley for the win!",
+        "voice": "af_heart"
       }
     },
     "games:adv_snowman_1": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_snowman_1.mp3",
-        "text": "Step 1: Rolling a giant snowy base across the yard!"
+        "text": "Step 1: Rolling a giant snowy base across the yard!",
+        "voice": "af_heart"
       }
     },
     "games:adv_snowman_2": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_snowman_2.mp3",
-        "text": "Step 2: Packing and lifting the middle snowball!"
+        "text": "Step 2: Packing and lifting the middle snowball!",
+        "voice": "af_heart"
       }
     },
     "games:adv_snowman_3": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_snowman_3.mp3",
-        "text": "Step 3: Placing the snowman's smiling head on top!"
+        "text": "Step 3: Placing the snowman's smiling head on top!",
+        "voice": "af_heart"
       }
     },
     "games:adv_snowman_4": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_snowman_4.mp3",
-        "text": "Step 4: Adding a bright carrot nose and cozy scarf!"
+        "text": "Step 4: Adding a bright carrot nose and cozy scarf!",
+        "voice": "af_heart"
       }
     },
     "games:adv_snowman_5": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_snowman_5.mp3",
-        "text": "Step 5: Crowning your snowman with a winter top hat!"
+        "text": "Step 5: Crowning your snowman with a winter top hat!",
+        "voice": "af_heart"
       }
     },
     "games:adv_sled_1": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_sled_1.mp3",
-        "text": "Gate 1 ahead! Answer cleanly for a speed boost!"
+        "text": "Gate 1 ahead! Answer cleanly for a speed boost!",
+        "voice": "af_heart"
       }
     },
     "games:adv_sled_2": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_sled_2.mp3",
-        "text": "Gate 2 coming up fast around the bend!"
+        "text": "Gate 2 coming up fast around the bend!",
+        "voice": "af_heart"
       }
     },
     "games:adv_sled_3": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_sled_3.mp3",
-        "text": "Gate 3 over a snowy crest! Keep gliding!"
+        "text": "Gate 3 over a snowy crest! Keep gliding!",
+        "voice": "af_heart"
       }
     },
     "games:adv_sled_4": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_sled_4.mp3",
-        "text": "Gate 4 through the pine valley!"
+        "text": "Gate 4 through the pine valley!",
+        "voice": "af_heart"
       }
     },
     "games:adv_sled_5": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_sled_5.mp3",
-        "text": "Final gate at the bottom of the hill! Finish strong!"
+        "text": "Final gate at the bottom of the hill! Finish strong!",
+        "voice": "af_heart"
       }
     },
     "games:adv_fishing_1": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_fishing_1.mp3",
-        "text": "Cast out... reel ticks... bobber bite! Catch fish number 1!"
+        "text": "Cast out. Reel ticks. Bobber bite! Catch fish number 1!",
+        "voice": "af_heart"
       }
     },
     "games:adv_fishing_2": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_fishing_2.mp3",
-        "text": "Dipping the line... a tug on the hook! Reel in fish number 2!"
+        "text": "Dipping the line. A tug on the hook! Reel in fish number 2!",
+        "voice": "af_heart"
       }
     },
     "games:adv_fishing_3": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_fishing_3.mp3",
-        "text": "Shimmering ripples under the ice... a big bite! Catch fish number 3!"
+        "text": "Shimmering ripples under the ice. A big bite! Catch fish number 3!",
+        "voice": "af_heart"
       }
     },
     "games:adv_fishing_4": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_fishing_4.mp3",
-        "text": "Line drops deep... nibble, nibble, bite! Catch fish number 4!"
+        "text": "Line drops deep. Nibble, nibble, bite! Catch fish number 4!",
+        "voice": "af_heart"
       }
     },
     "games:adv_fishing_5": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_fishing_5.mp3",
-        "text": "One last cast before sunset... a trophy bite! Reel it in!"
+        "text": "One last cast before sunset. A trophy bite! Reel it in!",
+        "voice": "af_heart"
       }
     },
     "games:adv_cocoa_1": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_cocoa_1.mp3",
-        "text": "Customer 1 steps up! Pouring rich hot cocoa with fluffy marshmallows!"
+        "text": "Customer 1 steps up! Pouring rich hot cocoa with fluffy marshmallows!",
+        "voice": "af_heart"
       }
     },
     "games:adv_cocoa_2": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_cocoa_2.mp3",
-        "text": "Customer 2 orders a steaming winter mug!"
+        "text": "Customer 2 orders a steaming winter mug!",
+        "voice": "af_heart"
       }
     },
     "games:adv_cocoa_3": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_cocoa_3.mp3",
-        "text": "Customer 3 is chilly from sledding and wants warm cocoa!"
+        "text": "Customer 3 is chilly from sledding and wants warm cocoa!",
+        "voice": "af_heart"
       }
     },
     "games:adv_cocoa_4": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_cocoa_4.mp3",
-        "text": "Customer 4 asks for extra marshmallows on top!"
+        "text": "Customer 4 asks for extra marshmallows on top!",
+        "voice": "af_heart"
       }
     },
     "games:adv_cocoa_5": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_cocoa_5.mp3",
-        "text": "Final customer of the shift! Serve a perfect mug!"
+        "text": "Final customer of the shift! Serve a perfect mug!",
+        "voice": "af_heart"
       }
     },
     "games:adv_skating_1": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_skating_1.mp3",
-        "text": "Blade glide into Ice Arch 1! Answer to twirl cleanly!"
+        "text": "Blade glide into Ice Arch 1! Answer to twirl cleanly!",
+        "voice": "af_heart"
       }
     },
     "games:adv_skating_2": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_skating_2.mp3",
-        "text": "Carving a crisp figure-eight toward Arch 2!"
+        "text": "Carving a crisp figure-eight toward Arch 2!",
+        "voice": "af_heart"
       }
     },
     "games:adv_skating_3": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_skating_3.mp3",
-        "text": "Gliding swiftly into Ice Arch 3!"
+        "text": "Gliding swiftly into Ice Arch 3!",
+        "voice": "af_heart"
       }
     },
     "games:adv_skating_4": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_skating_4.mp3",
-        "text": "Graceful turn approaching Arch 4!"
+        "text": "Graceful turn approaching Arch 4!",
+        "voice": "af_heart"
       }
     },
     "games:adv_skating_5": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_skating_5.mp3",
-        "text": "Final Ice Arch! Finish with a sparkling winter spin!"
+        "text": "Final Ice Arch! Finish with a sparkling winter spin!",
+        "voice": "af_heart"
       }
     },
     "games:adv_studio_1": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_studio_1.mp3",
-        "text": "Measure 1: silver sleigh bells are tuned and ready!"
+        "text": "Measure 1: silver sleigh bells are tuned and ready!",
+        "voice": "af_heart"
       }
     },
     "games:adv_studio_2": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_studio_2.mp3",
-        "text": "Measure 2: warm celesta notes sparkle in the air!"
+        "text": "Measure 2: warm celesta notes sparkle in the air!",
+        "voice": "af_heart"
       }
     },
     "games:adv_studio_3": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_studio_3.mp3",
-        "text": "Measure 3: rhythmic snow-bell harmony!"
+        "text": "Measure 3: rhythmic snow-bell harmony!",
+        "voice": "af_heart"
       }
     },
     "games:adv_studio_4": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_studio_4.mp3",
-        "text": "Measure 4: bright winter melody rising!"
+        "text": "Measure 4: bright winter melody rising!",
+        "voice": "af_heart"
       }
     },
     "games:adv_studio_5": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_studio_5.mp3",
-        "text": "Final measure! Complete your celebratory porch jingle!"
+        "text": "Final measure! Complete your celebratory porch jingle!",
+        "voice": "af_heart"
       }
     },
     "games:adv_delivery_1": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_delivery_1.mp3",
-        "text": "Stop 1: Arriving at Pinecrest Cabin! Answer to deliver the parcel!"
+        "text": "Stop 1: Arriving at Pinecrest Cabin! Answer to deliver the parcel!",
+        "voice": "af_heart"
       }
     },
     "games:adv_delivery_2": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_delivery_2.mp3",
-        "text": "Stop 2: Zooming down the snowy trail to Frosty Bakery!"
+        "text": "Stop 2: Zooming down the snowy trail to Frosty Bakery!",
+        "voice": "af_heart"
       }
     },
     "games:adv_delivery_3": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_delivery_3.mp3",
-        "text": "Stop 3: Pulling up to Timber Lodge! Parcel ready!"
+        "text": "Stop 3: Pulling up to Timber Lodge! Parcel ready!",
+        "voice": "af_heart"
       }
     },
     "games:adv_delivery_4": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_delivery_4.mp3",
-        "text": "Stop 4: Climbing toward Whispering Pines!"
+        "text": "Stop 4: Climbing toward Whispering Pines!",
+        "voice": "af_heart"
       }
     },
     "games:adv_delivery_5": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_delivery_5.mp3",
-        "text": "Final stop: Summit Lodge! Deliver the last cocoa parcel!"
+        "text": "Final stop: Summit Lodge! Deliver the last cocoa parcel!",
+        "voice": "af_heart"
       }
     },
     "games:adv_bakery_1": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_bakery_1.mp3",
-        "text": "Oven chime! Batch 1 of snowflake cookies is ready to frost!"
+        "text": "Oven chime! Batch 1 of snowflake cookies is ready to frost!",
+        "voice": "af_heart"
       }
     },
     "games:adv_bakery_2": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_bakery_2.mp3",
-        "text": "Batch 2: starlight cookies fresh from the oven!"
+        "text": "Batch 2: starlight cookies fresh from the oven!",
+        "voice": "af_heart"
       }
     },
     "games:adv_bakery_3": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_bakery_3.mp3",
-        "text": "Batch 3: evergreen pine cookies need sprinkles!"
+        "text": "Batch 3: evergreen pine cookies need sprinkles!",
+        "voice": "af_heart"
       }
     },
     "games:adv_bakery_4": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_bakery_4.mp3",
-        "text": "Batch 4: warm gingerbread cookies ready to box!"
+        "text": "Batch 4: warm gingerbread cookies ready to box!",
+        "voice": "af_heart"
       }
     },
     "games:adv_bakery_5": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_bakery_5.mp3",
-        "text": "Final batch: cozy mitten cookies! Frost and box them up!"
+        "text": "Final batch: cozy mitten cookies! Frost and box them up!",
+        "voice": "af_heart"
       }
     },
     "games:adv_gen_1": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_gen_1.mp3",
-        "text": "Round 1! Get ready for your next question!"
+        "text": "Round 1! Get ready for your next question!",
+        "voice": "af_heart"
       }
     },
     "games:adv_gen_2": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_gen_2.mp3",
-        "text": "Round 2! Get ready for your next question!"
+        "text": "Round 2! Get ready for your next question!",
+        "voice": "af_heart"
       }
     },
     "games:adv_gen_3": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_gen_3.mp3",
-        "text": "Round 3! Get ready for your next question!"
+        "text": "Round 3! Get ready for your next question!",
+        "voice": "af_heart"
       }
     },
     "games:adv_gen_4": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_gen_4.mp3",
-        "text": "Round 4! Get ready for your next question!"
+        "text": "Round 4! Get ready for your next question!",
+        "voice": "af_heart"
       }
     },
     "games:adv_gen_5": {
       "narrator": {
         "path": "assets/audio/voices/games/adv_gen_5.mp3",
-        "text": "Round 5! Get ready for your next question!"
+        "text": "Round 5! Get ready for your next question!",
+        "voice": "af_heart"
+      }
+    },
+    "npc:cocoa_hi_0": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_cocoa_hi_0.mp3",
+        "text": "Hi! One hot cocoa, please!",
+        "voice": "af_bella"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_cocoa_hi_0.mp3",
+        "text": "Hi! One hot cocoa, please!",
+        "voice": "am_puck"
+      }
+    },
+    "npc:cocoa_hi_1": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_cocoa_hi_1.mp3",
+        "text": "Brrr, it's chilly! May I have cocoa?",
+        "voice": "af_sky"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_cocoa_hi_1.mp3",
+        "text": "Brrr, it's chilly! May I have cocoa?",
+        "voice": "am_liam"
+      }
+    },
+    "npc:cocoa_hi_2": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_cocoa_hi_2.mp3",
+        "text": "Ooh, it smells so good here!",
+        "voice": "af_nova"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_cocoa_hi_2.mp3",
+        "text": "Ooh, it smells so good here!",
+        "voice": "am_fenrir"
+      }
+    },
+    "npc:cocoa_hi_3": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_cocoa_hi_3.mp3",
+        "text": "Hello! Warm cocoa time!",
+        "voice": "af_bella"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_cocoa_hi_3.mp3",
+        "text": "Hello! Warm cocoa time!",
+        "voice": "am_puck"
+      }
+    },
+    "npc:cocoa_hi_4": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_cocoa_hi_4.mp3",
+        "text": "Just got back from sledding! Cocoa, please!",
+        "voice": "af_sky"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_cocoa_hi_4.mp3",
+        "text": "Just got back from sledding! Cocoa, please!",
+        "voice": "am_liam"
+      }
+    },
+    "npc:cocoa_hi_5": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_cocoa_hi_5.mp3",
+        "text": "Yay, hot chocolate stand!",
+        "voice": "af_nova"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_cocoa_hi_5.mp3",
+        "text": "Yay, hot chocolate stand!",
+        "voice": "am_fenrir"
+      }
+    },
+    "npc:cocoa_vip_0": {
+      "npc_grownup": {
+        "path": "assets/audio/voices/npc/cocoa_vip_0.mp3",
+        "text": "Well hello there! Ready for your famous hot cocoa!",
+        "voice": "am_michael"
+      }
+    },
+    "npc:cocoa_vip_1": {
+      "npc_grownup": {
+        "path": "assets/audio/voices/npc/cocoa_vip_1.mp3",
+        "text": "Nothing beats a warm mug from the finest stand in town!",
+        "voice": "am_michael"
+      }
+    },
+    "npc:snowball_hi_0": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_snowball_hi_0.mp3",
+        "text": "Ready for a friendly snowball toss?",
+        "voice": "af_bella"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_snowball_hi_0.mp3",
+        "text": "Ready for a friendly snowball toss?",
+        "voice": "am_puck"
+      }
+    },
+    "npc:snowball_hi_1": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_snowball_hi_1.mp3",
+        "text": "Let's build awesome snow forts!",
+        "voice": "af_sky"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_snowball_hi_1.mp3",
+        "text": "Let's build awesome snow forts!",
+        "voice": "am_liam"
+      }
+    },
+    "npc:snowball_hi_2": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_snowball_hi_2.mp3",
+        "text": "Have fun out there, snow pals!",
+        "voice": "af_nova"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_snowball_hi_2.mp3",
+        "text": "Have fun out there, snow pals!",
+        "voice": "am_fenrir"
+      }
+    },
+    "npc:delivery_hi_0": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_delivery_hi_0.mp3",
+        "text": "Over here! Wave!",
+        "voice": "af_bella"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_delivery_hi_0.mp3",
+        "text": "Over here! Wave!",
+        "voice": "am_puck"
+      }
+    },
+    "npc:delivery_hi_1": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_delivery_hi_1.mp3",
+        "text": "Hey, cocoa delivery!",
+        "voice": "af_sky"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_delivery_hi_1.mp3",
+        "text": "Hey, cocoa delivery!",
+        "voice": "am_liam"
+      }
+    },
+    "npc:delivery_hi_2": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_delivery_hi_2.mp3",
+        "text": "Woo, you found my cabin!",
+        "voice": "af_nova"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_delivery_hi_2.mp3",
+        "text": "Woo, you found my cabin!",
+        "voice": "am_fenrir"
+      }
+    },
+    "npc:delivery_hi_3": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_delivery_hi_3.mp3",
+        "text": "Right on time!",
+        "voice": "af_bella"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_delivery_hi_3.mp3",
+        "text": "Right on time!",
+        "voice": "am_puck"
+      }
+    },
+    "npc:delivery_thanks_0": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_delivery_thanks_0.mp3",
+        "text": "Yay, cocoa arrived! Thank you!",
+        "voice": "af_bella"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_delivery_thanks_0.mp3",
+        "text": "Yay, cocoa arrived! Thank you!",
+        "voice": "am_puck"
+      }
+    },
+    "npc:delivery_thanks_1": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_delivery_thanks_1.mp3",
+        "text": "You're the fastest sledder in town!",
+        "voice": "af_sky"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_delivery_thanks_1.mp3",
+        "text": "You're the fastest sledder in town!",
+        "voice": "am_liam"
+      }
+    },
+    "npc:delivery_thanks_2": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_delivery_thanks_2.mp3",
+        "text": "So warm! Thanks a million!",
+        "voice": "af_nova"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_delivery_thanks_2.mp3",
+        "text": "So warm! Thanks a million!",
+        "voice": "am_fenrir"
+      }
+    },
+    "npc:delivery_thanks_3": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_delivery_thanks_3.mp3",
+        "text": "Hooray! Best delivery ever!",
+        "voice": "af_bella"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_delivery_thanks_3.mp3",
+        "text": "Hooray! Best delivery ever!",
+        "voice": "am_puck"
+      }
+    },
+    "npc:delivery_thanks_4": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_delivery_thanks_4.mp3",
+        "text": "Awesome driving! See ya!",
+        "voice": "af_sky"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_delivery_thanks_4.mp3",
+        "text": "Awesome driving! See ya!",
+        "voice": "am_liam"
+      }
+    },
+    "npc:delivery_thanks_5": {
+      "girl": {
+        "path": "assets/audio/voices/npc/girl_delivery_thanks_5.mp3",
+        "text": "Sweet! Thank you so much!",
+        "voice": "af_nova"
+      },
+      "boy": {
+        "path": "assets/audio/voices/npc/boy_delivery_thanks_5.mp3",
+        "text": "Sweet! Thank you so much!",
+        "voice": "am_fenrir"
+      }
+    },
+    "npc:delivery_thanks_vip": {
+      "npc_grownup": {
+        "path": "assets/audio/voices/npc/delivery_thanks_vip.mp3",
+        "text": "Splendid delivery! Safe travels up the ridge!",
+        "voice": "am_michael"
+      }
+    },
+    "npc:sled_cheer_0": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/sled_cheer_0.mp3",
+        "text": "Woohoo! You zoomed right past us!",
+        "voice": "af_bella"
+      }
+    },
+    "npc:sled_cheer_1": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/sled_cheer_1.mp3",
+        "text": "Awesome run down the hill!",
+        "voice": "am_liam"
+      }
+    },
+    "npc:sled_cheer_2": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/sled_cheer_2.mp3",
+        "text": "Way to go, sled champ!",
+        "voice": "af_nova"
+      }
+    },
+    "npc:sled_cheer_3": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/sled_cheer_3.mp3",
+        "text": "That finish was amazing!",
+        "voice": "am_puck"
+      }
+    },
+    "npc:bakery_yum_0": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/bakery_yum_0.mp3",
+        "text": "Whoa, those cookies look so yummy!",
+        "voice": "af_bella"
+      }
+    },
+    "npc:bakery_yum_1": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/bakery_yum_1.mp3",
+        "text": "Ooh, nice frosting!",
+        "voice": "am_liam"
+      }
+    },
+    "npc:bakery_yum_2": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/bakery_yum_2.mp3",
+        "text": "Save a star cookie for me!",
+        "voice": "af_nova"
+      }
+    },
+    "npc:bakery_yum_3": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/bakery_yum_3.mp3",
+        "text": "Best bakery in the village!",
+        "voice": "am_puck"
+      }
+    },
+    "npc:fish_catch_0": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/fish_catch_0.mp3",
+        "text": "Whoa! What a catch!",
+        "voice": "am_puck"
+      }
+    },
+    "npc:fish_catch_1": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/fish_catch_1.mp3",
+        "text": "Nice reeling! That's a big one!",
+        "voice": "af_sky"
+      }
+    },
+    "npc:fish_catch_2": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/fish_catch_2.mp3",
+        "text": "Ooh, look at that sparkle!",
+        "voice": "am_fenrir"
+      }
+    },
+    "npc:fish_catch_3": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/fish_catch_3.mp3",
+        "text": "Way to go, ice angler!",
+        "voice": "af_bella"
+      }
+    },
+    "npc:skate_cheer_0": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/skate_cheer_0.mp3",
+        "text": "Ooh, what a spin!",
+        "voice": "af_bella"
+      }
+    },
+    "npc:skate_cheer_1": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/skate_cheer_1.mp3",
+        "text": "Awesome glide on the ice!",
+        "voice": "am_liam"
+      }
+    },
+    "npc:skate_cheer_2": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/skate_cheer_2.mp3",
+        "text": "Nice trick out there!",
+        "voice": "af_nova"
+      }
+    },
+    "npc:skate_cheer_3": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/skate_cheer_3.mp3",
+        "text": "You're flying across the pond!",
+        "voice": "am_puck"
+      }
+    },
+    "npc:snowman_cheer_0": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/snowman_cheer_0.mp3",
+        "text": "Whoa, your snowman looks awesome!",
+        "voice": "am_puck"
+      }
+    },
+    "npc:snowman_cheer_1": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/snowman_cheer_1.mp3",
+        "text": "I love that cozy scarf!",
+        "voice": "af_sky"
+      }
+    },
+    "npc:snowman_cheer_2": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/snowman_cheer_2.mp3",
+        "text": "Best snowman on the whole block!",
+        "voice": "am_fenrir"
+      }
+    },
+    "npc:snowman_cheer_3": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/snowman_cheer_3.mp3",
+        "text": "He's smiling right at us!",
+        "voice": "af_bella"
+      }
+    },
+    "npc:studio_cheer_0": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/studio_cheer_0.mp3",
+        "text": "Whoa, that jingle sounds so catchy!",
+        "voice": "af_bella"
+      }
+    },
+    "npc:studio_cheer_1": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/studio_cheer_1.mp3",
+        "text": "Play that song again!",
+        "voice": "am_liam"
+      }
+    },
+    "npc:studio_cheer_2": {
+      "narrator": {
+        "path": "assets/audio/voices/npc/studio_cheer_2.mp3",
+        "text": "My porch bells love that tune!",
+        "voice": "af_nova"
+      }
+    },
+    "npc:lodge_hi_0": {
+      "npc_grownup": {
+        "path": "assets/audio/voices/npc/lodge_hi_0.mp3",
+        "text": "Welcome on in! Let's find something cozy for the snow!",
+        "voice": "am_michael"
+      }
+    },
+    "npc:lodge_hi_1": {
+      "npc_grownup": {
+        "path": "assets/audio/voices/npc/lodge_hi_1.mp3",
+        "text": "Hot cocoa's on the fire. Take a look around!",
+        "voice": "am_michael"
+      }
+    },
+    "npc:lodge_hi_2": {
+      "npc_grownup": {
+        "path": "assets/audio/voices/npc/lodge_hi_2.mp3",
+        "text": "Great to see you! New winter gear is right over here!",
+        "voice": "am_michael"
+      }
+    },
+    "npc:santa_0": {
+      "npc_santa": {
+        "path": "assets/audio/voices/npc/santa_0.mp3",
+        "text": "Ho ho ho! Happy Snow Day, everyone!",
+        "voice": "am_santa"
+      }
+    },
+    "npc:santa_1": {
+      "npc_santa": {
+        "path": "assets/audio/voices/npc/santa_1.mp3",
+        "text": "Ho ho ho! Keep having fun out there!",
+        "voice": "am_santa"
+      }
+    },
+    "npc:santa_2": {
+      "npc_santa": {
+        "path": "assets/audio/voices/npc/santa_2.mp3",
+        "text": "Ho ho ho! Catch a present from the sky!",
+        "voice": "am_santa"
       }
     }
   },
   "phrases": {
-    "hi there": "emote:wave",
-    "woohoo! yeah": "emote:cheer",
-    "let's gooo": "emote:clap",
-    "boing": "emote:hop",
-    "wheee": "emote:spin",
-    "let's dance": "emote:dance",
-    "alright": "emote:thumbsup",
-    "snow angel time": "emote:snowangel",
-    "ta-da": "emote:backflip",
-    "watch this": "emote:juggle",
-    "waddle, waddle": "emote:waddle",
-    "beep boop": "emote:robot",
-    "whoa, whoops": "emote:oops",
-    "aw, man": "emote:sad",
-    "heads up": "emote:throw",
-    "to the snow-stars": "emote:frostcomet",
-    "mmm, best cocoa ever! thank you": "cocoa:thanks_0",
-    "ooh, toasted marshmallows! you're awesome": "cocoa:thanks_1",
-    "sip, sip, hooray! so cozy": "cocoa:thanks_2",
-    "whoa, that hits the spot! thanks a bunch": "cocoa:thanks_3",
-    "delicious! keep the change": "cocoa:thanks_4",
-    "so warm and chocolatey! thank you": "cocoa:thanks_5",
-    "yum! just what i ordered": "cocoa:thanks_6",
-    "you make the best cocoa in town": "cocoa:thanks_7",
-    "warmest mug on a snow day! thanks": "cocoa:thanks_8",
-    "sweet! five stars from me": "cocoa:thanks_9",
-    "oh wow, this is magical! thank you": "cocoa:thanks_10",
-    "cheers to you! see you soon": "cocoa:thanks_11",
-    "whoa, got me": "snowball:hit_0",
-    "brrr, direct hit": "snowball:hit_1",
-    "missed me": "snowball:dodge_0",
-    "too slow, ha ha": "snowball:dodge_1",
-    "incoming": "snowball:throw_0",
-    "heads up, snow incoming": "snowball:throw_1",
-    "awesome snowball fight": "snowball:win_0",
-    "snowball champs! woo": "snowball:win_1",
     "it looks like you might not be too sure about this kind of problem. let's take a look real quick together": "narrator:remed_intro",
     "nice work! you've got it! let's get back to the snow": "narrator:remed_praise",
     "no worries at all! let's try looking at how it works one more time together": "narrator:remed_retry",
-    "almost! pick another game this time, complete the whole game to head back to the neighborhood": "narrator:boost_lock",
+    "almost! pick another game. this time, complete the whole game to head back to the neighborhood": "narrator:boost_lock",
     "awesome job! you unlocked a brand new goal reward": "narrator:ach_unlock",
     "it's a snow day! are you ready to play": "ui:title_welcome",
     "tap the letters to type your name": "ui:page_name",
@@ -1248,6 +2236,45 @@
     "hi! i will read the questions to you": "ui:voice_intro",
     "hi! i will read the questions to you. what is 6 times 7": "ui:voice_test",
     "this is how fast i will read": "ui:rate_sample",
+    "snowman": "ui:pic_snowman",
+    "sled": "ui:pic_sled",
+    "mitten": "ui:pic_mitten",
+    "star": "ui:pic_star",
+    "penguin": "ui:pic_penguin",
+    "fox": "ui:pic_fox",
+    "owl": "ui:pic_owl",
+    "fish": "ui:pic_fish",
+    "cookie": "ui:pic_cookie",
+    "cup of cocoa": "ui:pic_cocoa",
+    "shovel": "ui:pic_gift",
+    "tree": "ui:pic_tree",
+    "type the class code": "ui:acct_type_code",
+    "is this your class code": "ui:acct_is_code",
+    "now tap the green go button": "ui:acct_tap_go",
+    "is that all? then tap the green go button": "ui:acct_all_go",
+    "find the shape from your card": "ui:acct_find_shape",
+    "find the shape from your card. it is next to your name": "ui:acct_find_shape_next",
+    "find your name": "ui:acct_find_name",
+    "tap your pictures in order": "ui:acct_tap_pics",
+    "not quite. look at your card and try again": "ui:acct_wrong_pics",
+    "sign in": "ui:acct_sign_in",
+    "almost there": "ui:acct_almost",
+    "tap the button. then pick your school account": "ui:acct_pick_school",
+    "ask your teacher to unlock your card": "ui:acct_ask_unlock",
+    "your card is resting. your teacher can open it again": "ui:acct_card_resting",
+    "what grade are you in": "ui:acct_what_grade",
+    "you pick this one time": "ui:acct_pick_once",
+    "that code did not work. check it with your teacher": "ui:acct_bad_code",
+    "let's go": "ui:acct_lets_go",
+    "you are signed in again": "ui:acct_signed_in_again",
+    "take your time": "ui:q_take_time",
+    "correct": "ui:q_correct",
+    "got it": "ui:q_got_it",
+    "great job": "ui:q_great_job",
+    "awesome": "ui:q_awesome",
+    "nice work": "ui:q_nice_work",
+    "way to go": "ui:q_way_to_go",
+    "you did it": "ui:q_you_did_it",
     "where to next": "town:where_next",
     "looking good": "town:looking_good",
     "welcome to timber lodge! walk up to any corner to shop": "town:lodge_welcome",
@@ -1274,7 +2301,7 @@
     "go": "games:race_go",
     "drag left and right to steer": "games:steer_hint",
     "snowmobile rally! drag left and right to steer": "games:rally_steer",
-    "go! grab cocoa & hit boost pads": "games:rally_go",
+    "go! grab cocoa and hit boost pads": "games:rally_go",
     "all 5 cabins served! zoom to the finish": "games:rally_all5",
     "delivery rally complete": "games:rally_done",
     "last stretch! ride to the finish": "games:sled_last",
@@ -1290,7 +2317,7 @@
     "hot cocoa stand! warm mugs and fluffy marshmallows are ready for chilly customers": "games:adv_cocoa_intro",
     "ice skating! lace up your skates and glide smoothly through the frozen pond arches": "games:adv_skating_intro",
     "porch jingle studio! answer each musical measure to compose a winter chime melody": "games:adv_studio_intro",
-    "snowmobile delivery rally! engine purring, sleigh bells ringing deliver cocoa parcels across the village": "games:adv_delivery_intro",
+    "snowmobile delivery rally! engine purring, sleigh bells ringing. deliver cocoa parcels across the village": "games:adv_delivery_intro",
     "cabin cookie bakery! the oven is warm and sugar cookie trays are ready for frosting": "games:adv_bakery_intro",
     "round 1! snowball packed, incoming toss! answer to launch a return throw": "games:adv_snowball_1",
     "round 2! footsteps crunch near the fort! answer to defend your wall": "games:adv_snowball_2",
@@ -1307,11 +2334,11 @@
     "gate 3 over a snowy crest! keep gliding": "games:adv_sled_3",
     "gate 4 through the pine valley": "games:adv_sled_4",
     "final gate at the bottom of the hill! finish strong": "games:adv_sled_5",
-    "cast out... reel ticks... bobber bite! catch fish number 1": "games:adv_fishing_1",
-    "dipping the line... a tug on the hook! reel in fish number 2": "games:adv_fishing_2",
-    "shimmering ripples under the ice... a big bite! catch fish number 3": "games:adv_fishing_3",
-    "line drops deep... nibble, nibble, bite! catch fish number 4": "games:adv_fishing_4",
-    "one last cast before sunset... a trophy bite! reel it in": "games:adv_fishing_5",
+    "cast out. reel ticks. bobber bite! catch fish number 1": "games:adv_fishing_1",
+    "dipping the line. a tug on the hook! reel in fish number 2": "games:adv_fishing_2",
+    "shimmering ripples under the ice. a big bite! catch fish number 3": "games:adv_fishing_3",
+    "line drops deep. nibble, nibble, bite! catch fish number 4": "games:adv_fishing_4",
+    "one last cast before sunset. a trophy bite! reel it in": "games:adv_fishing_5",
     "customer 1 steps up! pouring rich hot cocoa with fluffy marshmallows": "games:adv_cocoa_1",
     "customer 2 orders a steaming winter mug": "games:adv_cocoa_2",
     "customer 3 is chilly from sledding and wants warm cocoa": "games:adv_cocoa_3",

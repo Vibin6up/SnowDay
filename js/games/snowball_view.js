@@ -374,12 +374,20 @@
 
     /* ---------- voices + opposite-fort kids (seats or snow buddies) ---------- */
     var FOE_VOICE_LINES = {
-      hit: ["Whoa, got me!", "Brrr, direct hit!"],
-      dodge: ["Missed me!"],
-      throw: ["Incoming!", "Heads up, snow incoming!"],
-      win: ["Awesome snowball fight!", "Snowball champs! Woo!"]
+      hit: ["Whoa, got me!", "Brrr, direct hit!", "Poof! Snow everywhere!", "Whoa, what a shot!"],
+      dodge: ["Missed me!", "Whoa, close one!", "Nice throw!"],
+      throw: ["Incoming!", "Heads up, snow incoming!", "Here comes a snowball!", "Watch out, special delivery!"],
+      win: ["Awesome snowball fight!", "Snowball champs! Woo!", "Best fort battle ever!", "High five! Good game!"]
     };
     var lastFoeVoiceT = -99;
+    var NPC_HI_LINES = ["Ready for a friendly snowball toss?", "Let's build awesome snow forts!", "Have fun out there, snow pals!"];
+    function playFoeHi() {
+      var foe = foes[U.randi(0, foes.length - 1)];
+      if (!foe || !A || typeof A.playVoiceClip !== "function" || (A.isSpeaking && A.isSpeaking())) return;
+      var idx = U.randi(0, NPC_HI_LINES.length - 1);
+      var gender = foe.gender || "girl";
+      try { A.playVoiceClip("npc:snowball_hi_" + idx, gender, NPC_HI_LINES[idx]); } catch (e) {}
+    }
     function playFoeVoice(foe, kind, force) {
       if (!foe || !A || typeof A.playVoiceClip !== "function") return;
       if (!force && (stateRef.T - lastFoeVoiceT < 2.6 || (A.isSpeaking && A.isSpeaking()))) return;
@@ -988,6 +996,9 @@
           bonusGlow.style.display = "block"; chips(st); if (ev.fixed) sfx("sparkle"); break;
         case "phaseEnd":
           chips(st); break;
+        case "fightStart":
+          if (!st.bonus) playFoeHi();
+          break;
         default: break;
       }
     }

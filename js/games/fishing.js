@@ -1242,6 +1242,7 @@
           try { if (SD.A && SD.A.sfx && SD.A.sfx.goldenFlake) SD.A.sfx.goldenFlake(); } catch (e) {}
           sfx("cheer"); sfx("sparkle");
           if (kid.emote) kid.emote("cheer"); else kid.react("cheer");
+          if (SD.A && SD.A.playVoiceClip && !(SD.A.isSpeaking && SD.A.isSpeaking())) SD.A.playVoiceClip("npc:fish_catch_" + U.randi(0, 3), "narrator", "");
           triggerKidBounce(true);
           ctx.pickup(isTreasure ? "treasure" : "trout");
           ctx.banner(isTreasure ? "Sunken Treasure! What a find!" : "Golden Trout! What a catch!", 2600, true);

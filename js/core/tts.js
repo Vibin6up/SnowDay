@@ -40,6 +40,9 @@
     const s = String(g || "").toLowerCase().trim();
     if (s === "boy" || s === "m" || s === "male") return "boy";
     if (s === "narrator" || s === "n" || s === "teacher") return "narrator";
+    if (s === "grownup" || s === "adult" || s === "npc_grownup") return "npc_grownup";
+    if (s === "santa" || s === "npc_santa") return "npc_santa";
+    if (s.indexOf("npc_") === 0) return s;
     return "girl";
   }
 
@@ -151,7 +154,7 @@
     // Check loaded manifest first (exact key or normalized key)
     const clean = raw.replace(/^assets\/audio\/voices\//, "");
     const candidates = [raw];
-    const colonPref = clean.match(/^(emotes?|cocoa|snowball|narrator|ui|town|games)_(.+)$/i);
+    const colonPref = clean.match(/^(emotes?|cocoa|snowball|narrator|ui|town|games|npc)_(.+)$/i);
     if (colonPref) {
       const catNorm = colonPref[1].toLowerCase().replace(/s$/, "");
       candidates.push(catNorm + ":" + colonPref[2]);
@@ -159,7 +162,7 @@
     if (!raw.includes(":")) {
       if (raw.includes("/")) candidates.push(raw.replace("/", ":"));
       else {
-        candidates.push("emote:" + raw, "narrator:" + raw, "ui:" + raw, "town:" + raw, "games:" + raw, "cocoa:" + raw, "snowball:" + raw);
+        candidates.push("emote:" + raw, "narrator:" + raw, "ui:" + raw, "town:" + raw, "games:" + raw, "npc:" + raw, "cocoa:" + raw, "snowball:" + raw);
       }
     }
     if (manifest && manifest.clips) {
@@ -207,7 +210,7 @@
     if (cat === "snowball") {
       return { path: `assets/audio/voices/snowball/${g === "boy" ? "boy" : "girl"}_${name}.mp3`, text: "" };
     }
-    if (cat === "narrator" || cat === "ui" || cat === "town" || cat === "games") {
+    if (cat === "narrator" || cat === "ui" || cat === "town" || cat === "games" || cat === "npc") {
       return { path: `assets/audio/voices/${cat}/${name}.mp3`, text: "" };
     }
     return null;
