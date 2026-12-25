@@ -333,6 +333,14 @@
       ? Math.max(MIN_CAPTION_MS, Math.min(MAX_CAPTION_MS, rawMs))
       : DEFAULT_CAPTION_MS;
 
+    const soundCue = $("soundCue");
+    if (soundCue && (!soundCue.hidden || (soundCue.classList && typeof soundCue.classList.contains === "function" && soundCue.classList.contains("show")))) {
+      if (soundCue.classList && typeof soundCue.classList.remove === "function") {
+        soundCue.classList.remove("show");
+      }
+      soundCue.hidden = true;
+    }
+
     const el = ensureCaptionEl();
     if (el) {
       if (el.textContent === msg) {
@@ -583,6 +591,20 @@
   function openPanel(triggerEl) {
     const el = ensurePanelDom();
     if (!el) return false;
+    if (SD.AAAUI) {
+      if (typeof SD.AAAUI.closeEmotes === "function") try { SD.AAAUI.closeEmotes(); } catch (e) {}
+      if (typeof SD.AAAUI.closeJournal === "function") try { SD.AAAUI.closeJournal(); } catch (e) {}
+      if (typeof SD.AAAUI.closePostcard === "function") try { SD.AAAUI.closePostcard(); } catch (e) {}
+    }
+    if (SD.SessionLoop && typeof SD.SessionLoop.close === "function") {
+      try { SD.SessionLoop.close(); } catch (e) {}
+    }
+    if (SD.KeepsakeBooks && typeof SD.KeepsakeBooks.close === "function") {
+      try { SD.KeepsakeBooks.close(); } catch (e) {}
+    }
+    if (SD.WinterPlaces && typeof SD.WinterPlaces.close === "function") {
+      try { SD.WinterPlaces.close(); } catch (e) {}
+    }
     if (!panelOpen) {
       prevFocus = triggerEl || (doc && doc.activeElement) || null;
     }

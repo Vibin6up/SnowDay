@@ -81,6 +81,80 @@
     const lew = $("lodgeEmoteWheel"); if (lew) lew.hidden = true;
   }
 
+  function closeCompanionModals() {
+    if (SD.SessionLoop && typeof SD.SessionLoop.close === "function") {
+      try { SD.SessionLoop.close(); } catch (_) {}
+    }
+    if (SD.KeepsakeBooks && typeof SD.KeepsakeBooks.close === "function") {
+      try { SD.KeepsakeBooks.close(); } catch (_) {}
+    }
+    if (SD.WinterPlaces && typeof SD.WinterPlaces.close === "function") {
+      try { SD.WinterPlaces.close(); } catch (_) {}
+    }
+    if (SD.ComfortPanel && typeof SD.ComfortPanel.close === "function") {
+      try { SD.ComfortPanel.close(); } catch (_) {}
+    }
+  }
+
+  const HUB_LAUNCHERS = [
+    {
+      id: "today",
+      icon: "📅",
+      label: "Today & Goals",
+      available: () => !!(SD.SessionLoop && typeof SD.SessionLoop.openToday === "function"),
+      open: (triggerEl) => SD.SessionLoop.openToday({ trigger: triggerEl })
+    },
+    {
+      id: "wrapup",
+      icon: "🌟",
+      label: "Proud Wrap-Up",
+      available: () => !!(SD.SessionLoop && typeof SD.SessionLoop.openWrapUp === "function"),
+      open: (triggerEl) => SD.SessionLoop.openWrapUp({ trigger: triggerEl })
+    },
+    {
+      id: "fish",
+      icon: "🐟",
+      label: "Fish Book",
+      available: () => !!(SD.KeepsakeBooks && typeof SD.KeepsakeBooks.openFishBook === "function"),
+      open: (triggerEl) => SD.KeepsakeBooks.openFishBook({ trigger: triggerEl })
+    },
+    {
+      id: "creations",
+      icon: "🎨",
+      label: "My Creations",
+      available: () => !!(SD.KeepsakeBooks && typeof SD.KeepsakeBooks.openCreations === "function"),
+      open: (triggerEl) => SD.KeepsakeBooks.openCreations({ trigger: triggerEl })
+    },
+    {
+      id: "howto",
+      icon: "📖",
+      label: "How to Play",
+      available: () => !!(SD.KeepsakeBooks && typeof SD.KeepsakeBooks.openHowTo === "function"),
+      open: (triggerEl) => SD.KeepsakeBooks.openHowTo(undefined, { trigger: triggerEl })
+    },
+    {
+      id: "mailbox",
+      icon: "📮",
+      label: "Mailbox",
+      available: () => !!(SD.WinterPlaces && typeof SD.WinterPlaces.openMailbox === "function"),
+      open: (triggerEl) => SD.WinterPlaces.openMailbox({ trigger: triggerEl })
+    },
+    {
+      id: "weather",
+      icon: "🌤️",
+      label: "Weather",
+      available: () => !!(SD.WinterPlaces && typeof SD.WinterPlaces.openWeather === "function"),
+      open: (triggerEl) => SD.WinterPlaces.openWeather({ trigger: triggerEl })
+    },
+    {
+      id: "comfort",
+      icon: "🌿",
+      label: "Comfort",
+      available: () => !!(SD.ComfortPanel && typeof SD.ComfortPanel.open === "function"),
+      open: (triggerEl) => SD.ComfortPanel.open(triggerEl)
+    }
+  ];
+
   function isQuestionOpen() {
     const qc = $("qCard");
     if (qc && qc.classList && qc.classList.contains("open")) return true;
@@ -226,6 +300,13 @@
     const st = doc.createElement("style");
     st.id = "sdQJAlbumStyle";
     st.textContent =
+      ".qj-card{width:min(780px,100%);gap:9px;padding:clamp(12px,1.8vw,18px);box-sizing:border-box;}" +
+      ".qj-hub-bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:8px 10px;border-radius:18px;border:2px solid rgba(29,43,79,.16);background:linear-gradient(180deg,#eef6ff 0%,#e2effe 100%);box-sizing:border-box;}" +
+      ".qj-hub-bar[hidden]{display:none;}" +
+      ".qj-hub-pill{min-height:44px;min-width:44px;padding:7px 13px;border-radius:999px;border:2.5px solid #1d2b4f;background:#fff;color:#1d2b4f;font:700 14px/1.15 var(--display,inherit);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 3px 0 rgba(29,43,79,.2);box-sizing:border-box;white-space:nowrap;transition:transform .1s ease,background-color .12s ease;}" +
+      ".qj-hub-pill:hover{background:#fff8dc;}" +
+      ".qj-hub-pill:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(29,43,79,.2);}" +
+      ".qj-hub-pill:focus-visible{outline:3px solid #2b7de9;outline-offset:2px;}" +
       ".qj-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}" +
       ".qj-tab{min-height:44px;min-width:44px;padding:8px 16px;border-radius:999px;border:2.5px solid rgba(29,43,79,.22);background:#fff;color:#1d2b4f;font:700 15px/1.1 var(--display,inherit);cursor:pointer;display:inline-flex;align-items:center;gap:6px;}" +
       ".qj-tab[aria-selected='true']{background:#1d2b4f;color:#fff;border-color:#1d2b4f;box-shadow:0 3px 0 rgba(29,43,79,.25);}" +
@@ -239,8 +320,48 @@
       ".qj-tile.is-earned .qj-tile-st{background:#fde68a;color:#78350f;}" +
       "#qjClose,#qjPrev,#qjNext{min-width:44px;min-height:44px;}" +
       ".qj-postcard .qj-stamp{white-space:normal;text-align:center;line-height:1.15;}" +
-      "@media (max-width:520px){.qj-deck{grid-template-columns:1fr;}.qj-album{grid-template-columns:repeat(2,minmax(0,1fr));}}";
+      "body.a11y-calm .qj-hub-pill,body.sd-reduce-motion .qj-hub-pill{transition:none;}" +
+      "body.a11y-contrast .qj-hub-pill{border-color:#0b1224;background:#fff;color:#0b1224;}" +
+      "body.a11y-contrast .qj-hub-pill:focus-visible{outline:4px solid #ffe14d;box-shadow:0 0 0 7px #0b1224;}" +
+      "@media (prefers-reduced-motion:reduce){.qj-hub-pill{transition:none;}}" +
+      "@media (max-width:520px){.qj-hub-bar{gap:6px;padding:7px 8px;}.qj-hub-pill{flex:1 1 calc(50% - 6px);font-size:13px;padding:7px 9px;white-space:normal;text-align:center;}.qj-deck{grid-template-columns:1fr;}.qj-album{grid-template-columns:repeat(2,minmax(0,1fr));}}";
     (doc.head || doc.documentElement).appendChild(st);
+  }
+
+  function launchHubItem(item) {
+    if (!item || !item.available()) return false;
+    const triggerEl = STATE.journalLastTrigger || $("journalBtn") || STATE.journalPrevFocus || null;
+    closeJournal({ restoreFocus: false });
+    let opened = false;
+    try {
+      opened = item.open(triggerEl) !== false;
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened && triggerEl && typeof triggerEl.focus === "function") {
+      try { triggerEl.focus(); } catch (_) {}
+    }
+    return opened;
+  }
+
+  function renderJournalHubBar() {
+    const bar = $("qjHubBar");
+    if (!bar || !doc || typeof doc.createElement !== "function") return;
+    bar.innerHTML = "";
+    let count = 0;
+    for (let i = 0; i < HUB_LAUNCHERS.length; i++) {
+      const item = HUB_LAUNCHERS[i];
+      if (!item.available()) continue;
+      const btn = doc.createElement("button");
+      btn.type = "button";
+      btn.className = "qj-hub-pill";
+      btn.setAttribute("data-hub", item.id);
+      btn.innerHTML = '<span aria-hidden="true">' + item.icon + '</span><span>' + escHtml(item.label) + '</span>';
+      btn.onclick = () => launchHubItem(item);
+      bar.appendChild(btn);
+      count++;
+    }
+    bar.hidden = count === 0;
   }
 
   function ensureJournalDom() {
@@ -262,6 +383,7 @@
       '      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
       '    </button>' +
       '  </div>' +
+      '  <div class="qj-hub-bar" id="qjHubBar" role="navigation" aria-label="Snow Day quick places" hidden></div>' +
       '  <div class="qj-tabs" role="tablist" aria-label="Postcard views">' +
       '    <button type="button" class="qj-tab" id="qjTabToday" role="tab" aria-selected="true" data-tab="today"><span aria-hidden="true">📮</span><span>Postcards</span></button>' +
       '    <button type="button" class="qj-tab" id="qjTabAlbum" role="tab" aria-selected="false" data-tab="album"><span aria-hidden="true">★</span><span>Stamp Album</span></button>' +
@@ -334,6 +456,7 @@
   function renderJournal() {
     const sec = ensureJournalDom();
     if (!sec || !SD.QuestJournal) return;
+    renderJournalHubBar();
     const st = loadJournalState();
     const isAlbum = STATE.journalTab === "album" && typeof SD.QuestJournal.keepsakeAlbum === "function";
 
@@ -406,9 +529,10 @@
     closeSmallTownMenus();
     closeEmotes();
     closePostcard();
+    closeCompanionModals();
 
     STATE.journalPrevFocus = triggerEl || (doc && doc.activeElement) || null;
-    STATE.journalLastTrigger = triggerEl || null;
+    STATE.journalLastTrigger = triggerEl || $("journalBtn") || null;
     STATE.journalOpen = true;
     renderJournal();
     sec.hidden = false;
@@ -426,14 +550,14 @@
     return true;
   }
 
-  function closeJournal() {
+  function closeJournal(opts) {
     if (!STATE.journalOpen || !STATE.journalEl) return;
     STATE.journalOpen = false;
     STATE.journalEl.hidden = true;
     stopScan();
     const prev = STATE.journalPrevFocus;
     STATE.journalPrevFocus = null;
-    if (prev && typeof prev.focus === "function") {
+    if (!(opts && opts.restoreFocus === false) && prev && typeof prev.focus === "function") {
       try { prev.focus(); } catch (_) {}
     }
   }
