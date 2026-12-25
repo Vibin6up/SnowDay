@@ -67,12 +67,23 @@
   var AO_SHADOW_MIN_OPACITY = 0.16;
   var AO_SHADOW_MAX_OPACITY = 0.60;
 
-  var THEMES = ["cat", "dog", "snowfort", "icecastle", "workshop", "aquarium"];
+  var THEMES = [
+    "cat", "dog", "snowfort", "icecastle", "workshop", "aquarium",
+    "gingerbread", "loglodge", "observatory", "treehouse"
+  ];
+
+  var THEME_PALETTES = {
+    gingerbread: { main: "#B9733F", trim: "#FFF5EA", legs: "#C94A58", accent: "#2E8B6E", fluff: "#FFF8F2" },
+    loglodge:    { main: "#9A6038", trim: "#F7E9D2", legs: "#44586E", accent: "#25634D", fluff: "#FFF3E4" },
+    observatory: { main: "#2D4074", trim: "#E3B44B", legs: "#3A6E8C", accent: "#5DF2B4", fluff: "#EBF4FF" },
+    treehouse:   { main: "#9A633C", trim: "#F5E4C8", legs: "#23614B", accent: "#D45542", fluff: "#FFF4E6" }
+  };
 
   World.PET_ASSETS = PET_ASSETS;
   World.PET_SCALES = PET_SCALES;
   World.PET_SHADOW_FOOTPRINTS = PET_SHADOW_FOOTPRINTS;
   World.THEMES = THEMES;
+  World.THEME_PALETTES = THEME_PALETTES;
   World._homeGeoCache = {};
   World._aoShadowGeo = null;
   World._aoShadowTex = null;
@@ -788,8 +799,9 @@
     return out;
   }
 
-  /** Build a themed sculpted home (`cat`, `dog`, `snowfort`, `icecastle`, `workshop`, `aquarium`)
-   *  or a modular Snow Castle Trim home (`themeId === "castle"` or `opts.castleTrim === true`).
+  /** Build a themed sculpted home (`cat`, `dog`, `snowfort`, `icecastle`, `workshop`, `aquarium`,
+   *  `gingerbread`, `loglodge`, `observatory`, `treehouse`) or a modular Snow Castle Trim home
+   *  (`themeId === "castle"` or `opts.castleTrim === true`).
    *  Returns Promise<THREE.Group | null>, strictly gated behind SD.Kit.enabled. */
   World.buildThemedHome = function (themeId, opts) {
     if (!isOn()) return Promise.resolve(null);
