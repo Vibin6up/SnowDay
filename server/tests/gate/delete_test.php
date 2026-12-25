@@ -118,7 +118,7 @@ $special = [
     'enrollments' => ['class_id' => $class, 'status' => 'active'],
     'auto_approvals' => ['rule_id' => 1],
     'school_people' => ['school_id' => MARK + 9],
-    'houses' => ['id' => MARK + 11, 'neighborhood_id' => MARK + 10, 'lot_no' => 1, 'user_id' => $child, 'tier' => 0],
+    'houses' => ['neighborhood_id' => MARK + 10, 'lot_no' => 1, 'user_id' => $child, 'tier' => 0],
     'house_stickers' => 'its house',
     'student_merges' => ['user_id' => $friend, 'gone_user_id' => $child, 'moved' => 'google', 'old_name' => 'Zed'],
     'gift_recipients' => ['gift_id' => MARK + 6, 'taken_back' => 0],
@@ -136,7 +136,7 @@ foreach ($holds as $table) {
     }
 }
 $d->insert('answer_details', ['answer_id' => $d->value('SELECT id FROM answer_events WHERE user_id = ?', [$child]), 'question_text' => "How many has $name?", 'choices' => json_encode([$name])]);
-$d->plant('house_stickers', $child, $public, $name, ['house_id' => MARK + 11, 'giver_user_id' => $child, 'sticker' => 'snowflake']);
+$d->plant('house_stickers', $child, $public, $name, ['house_id' => $d->value('SELECT id FROM houses WHERE user_id = ?', [$child]), 'giver_user_id' => $child, 'sticker' => 'snowflake']);
 $d->enroll($old, $child, 'left');
 $d->insert('audit_log', ['actor_id' => $teacher, 'actor_role' => 'teacher', 'action' => 'class.archived', 'class_id' => $old, 'target_type' => 'class', 'target_id' => $old,
     'details' => json_encode(['sent_out' => [$friend, $child]]), 'created_at' => gmdate('Y-m-d H:i:s')]);
