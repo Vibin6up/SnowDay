@@ -46,7 +46,20 @@ function readJsonBody(req, maxBytes = 16_384) {
     });
     req.on("end", () => {
       const raw = Buffer.concat(chunks, total).toString("utf8");
-      resolve({ raw, json: raw ? JSON.parse(raw) : {} });
+      if (!raw) {
+        resolve({ raw, json: {} });
+        return;
+      }
+      try {
+        const json = JSON.parse(raw);
+        if (!json || typeof json !== "object" || Array.isArray(json)) {
+          reject(new Error("bad_json"));
+          return;
+        }
+        resolve({ raw, json });
+      } catch {
+        reject(new Error("bad_json"));
+      }
     });
     req.on("error", reject);
   });
@@ -270,6 +283,7 @@ export function createRelayServer({
         isPoll: Boolean(transport.isPoll),
       });
       if (!joined.ok) {
+        if (room.isEmpty()) rooms.delete(room.nid);
         sendByeAndClose(transport, joined.closeCode || CLOSE.ROOM_FULL, 5);
         return;
       }
@@ -294,6 +308,7 @@ export function createRelayServer({
         // Room switch requested via fresh ticket: move cleanly to target room.
         const oldRoom = st.room;
         oldRoom.disconnect(st.session, { allowHold: false, why: LEAVE_WHY.MOVED });
+        if (oldRoom.isEmpty()) rooms.delete(oldRoom.nid);
         const nextRoom = getOrCreateRoom(checked.claims.nid, checked.claims.cid, checked.claims.cap);
         const joined = nextRoom.join({
           claims: checked.claims,
@@ -302,6 +317,9 @@ export function createRelayServer({
           isPoll: Boolean(transport.isPoll),
         });
         if (!joined.ok) {
+          if (nextRoom.isEmpty()) rooms.delete(nextRoom.nid);
+          st.room = null;
+          st.session = null;
           sendByeAndClose(transport, joined.closeCode || CLOSE.ROOM_FULL, 5);
           return;
         }

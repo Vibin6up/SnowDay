@@ -173,16 +173,40 @@
   }
 
   function readTries(bucket) {
-    return bucket && Array.isArray(bucket.tries) ? bucket.tries : [];
+    if (!bucket || !Array.isArray(bucket.tries)) return [];
+    const out = [];
+    for (let i = 0; i < bucket.tries.length; i++) {
+      const t = bucket.tries[i];
+      if (t && typeof t === "object" && !Array.isArray(t)) out.push(t);
+    }
+    return out;
   }
 
   function readStats(bucket) {
-    const raw = bucket && bucket.stats && typeof bucket.stats === "object" ? bucket.stats : {};
+    const raw = bucket && bucket.stats && typeof bucket.stats === "object" && !Array.isArray(bucket.stats) ? bucket.stats : {};
+    const n = typeof raw.n === "number" && Number.isFinite(raw.n) && raw.n > 0 ? Math.floor(raw.n) : 0;
+    const rawOk = typeof raw.ok === "number" && Number.isFinite(raw.ok) && raw.ok > 0 ? Math.floor(raw.ok) : 0;
+    const ok = Math.min(n, rawOk);
+    const ms = [];
+    if (Array.isArray(raw.ms)) {
+      for (let i = 0; i < raw.ms.length; i++) {
+        const v = normMs(raw.ms[i]);
+        if (v !== null) ms.push(v);
+      }
+    }
+    const sessions = [];
+    if (Array.isArray(raw.sessions)) {
+      for (let i = 0; i < raw.sessions.length; i++) {
+        if (typeof raw.sessions[i] !== "string") continue;
+        const s = normSession(raw.sessions[i]);
+        if (s && !sessions.includes(s)) sessions.push(s);
+      }
+    }
     return {
-      n: typeof raw.n === "number" && Number.isFinite(raw.n) && raw.n > 0 ? Math.floor(raw.n) : 0,
-      ok: typeof raw.ok === "number" && Number.isFinite(raw.ok) && raw.ok > 0 ? Math.floor(raw.ok) : 0,
-      ms: Array.isArray(raw.ms) ? raw.ms.filter((v) => typeof v === "number" && Number.isFinite(v) && v >= 0) : [],
-      sessions: Array.isArray(raw.sessions) ? raw.sessions.filter((s) => typeof s === "string" && s.length > 0) : []
+      n,
+      ok,
+      ms: ms.slice(-MAX_MS_SAMPLES),
+      sessions: sessions.slice(-MAX_SESSIONS)
     };
   }
 
@@ -190,7 +214,7 @@
     const out = {};
     if (state && typeof state === "object" && !Array.isArray(state)) {
       for (const k of Object.keys(state)) {
-        if (HEX8.test(k) && state[k] && typeof state[k] === "object") out[k] = state[k];
+        if (HEX8.test(k) && state[k] && typeof state[k] === "object" && !Array.isArray(state[k])) out[k] = state[k];
       }
     }
     return out;

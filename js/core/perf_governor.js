@@ -162,17 +162,16 @@
           goodSinceMs = -1;
           warnSlowSinceMs = -1;
         }
-        if (hasNow) {
+        if (hasNow && nowMs > clockMs) {
           clockMs = nowMs;
-          lastSampleNowMs = nowMs;
         }
         syncStats();
         return budget;
       }
 
       if (hasNow) {
-        clockMs = nowMs;
-        if (firstValidNowMs < 0) firstValidNowMs = nowMs;
+        clockMs = (firstValidNowMs >= 0 && nowMs < clockMs) ? clockMs : nowMs;
+        if (firstValidNowMs < 0) firstValidNowMs = clockMs;
       } else {
         if (firstValidNowMs < 0) firstValidNowMs = 0;
         clockMs += ms;

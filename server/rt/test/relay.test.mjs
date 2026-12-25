@@ -703,4 +703,88 @@ describe("Snow Day RT relay", () => {
     assert.equal(joined.includes("987654"), false, "raw nid must not appear in logs");
     assert.equal(joined.includes("logkid1"), false, "raw uid must not appear in logs");
   });
+
+  it("returns 400 bad_json on malformed or non-object internal bodies without crashing", async () => {
+    const srv = createRelayServer({
+      host: "127.0.0.1",
+      port: 0,
+      publicKeys: { k1: keys.pubPem },
+      hmacSecret: testHmac,
+      allowedOrigins: ["https://play.snowday.example"],
+      allowNoOrigin: true,
+      quietLogs: true,
+    });
+    try {
+      await srv.start();
+      for (const [path, body] of [
+        ["/internal/kick", "{not-json"],
+        ["/internal/mod", "[]"],
+        ["/internal/event", "null"],
+      ]) {
+        const res = await fetch(`${srv.httpUrl}${path}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body,
+        });
+        assert.equal(res.status, 400, `${path} should return 400 for ${body}`);
+        const json = await res.json();
+        assert.equal(json.ok, false);
+        assert.equal(json.error, "bad_json");
+      }
+      const health = await fetch(`${srv.httpUrl}/healthz`).then((r) => r.json());
+      assert.equal(health.ok, true);
+    } finally {
+      await srv.shutdown();
+    }
+  });
+
+  it("enforces 10-player room cap cleanly with CLOSE.ROOM_FULL", async () => {
+    const srv = createRelayServer({
+      host: "127.0.0.1",
+      port: 0,
+      publicKeys: { k1: keys.pubPem },
+      hmacSecret: testHmac,
+      allowedOrigins: ["https://play.snowday.example"],
+      allowNoOrigin: true,
+      quietLogs: true,
+    });
+    const nid = 777;
+    const clients = [];
+    try {
+      await srv.start();
+      for (let i = 0; i < 10; i++) {
+        const ws = await connectWsClient(srv.url);
+        const c = attachCollector(ws);
+        ws.sendBinary(
+          encodeClientFrame(OP_C2S.HELLO, {
+            v: PROTO_VERSION,
+            sub: 1,
+            vis: 0,
+            ticket: signTicket(makeClaims({ nid, uid: `cap${i}`, cap: 10 }), keys.privateKey, "k1"),
+          })
+        );
+        await c.waitMsg((m) => m.op === OP_S2C.WELCOME);
+        clients.push({ ws, c });
+      }
+      const extraWs = await connectWsClient(srv.url);
+      const extraC = attachCollector(extraWs);
+      extraWs.sendBinary(
+        encodeClientFrame(OP_C2S.HELLO, {
+          v: PROTO_VERSION,
+          sub: 1,
+          vis: 0,
+          ticket: signTicket(makeClaims({ nid, uid: "cap10", cap: 10 }), keys.privateKey, "k1"),
+        })
+      );
+      const closeCode = await extraC.waitClose();
+      assert.equal(closeCode, CLOSE.ROOM_FULL);
+      assert.equal(srv.rooms.get(nid).stats().visible, 10);
+    } finally {
+      for (const { ws, c } of clients) {
+        ws.close(1000);
+        await c.waitClose();
+      }
+      await srv.shutdown();
+    }
+  });
 });

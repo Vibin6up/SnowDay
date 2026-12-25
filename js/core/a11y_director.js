@@ -380,6 +380,7 @@
 
   function reducedMotion(prefs) {
     if (prefs && typeof prefs.reducedMotion === "boolean") return prefs.reducedMotion;
+    if (prefs && typeof prefs.reduceMotion === "boolean") return prefs.reduceMotion;
     if (prefs && typeof prefs.sensoryCalm === "boolean" && prefs.sensoryCalm) return true;
     if (SD.Access && typeof SD.Access.is === "function") {
       try { if (SD.Access.is("sensoryCalm")) return true; } catch (e) {}
