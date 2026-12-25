@@ -7000,6 +7000,339 @@
    "source": "art/props/npc_santa.py",
    "source_hash": "a749ab99e8cacb4a"
   },
+  "pack_candycane": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Giant candy cane pack",
+   "file": "pack_candycane.glb",
+   "bytes": 27340,
+   "gzip": 12163,
+   "sha256": "84c5ba76998a2656973e59e9f02c6243943b143daedfca7b59f69ec981d68121",
+   "tris": [
+    844,
+    380,
+    132
+   ],
+   "verts": [
+    455,
+    218,
+    88
+   ],
+   "lo": [
+    -0.2,
+    -0.3038,
+    -0.3296
+   ],
+   "hi": [
+    0.2437,
+    0.2872,
+    0.165
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_candycane.py",
+   "source_hash": "3568fbc8721f7ccf",
+   "slot": "back"
+  },
+  "pack_cat": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Kitty buddy pack",
+   "file": "pack_cat.glb",
+   "bytes": 27132,
+   "gzip": 11650,
+   "sha256": "3d46af8ecde8444b4037f217b0e7983dfee3814e18c6270b530d6815273c3169",
+   "tris": [
+    708,
+    372,
+    144
+   ],
+   "verts": [
+    440,
+    261,
+    92
+   ],
+   "lo": [
+    -0.1819,
+    -0.232,
+    -0.3773
+   ],
+   "hi": [
+    0.2588,
+    0.298,
+    0.165
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_cat.py",
+   "source_hash": "b8a91a3b8e32de2b",
+   "slot": "back"
+  },
+  "pack_cocoa": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Hot cocoa mug pack",
+   "file": "pack_cocoa.glb",
+   "bytes": 23272,
+   "gzip": 10059,
+   "sha256": "d23f7ce28f22c02d4c78886445450f626cd326c0b3ad33d1c745212e203b742e",
+   "tris": [
+    660,
+    308,
+    116
+   ],
+   "verts": [
+    374,
+    196,
+    71
+   ],
+   "lo": [
+    -0.1819,
+    -0.21,
+    -0.4236
+   ],
+   "hi": [
+    0.2644,
+    0.3399,
+    0.165
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_cocoa.py",
+   "source_hash": "9f76a5263787b3db",
+   "slot": "back"
+  },
+  "pack_galaxy": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Galaxy jetpack",
+   "file": "pack_galaxy.glb",
+   "bytes": 26348,
+   "gzip": 10506,
+   "sha256": "8fd3bbfe29944fffcc8d0ad05bcd6689b22fb14a43ef213365891d3ad6c6f987",
+   "tris": [
+    680,
+    396,
+    132
+   ],
+   "verts": [
+    413,
+    254,
+    91
+   ],
+   "lo": [
+    -0.3427,
+    -0.342,
+    -0.352
+   ],
+   "hi": [
+    0.3427,
+    0.308,
+    0.165
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_galaxy.py",
+   "source_hash": "2b0f2de6df9a3dc0",
+   "slot": "back"
+  },
+  "pack_gingerhouse": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Gingerbread house pack",
+   "file": "pack_gingerhouse.glb",
+   "bytes": 23348,
+   "gzip": 10114,
+   "sha256": "0506f4a8a8ed9421a5f3f56649bda0d2d53060c8256388334ced3b5149669032",
+   "tris": [
+    624,
+    334,
+    134
+   ],
+   "verts": [
+    375,
+    187,
+    79
+   ],
+   "lo": [
+    -0.1855,
+    -0.215,
+    -0.3759
+   ],
+   "hi": [
+    0.1855,
+    0.248,
+    0.165
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_gingerhouse.py",
+   "source_hash": "ecb1d87085285e57",
+   "slot": "back"
+  },
+  "pack_lollipop": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Giant lollipop pack",
+   "file": "pack_lollipop.glb",
+   "bytes": 25752,
+   "gzip": 11837,
+   "sha256": "da4c812c5d47629d4871e1ccd8a5478176e1d7f2ce2b87c7dd77d9528e65c150",
+   "tris": [
+    758,
+    370,
+    110
+   ],
+   "verts": [
+    418,
+    222,
+    78
+   ],
+   "lo": [
+    -0.217,
+    -0.287,
+    -0.2989
+   ],
+   "hi": [
+    0.245,
+    0.3736,
+    0.165
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_lollipop.py",
+   "source_hash": "f36b9ba5d0598779",
+   "slot": "back"
+  },
+  "pack_penguin": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Penguin buddy pack",
+   "file": "pack_penguin.glb",
+   "bytes": 27544,
+   "gzip": 11577,
+   "sha256": "e4d601a8d29835b5bdaf2c25c82fb33724bc6e291a7ab118fb0cc509d27191bf",
+   "tris": [
+    740,
+    376,
+    136
+   ],
+   "verts": [
+    461,
+    259,
+    85
+   ],
+   "lo": [
+    -0.2284,
+    -0.24,
+    -0.396
+   ],
+   "hi": [
+    0.2284,
+    0.26,
+    0.165
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_penguin.py",
+   "source_hash": "7d0ff67562f09282",
+   "slot": "back"
+  },
+  "pack_present": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Giant present pack",
+   "file": "pack_present.glb",
+   "bytes": 24200,
+   "gzip": 10930,
+   "sha256": "225a9fd7e2ea6063e43cdd899cebad24e7d4fbc31204f5c2fe37670583bf18d5",
+   "tris": [
+    688,
+    356,
+    132
+   ],
+   "verts": [
+    369,
+    200,
+    91
+   ],
+   "lo": [
+    -0.1819,
+    -0.22,
+    -0.383
+   ],
+   "hi": [
+    0.1819,
+    0.2471,
+    0.165
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_present.py",
+   "source_hash": "696381b0d88b7752",
+   "slot": "back"
+  },
+  "pack_rocket": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Rocket jetpack",
+   "file": "pack_rocket.glb",
+   "bytes": 23144,
+   "gzip": 9654,
+   "sha256": "c91240c72f494c529c51bf2d88228d522adca0c7cb8f79ec1e84935874bcfb15",
+   "tris": [
+    644,
+    324,
+    120
+   ],
+   "verts": [
+    357,
+    193,
+    84
+   ],
+   "lo": [
+    -0.2685,
+    -0.328,
+    -0.342
+   ],
+   "hi": [
+    0.2685,
+    0.295,
+    0.165
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_rocket.py",
+   "source_hash": "318d61b61ace813d",
+   "slot": "back"
+  },
   "pack_rucksack": {
    "class": "pack",
    "version": 1,
@@ -7035,6 +7368,154 @@
    "shapes": [],
    "source": "art/packs/pack_rucksack.py",
    "source_hash": "ab4657990cd38a41",
+   "slot": "back"
+  },
+  "pack_sleighbell": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Jingle bells pack",
+   "file": "pack_sleighbell.glb",
+   "bytes": 30124,
+   "gzip": 12882,
+   "sha256": "4c1aeebdc472feea440e7ea1ca3ceff2cf0aa72fcda2cb7946ad42e4f12297ae",
+   "tris": [
+    898,
+    408,
+    140
+   ],
+   "verts": [
+    530,
+    248,
+    96
+   ],
+   "lo": [
+    -0.246,
+    -0.1714,
+    -0.392
+   ],
+   "hi": [
+    0.246,
+    0.2209,
+    0.165
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_sleighbell.py",
+   "source_hash": "81f01a65e3950b7a",
+   "slot": "back"
+  },
+  "pack_snowglobe": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Snowglobe pack",
+   "file": "pack_snowglobe.glb",
+   "bytes": 28584,
+   "gzip": 11705,
+   "sha256": "b2ac707253ae9587d2bcccbe789f7fc8425d2a37271466d287af3b41a523d78d",
+   "tris": [
+    804,
+    380,
+    118
+   ],
+   "verts": [
+    491,
+    250,
+    99
+   ],
+   "lo": [
+    -0.1819,
+    -0.228,
+    -0.424
+   ],
+   "hi": [
+    0.1819,
+    0.2008,
+    0.165
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_snowglobe.py",
+   "source_hash": "c7ecabc3d7bc055c",
+   "slot": "back"
+  },
+  "pack_wings": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Frost wings pack",
+   "file": "pack_wings.glb",
+   "bytes": 25764,
+   "gzip": 12218,
+   "sha256": "78e2bef68a341c3fb6dea51c104834396a6e2ca62af2893471740f443b1d39ab",
+   "tris": [
+    788,
+    356,
+    148
+   ],
+   "verts": [
+    420,
+    196,
+    88
+   ],
+   "lo": [
+    -0.4888,
+    -0.2482,
+    -0.3571
+   ],
+   "hi": [
+    0.4888,
+    0.3505,
+    0.1628
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_wings.py",
+   "source_hash": "cac4861f2eb7e190",
+   "slot": "back"
+  },
+  "pack_xmastree": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Mini Xmas tree pack",
+   "file": "pack_xmastree.glb",
+   "bytes": 29052,
+   "gzip": 11806,
+   "sha256": "a216e93a8786816d14a075eacfd602b4f9008522453a2999236b4a8a85b412ea",
+   "tris": [
+    764,
+    394,
+    128
+   ],
+   "verts": [
+    530,
+    255,
+    84
+   ],
+   "lo": [
+    -0.205,
+    -0.258,
+    -0.4575
+   ],
+   "hi": [
+    0.205,
+    0.361,
+    0.165
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_xmastree.py",
+   "source_hash": "d960e2df93673014",
    "slot": "back"
   },
   "pet_bear": {
@@ -9286,10 +9767,10 @@
   }
  },
  "totals": {
-  "files": 139,
-  "bytes": 6252244,
-  "gzip": 2705728,
-  "tris_lod0": 166032,
+  "files": 152,
+  "bytes": 6593848,
+  "gzip": 2852829,
+  "tris_lod0": 175632,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656
