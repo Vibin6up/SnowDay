@@ -852,3 +852,82 @@ test("KitBridge.mapLook and lookKey wire all animal suits, wheelchair, and heari
   ];
   assert.equal(new Set(keys).size, 5);
 });
+
+/* ---------- M9 Track 1: Complete 12-Piece Pixar Wardrobe (A-18, A-22..A-25) ---------- */
+test("manifest ships all 12 M9 wardrobe GLBs (12/12 animal hoods, 4 iconic hats, 2 coats, 2 eyewear)", () => {
+  const expectedM9 = [
+    "hood_husky", "hood_cardinal", "hood_yeti", "hood_reindeer",
+    "hat_tophat", "hat_elf", "hat_antlers", "hat_founder",
+    "coat_cape", "coat_sweater",
+    "dev_goggles", "dev_shades"
+  ];
+  for (const id of expectedM9) {
+    assert.ok(MANIFEST.assets[id], "missing M9 asset in manifest: " + id);
+    assert.equal(MANIFEST.assets[id].tris.length, 3, id + " must carry 3 LODs");
+  }
+  assert.equal(MANIFEST.assets.hat_founder.slot, "head_top");
+  assert.equal(MANIFEST.assets.hat_founder.fit, "cap");
+  assert.equal(MANIFEST.assets.hat_tophat.fit, "perch");
+  assert.equal(MANIFEST.assets.hat_antlers.fit, "band");
+  assert.equal(MANIFEST.assets.hat_elf.fit, "cap");
+  assert.equal(MANIFEST.assets.coat_cape.class, "coat");
+  assert.equal(MANIFEST.assets.coat_sweater.class, "coat");
+  assert.equal(MANIFEST.assets.dev_goggles.slot, "eyes");
+  assert.equal(MANIFEST.assets.dev_shades.slot, "eyes");
+});
+
+test("KitBridge wires all 12 M9 wearables with zero proxy fallbacks and Kit.kid keeps <= 3 draws near/mid and 1 far", async () => {
+  const BRIDGE_SRC = fs.readFileSync(path.join(ROOT, "js/core/kit_bridge.js"), "utf8");
+  const fetchImpl = (url) => Promise.resolve({
+    ok: true,
+    json: () => Promise.resolve(url.endsWith("manifest.json") ? MANIFEST : PALETTE)
+  });
+  const { win, Kit, THREE } = loadKitContext({ search: "?kit=1", fetchImpl });
+  THREE.GLTFLoader._handler = (url, onLoad) => {
+    const id = path.basename(url.split("?")[0], ".glb");
+    const entry = MANIFEST.assets[id] || {};
+    const isSkinned = id === "kid_body" || entry.class === "coat" || entry.class === "legwear";
+    onLoad(makeFakePart(id, {
+      THREE,
+      skinned: isSkinned,
+      shapes: id === "kid_head" ? ["v_bandK1", "x_smile"] : []
+    }));
+  };
+  await Kit.load("assets/kit/");
+  const ctx = vm.createContext(win);
+  new vm.Script(BRIDGE_SRC, { filename: "js/core/kit_bridge.js" }).runInContext(ctx);
+  const Bridge = win.SD.KitBridge;
+
+  // All 12/12 animal suits map to their own true sculpted hood!
+  for (const suit of ["cat", "dog", "penguin", "fox", "owl", "bear", "bunny", "snowman", "husky", "cardinal", "yeti", "reindeer"]) {
+    const spec = Bridge.mapLook({ suit }, 0);
+    assert.equal(spec.wear.head_top, "hood_" + suit, suit + " must map to hood_" + suit);
+  }
+
+  // Iconic coats, hats, and eyewear
+  const founderCombo = Bridge.mapLook({ jacketStyle: "aurora_cape", hat: "founder", faceItem: "goggles" }, 0);
+  assert.equal(founderCombo.wear.torso, "coat_cape");
+  assert.equal(founderCombo.wear.head_top, "hat_founder");
+  assert.equal(founderCombo.wear.eyes, "dev_goggles");
+
+  const holidayCombo = Bridge.mapLook({ jacketStyle: "snowflake_sweater", hat: "elf", faceItem: "shades" }, 0);
+  assert.equal(holidayCombo.wear.torso, "coat_sweater");
+  assert.equal(holidayCombo.wear.head_top, "hat_elf");
+  assert.equal(holidayCombo.wear.eyes, "dev_shades");
+
+  assert.equal(Bridge.mapLook({ jacketStyle: "cape", hat: "tophat" }, 0).wear.torso, "coat_cape");
+  assert.equal(Bridge.mapLook({ jacketStyle: "cape", hat: "tophat" }, 0).wear.head_top, "hat_tophat");
+  assert.equal(Bridge.mapLook({ jacketStyle: "sweater", hat: "antlers" }, 0).wear.torso, "coat_sweater");
+  assert.equal(Bridge.mapLook({ jacketStyle: "sweater", hat: "antlers" }, 0).wear.head_top, "hat_antlers");
+
+  // Assemble the full Founder + Cape + Goggles showcase combo across LOD0/1/2
+  const near = await Kit.kid({ band: "g23", lod: 0, wear: founderCombo.wear });
+  const mid = await Kit.kid({ band: "k1", lod: 1, wear: founderCombo.wear });
+  const far = await Kit.kid({ band: "g45", lod: 2, wear: founderCombo.wear });
+  assert.ok(near.userData.meshes.length <= 3, "near draw calls must be <= 3");
+  assert.ok(mid.userData.meshes.length <= 3, "mid draw calls must be <= 3");
+  assert.equal(far.userData.meshes.length, 1, "far draw calls must be 1");
+  Kit.releaseKid(near);
+  Kit.releaseKid(mid);
+  Kit.releaseKid(far);
+});

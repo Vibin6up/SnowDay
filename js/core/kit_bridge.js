@@ -31,17 +31,17 @@
   var JACKET_MAP = {
     puffer: "coat_puffer",
     vest: "coat_puffer",
-    sweater: "coat_puffer",
-    snowflake_sweater: "coat_puffer",
     candy_coat: "coat_puffer",
+    sweater: "coat_sweater",
+    snowflake_sweater: "coat_sweater",
+    cape: "coat_cape",
+    star_cloak: "coat_cape",
+    aurora_cape: "coat_cape",
     parka: "coat_parka",
     hoodie: "coat_parka",
-    cape: "coat_parka",
     santa_coat: "coat_parka",
     elf_tunic: "coat_parka",
     gingerbread: "coat_parka",
-    star_cloak: "coat_parka",
-    aurora_cape: "coat_parka",
     sporty: "coat_varsity",
     block: "coat_varsity",
     varsity: "coat_varsity"
@@ -51,24 +51,27 @@
     beanie_muffs: "hat_beanie",
     ushanka: "hat_trapper",
     trapper: "hat_trapper",
-    bear: "hat_trapper",
+    bear: "hood_bear",
+    cat: "hood_cat",
     crown: "hat_crown",
     icecrown: "hat_crown",
     aurora_crown: "hat_crown",
     halo: "hat_crown",
     santa: "hat_santa",
-    elf: "hat_santa",
-    wizard: "hat_santa",
-    tophat: "hat_wool",
-    cat: "hat_wool",
-    antlers: "hat_wool"
+    elf: "hat_elf",
+    wizard: "hat_elf",
+    tophat: "hat_tophat",
+    antlers: "hat_antlers",
+    founder: "hat_founder",
+    founder_cap: "hat_founder",
+    founder_crown: "hat_founder"
   };
   var EYE_ITEMS = {
-    glasses: 1,
-    shades: 1,
-    starglasses: 1,
-    goggles: 1,
-    monocle: 1
+    glasses: "dev_glasses",
+    shades: "dev_shades",
+    starglasses: "dev_glasses",
+    goggles: "dev_goggles",
+    monocle: "dev_glasses"
   };
   var SUIT_HOOD_MAP = {
     cat: "hood_cat",
@@ -79,10 +82,10 @@
     bear: "hood_bear",
     bunny: "hood_bunny",
     snowman: "hood_snowman",
-    husky: "hood_fox",
-    cardinal: "hood_owl",
-    yeti: "hood_bear",
-    reindeer: "hood_dog"
+    husky: "hood_husky",
+    cardinal: "hood_cardinal",
+    yeti: "hood_yeti",
+    reindeer: "hood_reindeer"
   };
   var SUIT_BODY_MAP = {
     cat: "suit_cat",
@@ -290,7 +293,7 @@
       if (packId) wear.back = packId;
     }
     if (faceItem && EYE_ITEMS[faceItem]) {
-      var devId = pickAsset("dev_glasses", null);
+      var devId = pickAsset(EYE_ITEMS[faceItem], "dev_glasses");
       if (devId) wear.eyes = devId;
     }
     if (hasHearingAidOn(l)) {
@@ -335,7 +338,9 @@
       } else if (jacketStyle === "gingerbread") {
         mainCol = "#A8693E"; trimCol = "#FFF0D8";
       } else if (jacketStyle === "star_cloak" || jacketStyle === "aurora_cape") {
-        mainCol = "#2B468C"; trimCol = jacketStyle === "aurora_cape" ? "#5DF2B4" : "#FFC54D";
+        mainCol = "#2B468C"; trimCol = jacketStyle === "aurora_cape" ? "#5DF2B4" : "#FFC54D"; metalCol = "#F4BE3D";
+      } else if (jacketStyle === "cape") {
+        metalCol = "#F4BE3D";
       }
 
       if (hatName === "crown" || hatName === "halo") {
@@ -347,15 +352,21 @@
       } else if (hatName === "santa") {
         hatCol = "#C93B42";
       } else if (hatName === "elf") {
-        hatCol = "#2E8B57";
+        hatCol = "#2E8B57"; hat2Col = "#C93B42"; metalCol = "#F4BE3D";
       } else if (hatName === "wizard") {
-        hatCol = "#3B55B5";
+        hatCol = "#3B55B5"; hat2Col = "#F4BE3D"; metalCol = "#F4BE3D";
+      } else if (hatName === "tophat") {
+        hatCol = "#353948"; accentCol = "#C93B42"; fluffCol = "#EEF4FB";
+      } else if (hatName === "antlers") {
+        hatCol = "#C1443F"; hat2Col = "#C48E5A"; accentCol = "#D93A48";
+      } else if (hatName === "founder" || hatName === "founder_cap" || hatName === "founder_crown") {
+        hatCol = "#2B468C"; hat2Col = "#F4BE3D"; metalCol = "#F4BE3D"; accentCol = "#7FE0FF"; fluffCol = "#FFF3E4";
       }
     }
 
     if (faceItem === "starglasses") {
       metalCol = "#F4BE3D";
-    } else if (faceItem === "shades") {
+    } else if (faceItem === "shades" && metalCol === "#B8C4D6") {
       metalCol = "#2D3556";
     }
 
@@ -389,6 +400,9 @@
 
   Bridge.mapLook = mapLook;
   Bridge.bandForGrade = bandForGrade;
+  Bridge.JACKET_MAP = JACKET_MAP;
+  Bridge.HAT_MAP = HAT_MAP;
+  Bridge.EYE_ITEMS = EYE_ITEMS;
   Bridge.SUIT_HOOD_MAP = SUIT_HOOD_MAP;
   Bridge.SUIT_BODY_MAP = SUIT_BODY_MAP;
 
