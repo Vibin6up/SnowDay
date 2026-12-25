@@ -29,18 +29,24 @@ body.ws-on .toast{ z-index:60; }
 .ws-tool:disabled{ opacity:.45; cursor:default; }
 .ws-dot{ width:24px; height:24px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 2px var(--ink); }
 .ws-area{ flex:1 1 auto; position:relative; min-width:0; min-height:0; }
-.ws-board{ position:absolute; inset:0; overflow:auto; border:3px solid var(--ink); border-radius:16px; background:#fff; touch-action:none; scrollbar-width:none; }
+.ws-board{ position:absolute; inset:var(--st,0px) 0 0; overflow:auto; border:3px solid var(--ink); border-radius:16px; background:#fff; touch-action:none; scrollbar-width:none; }
 .ws-board[data-tool="pen"]{ cursor:crosshair; } .ws-board[data-tool="type"]{ cursor:text; } .ws-board[data-tool="erase"]{ cursor:cell; }
 .ws-board.latched{ border-color:#1c5faf; box-shadow:0 0 0 3px #9cc8f2; }
 .ws-sheet{ position:relative; background-image:radial-gradient(circle,rgba(110,168,229,.5) 1.25px,transparent 1.25px); background-size:24px 24px; }
 .ws-sheet canvas{ position:absolute; left:0; top:0; }
 .ws-text,.ws-typer{ position:absolute; box-sizing:border-box; height:44px; padding:0 4px; margin:0; font:700 28px/44px Andika,"Trebuchet MS",sans-serif; white-space:pre; }
 .ws-typer{ border:0; border-radius:8px; background:#fff8dc; box-shadow:0 0 0 2.5px #1c5faf; outline:none; -webkit-user-select:text; user-select:text; }
-.ws-hint{ position:absolute; left:0; right:0; top:42%; margin:0; text-align:center; font-size:24px; color:#5b6b92; pointer-events:none; }
+/* the question's steps, side by side as far as there is room */
+.ws-steps{ position:absolute; z-index:1; left:0; right:0; top:0; max-height:calc(100% - 84px); box-sizing:border-box; overflow:auto; margin:0; padding:7px 10px; display:flex; flex-wrap:wrap; gap:4px 22px; list-style:none; counter-reset:s;
+  border:3px solid var(--ink); border-radius:16px; background:#fff5d6; font-size:calc(21px * var(--lp)); line-height:1.4; }
+.ws-steps li{ counter-increment:s; position:relative; padding-left:34px; } .ws-steps li::before{ content:counter(s); position:absolute; left:0; top:.1em; width:26px; height:26px; border-radius:50%; background:#1c5faf; color:#fff; font:600 16px/26px var(--display); text-align:center; }
+.ws.low .ws-steps{ font-size:16px; line-height:1.3; padding:2px 8px; max-height:calc(100% - 46px); } .ws.low .ws-steps li::before{ width:22px; height:22px; font-size:14px; line-height:22px; } .ws.stepped .ws-feed .q-why{ display:none; }
+.ws-own{ flex-basis:100%; min-height:52px; padding:4px 14px; border:3px solid var(--ink); border-radius:14px; background:#fff; font-size:20px; font-weight:600; }
+.ws-hint{ position:absolute; left:0; right:0; top:calc(42% + var(--st,0px) / 2); margin:0; text-align:center; font-size:24px; color:#5b6b92; pointer-events:none; }
 .ws-scroll{ position:absolute; right:10px; bottom:10px; display:flex; gap:6px; }
 .ws-scroll button{ width:44px; height:44px; border:2px solid var(--ink); border-radius:12px; background:rgba(255,255,255,.92); font-size:16px; }
 .ws-scroll:not(.sx) .x, .ws-scroll:not(.sy) .y{ display:none; }
-.ws-menu{ position:absolute; left:8px; top:8px; max-width:calc(100% - 16px); box-sizing:border-box; padding:12px; display:flex; flex-wrap:wrap; gap:10px; border:3px solid var(--ink); border-radius:16px; background:#fff; box-shadow:0 10px 30px rgba(22,40,92,.3); }
+.ws-menu{ position:absolute; z-index:2; left:8px; top:8px; max-width:calc(100% - 16px); box-sizing:border-box; padding:12px; display:flex; flex-wrap:wrap; gap:10px; border:3px solid var(--ink); border-radius:16px; background:#fff; box-shadow:0 10px 30px rgba(22,40,92,.3); }
 .ws-menu b{ width:100%; font-size:17px; }
 .ws-op{ width:64px; height:60px; border:3px solid var(--ink); border-radius:14px; background:#fff5d6; font-size:32px; font-weight:700; line-height:1; }
 
@@ -63,6 +69,8 @@ body.ws-on .toast{ z-index:60; }
 .ws-more{ position:sticky; bottom:-6px; margin:0 -16px -6px; padding:14px 0 4px; text-align:center; font:600 17px var(--display); color:#1c5faf; background:linear-gradient(rgba(255,255,255,0),#fff 45%); cursor:pointer; }
 .ws-pic .big{ font-weight:700; font-size:44px; line-height:1.05; white-space:nowrap; }
 .ws-pic.small{ overflow:hidden; padding:8px; }
+.ws-pic .ela-card{ line-height:1.65; } .ws-pic .wp-n{ white-space:nowrap; line-height:1; } .ws-pic .wp-n.s1,.ws-pic .wp-n.s2{ border-radius:5px 5px 0 0; padding:0 3px; } /* a story's numbers: step 1 a line, step 2 a double line */
+.ws-pic .wp-n.s1{ background:#d6e9ff; border-bottom:3px solid #1c5faf; } .ws-pic .wp-n.s2{ background:#ffedbd; border-bottom:5px double #8a5a00; }
 .ws-pic.read{ display:block; width:40vw; font-size:calc(21px * var(--lp)); line-height:1.45; }
 
 .ws-pad{ flex:none; width:300px; display:grid; grid-template-columns:repeat(6,1fr); grid-auto-rows:minmax(44px,64px); gap:5px; align-content:end; }
@@ -107,7 +115,7 @@ body.ws-on #perfPanel{ left:var(--ws-px) !important; top:auto !important; bottom
 .ws.tall .ws-head{ flex-wrap:nowrap; align-items:flex-start; gap:8px; } .ws.tall .ws-back span{ display:none; }
 .ws.tall .ws-rail{ width:auto; display:flex; overflow:auto hidden; padding:0 0 4px; } .ws.tall .ws-tool{ flex:1 0 56px; height:56px; }
 .ws.tall .ws-pic{ width:auto; flex:none; order:-1; } .ws.tall .ws-pic.read{ flex:0 1 auto; min-height:70px; max-height:34vh; }
-.ws.tall .ws-area{ flex:1 0 170px; } .ws.tall.padding-on .ws-pic.read{ width:auto; max-height:15vh; }
+.ws.tall .ws-area{ flex:1 0 max(170px,var(--need,0px)); } .ws.tall.padding-on .ws-pic.read{ width:auto; max-height:15vh; }
 .ws.tall .ws-pad{ width:auto; grid-auto-rows:50px; } .ws.tall.nofoot .ws-foot{ display:none; } .ws.tall.nofoot .ws-area{ flex-basis:120px; } .ws.tall.nofoot .ws-pad{ grid-auto-rows:44px; } .ws.tall.nofoot .ws-toans{ display:block; font-size:19px; background:var(--sun); }
 /* the equation gets the whole width, under the buttons */
 .ws.tall .ws-head{ flex-wrap:wrap !important; } .ws.tall .ws-q{ display:contents; } .ws.tall .ws-q h2{ flex:1 1 0; min-width:0; } .ws.tall .ws-eq{ order:5; flex:1 0 100%; text-align:center; }
@@ -125,6 +133,8 @@ body.ws-on #perfPanel{ left:var(--ws-px) !important; top:auto !important; bottom
 .ws.low .ws-check{ min-width:104px; padding:0 14px; } .ws.low .ws-feed{ font-size:16px; }
 .ws.keys .ws-foot,.ws.keys .ws-pic{ display:none; }
 
+/* a phone: the reason over the whole width, its button below */
+@media (max-width:560px){ .ws.tall .ws-say{ flex-wrap:wrap; justify-content:flex-end; gap:4px; } .ws.tall .ws-feed{ flex:1 0 100%; padding-bottom:4px; font-size:18px; line-height:1.3; } .ws.tall .ws-feed .fb-icon{ float:left; width:26px; height:26px; margin:0 8px 0 0; } .ws.tall .ws-say .btn{ min-height:46px; } }
 @media (max-width:480px){ .ws.tall .ws-ans{ min-height:52px; } .ws.tall .ws-answers.long .ws-ans{ min-height:52px; padding:3px 6px 3px 34px; font-size:15px; line-height:1.2; }
   .ws.tall .ws-ans > i{ left:4px; width:26px; height:26px; margin-top:-13px; line-height:26px; } .ws.tall .ws-check{ min-height:48px; padding:0; } .ws.tall .ws-head{ min-height:52px; } }
 

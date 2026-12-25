@@ -1,6 +1,6 @@
 /* Snow Day core: Indiana Academic Standard-aligned refresher mini-lessons (SD.Lessons).
    Provides a tailored, kid-friendly mini-lesson and crisp HTML/SVG visual model for every skill
-   in js/skills/math.js (40) and js/skills/ela.js (40). Zero external dependencies. */
+   in js/skills/math.js (45) and js/skills/ela.js (40). Zero external dependencies. */
 (function (SD) {
   "use strict";
 
@@ -60,6 +60,11 @@
     m5_order: { 5: null },
     m5_volume: { 5: "5.M.4" },
     m5_convert: { 4: "4.M.2", 5: "5.M.1" },
+    m1_words: { 1: "1.CA.2" },
+    m2_words: { 2: "2.CA.1" },
+    m3_words: { 3: "3.CA.7" },
+    m4_words: { 4: "4.M.3" },
+    m5_words: { 5: "5.CA.2" },
     e1_begin: { 1: "1.RF.3" },
     e1_ending: { 1: "1.RF.3" },
     e1_blends: { 1: "1.RF.2", 2: "2.W.8" },
@@ -136,6 +141,9 @@
     "m4_factors:5": "no grade 5 factors standard",
     "m4_fracEquiv:5": "no grade 5 equivalent-fraction standard",
     "m4_angles:5": "no grade 5 angle standard",
+    m3_words: "the adding and subtracting problems are 3.CA.2",
+    m4_words: "the times-as-many problems are 4.CA.5",
+    m5_words: "the problems with money and decimals are 5.CA.10, the one that changes units is 5.M.1",
     "m5_mult": "no grade 5 standard for computing products; this one is word problems",
     "m5_decPlace": "5.NS.1 is comparing and ordering: digit value (about 55% of draws) and rounding decimals are not covered",
     "m5_order": "order of operations is not in the 2023 list",
@@ -168,6 +176,10 @@
   const TEXT = {
     "1.CA.1": "Demonstrate fluency with addition facts and the corresponding subtraction facts within 20.",
     "1.G.1": "Distinguish between defining attributes of two- and three-dimensional shapes",
+    "1.CA.2": "Solve real-world problems involving addition and subtraction within 20 in situations of adding to, taking from, putting together, taking apart, and comparing",
+    "2.CA.1": "Solve real-world problems involving addition and subtraction within 100 in situations of adding to, taking from, putting together, taking apart, and comparing",
+    "3.CA.7": "Solve real-world problems involving whole number multiplication and division within 100 in situations involving equal groups, arrays, and measurement quantities",
+    "4.M.3": "Use the four operations to solve real-world problems involving distances, intervals of time, volumes, masses of objects, and money.",
     "1.M.2": "Tell and write time to the nearest half-hour and relate time to events",
     "1.M.3": "Identify the value of a penny, nickel, dime, and a collection of pennies, nickels, and dimes.",
     "1.NS.2": "Model place value concepts of two-digit numbers, multiples of 10, and equivalent forms of whole numbers using objects and drawings.",
@@ -643,6 +655,13 @@
   /* =========================================================================
      All 80 Standard-Aligned Refresher Mini-Lessons (40 Math + 40 ELA)
      ========================================================================= */
+  /** The lesson of a word problem skill: a story, and its steps one after the other. */
+  const story = (skillId, prompt, items, answer) => ({ [skillId]: {
+    skillId, title: "Word Problems", whatItMeans: "A word problem is a little story with a question at the end.",
+    steps: ["Read the story. What happens in it?", "Read the question again. What do you need to find?", items.length > 1 ? "Is there something to find first? Do that step, then the last one." : "Do the numbers go together, or is something taken away?"],
+    example: { prompt, visual: { type: "pattern_row", items: items.map((text, i) => ({ text, highlight: i === items.length - 1 })), stepLabel: "then" }, answer, summary: `${items.length > 1 ? "First " : ""}${items.join(", then ")}.` }
+  } });
+
   const ALL = {
     /* -------------------- MATH (40) -------------------- */
     m1_add20: {
@@ -1285,6 +1304,12 @@
         summary: "1 foot is 12 inches, so 3 feet = 3 × 12 = 36 inches."
       }
     },
+
+    ...story("m1_words", "Tess has 8 red mittens and 5 blue mittens. How many mittens does Tess have in all?", ["8 + 5 = 13"], "13"),
+    ...story("m2_words", "Leo makes 15 snowballs. Then 6 of them melt. Then Leo makes 4 more. How many snowballs does Leo have now?", ["15 − 6 = 9", "9 + 4 = 13"], "13"),
+    ...story("m3_words", "Nia bakes 4 trays with 6 cookies on each tray. The skaters eat 9 cookies. How many cookies are left?", ["4 × 6 = 24", "24 − 9 = 15"], "15"),
+    ...story("m4_words", "Omar buys 3 hats for $12 each. Omar pays with $50. How much money does Omar get back?", ["3 × $12 = $36", "$50 − $36 = $14"], "$14"),
+    ...story("m5_words", "Zoe buys 4 tickets for $5.25 each and a map for $2.50. How much does Zoe pay in all?", ["4 × $5.25 = $21", "$21 + $2.50 = $23.50"], "$23.50"),
 
     /* -------------------- ELA (40) -------------------- */
     e1_begin: {

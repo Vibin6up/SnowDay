@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const SAVE_KEY = "snowDay.v1";
+/** Files the page fetches later, when a child is about to need them (SD.Q.WORD_FILES). A test has them from the start. */
+export const WORD_FILES = ["word_kit", "word_one", "word_two", "word_three", "word_four", "word_five"].map((f) => `js/skills/gen/${f}.js`);
 const compiled = new Map();   // file -> vm.Script, so a second loadGame() only runs the code
 
 /** The game's own scripts in page order, as paths from the project root. */
@@ -47,7 +49,7 @@ function blank() {
 /**
  * o.saved    text already in the browser's storage under the save key
  * o.storage  your own localStorage stand-in (for example one that is full)
- * o.files    load only these scripts instead of the page's list
+ * o.files    load only these scripts instead of the page's list and WORD_FILES
  * o.seed     start of the random numbers (default 1)
  */
 export function loadGame(o = {}) {
@@ -92,7 +94,7 @@ export function loadGame(o = {}) {
     compiled.get(f).runInContext(ctx);
   };
   const isThree = (f) => /\/three(\.min)?\.js$/.test(f);
-  const files = (o.files || pageScripts()).filter((f) => f !== "js/main.js" && !isThree(f));   // main.js starts the game itself
+  const files = (o.files || pageScripts().concat(WORD_FILES)).filter((f) => f !== "js/main.js" && !isThree(f));   // main.js starts the game itself
   run(pageScripts().find(isThree) || "lib/three.min.js");
   ctx.THREE.WebGLRenderer = function () { return blank(); };
   for (const f of files) {

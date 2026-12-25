@@ -241,7 +241,7 @@ test("the save keeps a code, not the level, and drops anything else", () => {
 test("nothing about it is loaded with the page, and no file name gives it away", () => {
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   for (const f of PICS) { assert.ok(fs.existsSync(path.join(ROOT, f))); assert.ok(!html.includes(path.basename(f)), f); }
-  const { SD } = loadGame(); assert.equal(SD.PicArt, undefined); assert.equal(SD.Q.realSkills().length, 80);
+  const { SD } = loadGame(); assert.equal(SD.PicArt, undefined); assert.equal(SD.Q.realSkills().length, 85);
   SD.save.player = SD.save.normPlayer({ name: "Ada", grade: 1 }); SD.Q.setLevels({ math: "K" });
   const q = SD.Q.next({ subject: "math" }); assert.ok(q.pending, "a place holder until the files are there"); assert.equal(SD.Q.next({ subject: "math", inWorld: true }), null);
 });

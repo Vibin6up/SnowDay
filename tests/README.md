@@ -46,11 +46,20 @@ Needs: Node 22 or newer, Python 3 with `requests` and `Pillow`, and Chrome with 
 - `tools/playbot.py` holds the virtual clock and the bot that plays a game to its end. A game that pays differently on
   purpose: change `payouts.json`. A changed price or item: `python3 tools/export_catalog.py` writes the catalogue again.
 
+- `node tests/check_words.mjs` works every word problem again from its own words (300 per story and size). A changed or new story: write
+  how it is solved into KEY there, then `node tests/check_words.mjs --doc` makes `docs/content/word-problems-for-review.md` again.
+  `python3 tools/test_words.py` looks at them in the browser, in six window sizes, with an example of every other math skill on a phone: no
+  step or reason cut off, no sum over two lines (`SIZES="390x844x1"` = only that size, every story).
+- What a child is told about a wrong answer must be true for the numbers of that question. `tests/lib/slips.mjs` works out what each mistake
+  gives, for every math skill, apart from the game. A new mistake tag needs its line there; without one the checkers refuse it. The same file
+  holds the words of methods that a grade has not met yet ("carry" before grade 2).
+
 ## What a pass does not prove
 
-- That the maths is right. A question whose explanation is wrong in the same way as its answer passes (that needs the
-  independent solver of a later package). For `m1_time`, `e1_punctuation`, `e4_commas` and `e5_tense` the key is not
-  compared with the explanation at all, and for `e4_shades` it hardly helps, because the explanation lists every choice.
+- That every ELA key is right. The maths is worked again by `tests/check_steps.mjs`: the steps, the key and, where the title
+  is a sum, the title itself (2,000 questions per skill and grade; `--n 20000 --seed 5` looks further). For
+  `e1_punctuation`, `e4_commas` and `e5_tense` the key is not compared with the explanation at all, and for `e4_shades`
+  it hardly helps, because the explanation lists every choice.
 - That a game is fun, looks right or is easy to use: nobody looks at the pictures. The bot uses the games' test hooks
   (`SD_*_TEST`), so a broken control can hide behind them; only the first seconds use real taps, drags and keys.
 - Every path through a game: it plays grade 3, the easiest course, all answers right. `npm run verify -- extra` adds

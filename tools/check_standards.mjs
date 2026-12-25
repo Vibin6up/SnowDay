@@ -14,7 +14,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const quiet = process.argv.includes("--quiet");
 const [docs, ref = "8cba244"] = process.argv.slice(2).filter((a) => a !== "--quiet");
 const say = (line) => { if (!quiet) console.log(line); };
-const FILES = ["js/core/util.js", "js/core/questions.js", "js/core/visuals.js", "js/core/standards_lessons.js", "js/skills/math.js", "js/skills/ela.js"];
+const FILES = ["js/core/util.js", "js/core/questions.js", "js/core/visuals.js", "js/core/standards_lessons.js", "js/skills/model.js", "js/skills/math.js", "js/skills/ela.js"];
 
 function load(read) {
   const ctx = { console };
@@ -94,7 +94,7 @@ for (const sk of skills) {
     say([sk.id, g, old[sk.id] || "?", code === null ? "null" : "IN " + code, code === null ? "none: " + note : (closest ? "closest" : "direct") + (note ? ": " + note : ""), words, src].join(" | "));
   }
 }
-if (skills.length !== 80) bad.push(`${skills.length} skills, expected 80`);
+if (skills.length !== 85) bad.push(`${skills.length} skills, expected 85`);
 for (const key of [...S.CLOSEST, ...Object.keys(S.NOTES)]) {
   const [id, g] = key.split(":");
   if (!S.CODES[id] || (g && !(g in S.CODES[id]))) bad.push(`${key}: note or closest entry for no such skill and grade`);
