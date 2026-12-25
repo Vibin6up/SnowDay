@@ -338,3 +338,62 @@ test("SD.A.say uses chained Kokoro sequence playback with ZERO speechSynthesis f
     "assets/audio/voices/item/snowmobile.mp3",
   ]);
 });
+
+test("M8/M9/M10 UI titles & labels resolve via SD.TTS.findPhrase using af_heart narrator voice", async () => {
+  const { win, manifest } = loadTtsContext();
+  await win.SD.TTS.loadQIndex();
+  await new Promise((r) => setTimeout(r, 30));
+  const TTS = win.SD.TTS;
+
+  const m10Phrases = [
+    "Today's Snow Day",
+    "Proud Wrap-Up",
+    "Winter Fish Book",
+    "My Creations",
+    "How to Play",
+    "Snow Post Office",
+    "Alpine Weather Station",
+    "Comfort Settings",
+    "Saving For",
+    "Founding Snow Friend",
+    "Skate Together",
+    "Co-op Cocoa",
+    "Jam Session",
+    "Class Blizzard",
+    "Winter Postcards",
+    "Keepsake Stamp Album",
+    "Reading Highlighter",
+    "Number Line",
+    "Fraction Bars",
+    "Ten Frame",
+    "Today & Goals",
+    "Mailbox",
+    "Weather",
+    "Comfort",
+  ];
+
+  const missing = [];
+  for (const phrase of m10Phrases) {
+    const hit = TTS.findPhrase(phrase, "narrator");
+    if (!hit || !hit.path) {
+      missing.push(`NO MATCH: ${JSON.stringify(phrase)}`);
+      continue;
+    }
+    const abs = path.join(ROOT, hit.path);
+    if (!existsSync(abs) || statSync(abs).size <= 500) {
+      missing.push(`BAD CLIP for ${JSON.stringify(phrase)}: ${hit.path}`);
+      continue;
+    }
+    const meta = manifest.clips[hit.key] && manifest.clips[hit.key].narrator;
+    if (!meta || meta.voice !== "af_heart") {
+      missing.push(`WRONG VOICE for ${JSON.stringify(phrase)}: ${hit.key} -> ${meta && meta.voice}`);
+    }
+  }
+  assert.deepEqual(missing, [], `M8/M9/M10 UI voice coverage failures:\n${missing.join("\n")}`);
+
+  const totalBytes = dirSize(VOICES_DIR);
+  assert.ok(
+    totalBytes <= MAX_VOICES_BYTES,
+    `assets/audio/voices/ exceeds 15 MB ceiling: ${totalBytes} B`
+  );
+});

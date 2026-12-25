@@ -30,7 +30,9 @@ function normPhrase(text) {
     .replace(/\u2019|\u2018/g, "'")
     .replace(/\u201c|\u201d/g, '"')
     .replace(/\u2026/g, "...")
-    .replace(/\u2014|\u2013/g, " ");
+    .replace(/\u2014|\u2013/g, " ")
+    .replace(/\s*&\s*/g, " and ")
+    .replace(/\s*\+\s*/g, " plus ");
   s = s.replace(/[^\x20-\x7e]/g, " ");
   s = s.replace(/\s+/g, " ").toLowerCase().trim();
   s = s.replace(/[.!?,:;"']+$/, "");
@@ -393,6 +395,32 @@ const UI_PROMPTS = {
   q_nice_work: "Nice work!",
   q_way_to_go: "Way to go!",
   q_you_did_it: "You did it!",
+
+  // M8/M9/M10 UI titles & labels (single narrator voice af_heart)
+  m10_todays_snow_day: "Today's Snow Day",
+  m10_proud_wrap_up: "Proud Wrap-Up",
+  m10_winter_fish_book: "Winter Fish Book",
+  m10_my_creations: "My Creations",
+  m10_how_to_play: "How to Play",
+  m10_snow_post_office: "Snow Post Office",
+  m10_alpine_weather_station: "Alpine Weather Station",
+  m10_comfort_settings: "Comfort Settings",
+  m10_saving_for: "Saving For",
+  m10_founding_snow_friend: "Founding Snow Friend",
+  m10_skate_together: "Skate Together",
+  m10_coop_cocoa: "Co-op Cocoa",
+  m10_jam_session: "Jam Session",
+  m10_class_blizzard: "Class Blizzard",
+  m10_winter_postcards: "Winter Postcards",
+  m10_keepsake_stamp_album: "Keepsake Stamp Album",
+  m10_reading_highlighter: "Reading Highlighter",
+  m10_number_line: "Number Line",
+  m10_fraction_bars: "Fraction Bars",
+  m10_ten_frame: "Ten Frame",
+  m10_today_goals: "Today and Goals",
+  m10_mailbox: "Mailbox",
+  m10_weather: "Weather",
+  m10_comfort: "Comfort",
 };
 
 const TOWN_PROMPTS = {
