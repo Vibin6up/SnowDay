@@ -459,9 +459,53 @@
       ["school yard", "had a snowball fight"], ["farm", "fed the horses"], ["ice rink", "skated in circles"], ["library", "read winter books"]],
     comp: ["Grandpa", "Grandma", "Uncle Ray", "Aunt Lucy", "{his} big sister", "{his} little brother", "{his} friend {A}", "a dog named Pip"],
     snack: ["hot cocoa", "tomato soup", "warm cookies", "popcorn", "pancakes", "apple slices"] };
+  // Original short multi-sentence winter reading stories for key details (L-24).
+  const KD_STORIES = [
+    ["{N} and {A} carried two paper lanterns down the snowy path to the frozen pond. Bright stars reflected off the smooth ice like tiny dots. After three laps around the edge, they shared warm spiced cider on the wooden bench.",
+      [["What did {N} and {A} carry to the pond?", "paper lanterns", ["flashlights", "sleds", "shovels"]],
+       ["Where did they drink warm spiced cider?", "on the wooden bench", ["inside the cabin", "on the bus", "at the library"]],
+       ["How many laps did they take around the edge?", "three", ["five", "two", "six"]]]],
+    ["Early Saturday morning, {N} spotted a bright blue mitten hanging from a low pine branch. Paw prints wound in circles right beneath the tree. {N} left the mitten on the porch railing, and a happy neighbor picked it up before noon.",
+      [["What color was the lost mitten?", "blue", ["yellow", "green", "purple"]],
+       ["Where did {N} first spot the mitten?", "on a low pine branch", ["under the sled", "by the pond", "on the sidewalk"]],
+       ["When did the neighbor pick up the mitten?", "before noon", ["at midnight", "the next week", "in the evening"]]]],
+    ["After the big snow, Grandpa brought out two tin buckets and a bundle of wooden pegs. He tapped the sugar maple trees beside the stone fence. By late afternoon, clear sap dripped steadily into both buckets.",
+      [["What kind of trees did Grandpa tap?", "sugar maple trees", ["tall oak trees", "apple trees", "pine trees"]],
+       ["What did Grandpa bring out besides tin buckets?", "wooden pegs", ["paint brushes", "warm blankets", "ice skates"]],
+       ["What dripped into the buckets by late afternoon?", "clear sap", ["melting snow", "warm cider", "rainwater"]]]],
+    ["A tiny brown sparrow hopped onto the snowy windowsill outside {N}'s kitchen. {N} mixed sunflower seeds with dry oats and scooped them into a shallow pie tin. Five minutes later, three more sparrows fluttered down to share the feast.",
+      [["What kind of bird hopped onto the windowsill?", "a brown sparrow", ["a snowy owl", "a penguin", "a blue jay"]],
+       ["What did {N} mix with the sunflower seeds?", "dry oats", ["bread crumbs", "apple slices", "walnuts"]],
+       ["How many more sparrows flew down to share?", "three", ["two", "six", "ten"]]]],
+    ["While wind swirled across the backyard, {N} and {A} dragged heavy cardboard boxes beside the shed. They taped thick plastic bags to the bottom so the sled would glide quickly. On the very first push, their cardboard toboggan zoomed past the mailbox.",
+      [["What did {N} and {A} tape to the bottom of the boxes?", "thick plastic bags", ["wool scarves", "silver foil", "wooden sticks"]],
+       ["Where did they drag the heavy cardboard boxes?", "beside the shed", ["onto the roof", "into the garage", "by the gate"]],
+       ["What did the toboggan zoom past on its first push?", "the mailbox", ["the fence", "the pond", "the porch"]]]],
+    ["During the quiet snowstorm, Mom slid a tray of cinnamon rolls into the warm oven. Sweet smells drifted through every room while {N} painted paper snowflakes at the table. Just as the kitchen timer chimed, Dad opened the door with rosy cheeks.",
+      [["What did Mom bake during the snowstorm?", "cinnamon rolls", ["blueberry pie", "garlic bread", "banana cake"]],
+       ["What did {N} do at the table while waiting?", "painted paper snowflakes", ["built a block tower", "read a map", "sorted coins"]],
+       ["Who opened the door when the timer chimed?", "Dad", ["Grandma", "Uncle Ray", "{A}"]]]],
+    ["Every evening in January, {N}'s family froze colored water inside plastic bowls to make glowing ice lanterns. They added cranberries and tiny cedar twigs before setting each bowl outside overnight. When the sun set, they lined the front steps with sparkling red and green light.",
+      [["What did the family place inside the bowls besides water?", "cranberries and cedar twigs", ["pinecones and stones", "buttons and ribbons", "marbles and sand"]],
+       ["Where did they line up the finished ice lanterns?", "on the front steps", ["around the pond", "in the bedroom", "along the fence"]],
+       ["When did they set the bowls outside to freeze?", "overnight", ["at lunchtime", "on Sunday morning", "after dinner only"]]]],
+    ["Before dawn, a snowy owl perched silently on the red barn roof. Its round yellow eyes scanned the quiet meadow for moving shadows. When a gentle breeze rustled the tall grass, the owl spread its wide white wings and glided into the pines.",
+      [["Where did the snowy owl perch before dawn?", "on the red barn roof", ["on the wooden bridge", "in the apple tree", "by the stone well"]],
+       ["What color were the owl's eyes?", "yellow", ["green", "blue", "brown"]],
+       ["Where did the owl glide at the end?", "into the pines", ["over the river", "onto the porch", "down the road"]]]]
+  ];
   skill({ id: "e2_keydetail", name: "Key details in a story", grades: [2, 3], group: "Reading Comprehension: Literature", inWorld: false,
-    make() {
-      const F = kids(), color = pick(KD.color), item = pick(KD.item), [place, act] = fresh("KD.place", KD.place), comp = F(pick(KD.comp)), snack = pick(KD.snack);
+    make(grade) {
+      const F = kids(), n = nFor(grade);
+      if (Math.random() < 0.6) {
+        const [rawP, qs] = fresh("KD_STORIES", KD_STORIES);
+        const text = F(rawP);
+        const [rawQ, rawC, rawWs] = pick(qs);
+        const qq = F(rawQ), c = F(rawC), wr = rawWs.map(F);
+        return { title: qq, speak: `${text} ${qq}`, body: card(text), answers: mk(c, shuffle(wr), n),
+          explain: `The story tells us the answer is ${c}.` };
+      }
+      const color = pick(KD.color), item = pick(KD.item), [place, act] = fresh("KD.place", KD.place), comp = F(pick(KD.comp)), snack = pick(KD.snack);
       const text = F(`{N} put on {his} ${color} ${item} and went to the ${place} with ${comp}. They ${act} all morning. When they got home, they had ${snack}.`);
       const qs = [
         [F("Who went with {N}?"), cap(comp), KD.comp.map((c) => cap(F(c)))],
@@ -470,7 +514,7 @@
         [`What did they do at the ${place}?`, act, KD.place.map((p) => p[1])],
         ["What did they have when they got home?", snack, KD.snack]];
       const [qq, c, pool] = pick(qs);
-      return { title: qq, speak: `${text} ${qq}`, body: card(text), answers: mk(c, shuffle(pool.slice()), 3),
+      return { title: qq, speak: `${text} ${qq}`, body: card(text), answers: mk(c, shuffle(pool.slice()), n),
         explain: `The story says: “${text.split(". ")[[0, 0, 0, 1, 2][qs.findIndex((x) => x[0] === qq)]].replace(/\.$/, "")}.”` };
     } });
 
@@ -641,7 +685,16 @@
     ["The <b>brisk</b> morning air made our cheeks turn pink.", "cool and fresh", "hot and sticky", "dark and quiet", "wet and muddy"],
     ["{N} tried to <b>conceal</b> the gift by hiding it under {his} coat.", "hide", "open", "break", "wrap"],
     ["The puppy was so <b>frisky</b> that it ran in circles all morning.", "playful", "sleepy", "grumpy", "sick"],
-    ["We had to <b>postpone</b> the class party until after the snowstorm.", "move to a later time", "cancel forever", "start early", "make bigger"]];
+    ["We had to <b>postpone</b> the class party until after the snowstorm.", "move to a later time", "cancel forever", "start early", "make bigger"],
+    ["A <b>muffled</b> thump echoed outside because thick snow soaked up the sound.", "softened and quiet", "sharp and loud", "bright and clear", "fast and wild"],
+    ["The thin icicle was <b>brittle</b> and snapped as soon as a bird landed on it.", "snaps easily", "bends smoothly", "feels very warm", "never breaks"],
+    ["A sudden <b>gust</b> of wind blew snow right across the wooden porch.", "strong burst", "soft song", "tiny drop", "quiet pause"],
+    ["Deer found <b>shelter</b> beneath the wide cedar branches during the sleet.", "a safe place to hide", "a loud whistle", "a frozen pond", "a steep hill"],
+    ["The warm February sun helped the driveway ice <b>thaw</b> into puddles.", "melt", "freeze", "harden", "vanish"],
+    ["{N} built a <b>nimble</b> paper plane that turned and zipped smoothly across the room.", "quick and light", "heavy and slow", "wet and torn", "noisy and bent"],
+    ["Tall snow <b>drifts</b> curled beside the barn door where the wind had piled them.", "heaps blown by wind", "tiny rain drops", "green pine needles", "flat wooden boards"],
+    ["Morning light <b>glinted</b> off the frost, making the grass shine like silver.", "sparkled brightly", "sank quietly", "grew thicker", "turned dark"],
+    ["The hiker followed a faint <b>trail</b> of fox tracks winding through the pines.", "path", "cloud", "storm", "bench"]];
   skill({ id: "e3_contextclues", name: "Context clues", grades: [3, 4, 5], group: "Reading Comprehension: Vocabulary", inWorld: false,
     make(grade) {
       const F = kids(), [s0, c, ...wr] = fresh("CTX", CTX), s = F(s0), wd = s.match(/<b>(.*?)<\/b>/)[1];
@@ -673,7 +726,13 @@
     ["{N} studied {his} spelling words every night. {He} got every word right on the test.", "What happened because {N} studied?", "{He} got every word right.", "{He} missed the test.", "{He} lost {his} list.", "{He} was late."],
     ["The snowplow cleared our street. The school buses could drive again.", "What happened because the snowplow cleared the street?", "The buses could drive again.", "It snowed more.", "School closed.", "The street got icy."],
     ["{N}'s sled had a hole in the bottom. Snow kept getting in, so {he} borrowed {A}'s sled.", "Why did {N} borrow a sled?", "{His} sled had a hole.", "{His} sled was too fast.", "{A} asked {him} to.", "{He} lost {his} sled."],
-    ["The library had a reading contest with a pizza prize. {N} read twelve books that month.", "Why did {N} read so many books?", "{He} wanted to win the contest.", "{His} TV was broken.", "{He} was sick.", "It was summer."]];
+    ["The library had a reading contest with a pizza prize. {N} read twelve books that month.", "Why did {N} read so many books?", "{He} wanted to win the contest.", "{His} TV was broken.", "{He} was sick.", "It was summer."],
+    ["The kitchen grew warm while soup simmered on the stove. Soon, fog covered the cold window glass.", "Why did fog cover the window glass?", "Warm air met cold glass.", "The soup burned.", "Someone splashed water.", "The window was open."],
+    ["Water dripped slowly from the roof on a sunny afternoon. When night fell and temperatures plunged, a long icicle formed.", "What happened when the dripping water froze?", "An icicle formed.", "The roof melted.", "Snow blew away.", "The sun got brighter."],
+    ["{N} forgot to set wet mittens near the heater overnight. The next morning, the mittens were still damp and chilly.", "Why were the mittens still damp?", "{N} forgot to dry them.", "It rained inside.", "They were brand new.", "{A} washed them."],
+    ["Deep fresh powder covered the sled hill overnight. Sleds sank down and moved much slower than usual.", "What happened because the snow was deep powder?", "Sleds moved slower.", "Sleds turned to ice.", "The hill disappeared.", "Everyone went home."],
+    ["Evergreen trees have narrow, waxy needles instead of wide leaves. Heavy snow slides off more easily so branches are less likely to snap.", "Why are evergreen branches less likely to snap under snow?", "Snow slides off their needles.", "They lose all branches in fall.", "They grow only indoors.", "They have huge flat leaves."],
+    ["{N} scattered cracked corn along the back fence before dusk. At sunrise, wild turkeys gathered to peck at the grain.", "Why did wild turkeys gather by the fence?", "{N} put out food.", "The fence was painted.", "A dog barked.", "The sun set early."]];
   skill({ id: "e3_causeeffect", name: "Cause and effect", grades: [3], group: "Reading Comprehension: Informational", inWorld: false,
     make() {
       const F = kids(), [p, qq, c, ...wr] = fresh("CE", CE).map(F);
@@ -705,7 +764,15 @@
     ["Our class made a bird feeder from a pinecone. We spread peanut butter on it and rolled it in seeds. Then we hung it outside our classroom window.", "How our class made a pinecone bird feeder", "We used peanut butter.", "Our classroom has a window.", "Why some birds fly south"],
     ["Wearing layers is the best way to stay warm outside. A thin shirt goes next to your skin. A sweater goes on top, and a coat blocks the wind.", "How to dress in layers to stay warm", "A coat blocks the wind.", "Shirts can be thin.", "How to pick a swimsuit"],
     ["Owls are skilled night hunters. Their huge eyes help them see in the dark. Soft feathers let them fly without making a sound.", "Owls have features that help them hunt at night.", "Owls have soft feathers.", "Owls have big eyes.", "Robins eat worms in spring."],
-    ["Snow days are busy at our house. First we shovel the driveway together. Then we build a fort, and later we warm up with soup.", "Our family does a lot on snow days.", "We eat soup.", "We shovel the driveway.", "School is fun on Mondays."]];
+    ["Snow days are busy at our house. First we shovel the driveway together. Then we build a fort, and later we warm up with soup.", "Our family does a lot on snow days.", "We eat soup.", "We shovel the driveway.", "School is fun on Mondays."],
+    ["In winter, sunlight hits our part of Earth at a lower angle. The sun rises later and sets earlier each day. That is why winter afternoons grow dark so quickly.", "Why winter days are shorter and darker", "The sun rises later in winter.", "Winter follows autumn.", "How clouds make summer rain"],
+    ["Evergreen trees keep their green needles all year long. A shiny waxy coating seals water inside each needle. This lets them survive freezing winds without dropping their leaves.", "How evergreens keep their needles in winter", "Needles have a waxy coating.", "Some trees are very tall.", "Why maple leaves turn red in October"],
+    ["Wool sweaters keep people warm even on damp, windy days. Curly wool fibers trap tiny pockets of air close to your skin. Those trapped air pockets slow down heat from escaping.", "How wool traps air to keep you warm", "Wool fibers are curly.", "People wear sweaters on windy days.", "How cotton grows in warm fields"],
+    ["Sleds with curved wooden runners can carve across packed snow. Leaning slightly left or right presses one runner deeper. That helps a sledder steer smoothly down the hill.", "How sled runners help people steer", "Runners can be made of wood.", "Hills are covered with snow.", "How to build a backyard bench"],
+    ["Maple syrup begins inside sugar maple trees in late winter. Daytime warmth makes sap rise upward, and chilly nights pull it back down. People collect the watery sap and boil it until it turns sweet and thick.", "How maple sap becomes syrup", "Sap is collected in buckets.", "Nights are chilly in winter.", "Why honeybees live in hives"],
+    ["Shoveling heavy snow takes care and steady pacing. Pushing small scoops instead of lifting huge piles protects your back. Taking short water breaks helps workers stay safe and strong.", "How to shovel snow safely", "Take small scoops of snow.", "Water breaks are helpful.", "How plows clear wide highways"],
+    ["On clear winter nights, look south to find the constellation Orion. Three bright stars line up neatly to form Orion's belt. Stargazers often use that belt as a guide to spot nearby stars.", "How to spot Orion in the winter sky", "Orion has three belt stars.", "Winter nights can be clear.", "How rockets travel to Mars"],
+    ["Some people build small wooden houses called shanties right on thick frozen lakes. Inside, a tiny bench and lantern keep fishers out of the wind. They drill a round hole through the ice to drop their lines.", "How people fish comfortably on frozen lakes", "Shanties are made of wood.", "Fishers drill a round hole.", "How to row a canoe in July"]];
   skill({ id: "e3_mainidea", name: "Main idea", grades: [3, 4], group: "Reading Comprehension: Informational", inWorld: false,
     make() {
       const [p, m, d1, d2, off] = fresh("MAIN3", MAIN3);
@@ -895,7 +962,15 @@
     ["Snow covered every car, and the streets were quiet. No school buses drove by all morning.", "What can you tell?", "School was canceled.", "It was summer.", "It was a busy day.", "The buses were early."],
     ["The baby pointed at the cookie jar and said, “More!” Crumbs covered her chin.", "What did the baby already have?", "a cookie", "a nap", "a bath", "a carrot"],
     ["{N} packed sunscreen, sunglasses, a towel, and a pail and shovel.", "Where is {N} going?", "the beach", "the ice rink", "the library", "bed"],
-    ["{N} looked at the broken vase on the floor and then at the cat. The cat licked its paw and looked away.", "What probably happened?", "The cat knocked over the vase.", "{N} bought a new vase.", "The vase was a gift.", "The cat was asleep all day."]];
+    ["{N} looked at the broken vase on the floor and then at the cat. The cat licked its paw and looked away.", "What probably happened?", "The cat knocked over the vase.", "{N} bought a new vase.", "The vase was a gift.", "The cat was asleep all day."],
+    ["Fresh narrow tracks led from the pine woods straight to the chicken coop, circled it twice, and vanished back into the trees.", "What was probably looking for food?", "a fox", "a penguin", "a whale", "a goldfinch"],
+    ["Two steaming mugs waited beside a plate of gingersnaps. Grandpa pulled a second rocking chair close to the fireplace.", "What is Grandpa expecting?", "someone to join him", "a summer picnic", "a snowstorm inside", "bedtime right now"],
+    ["{N} pulled a damp striped scarf over the warm radiator and set two soggy boots on the boot tray.", "What did {N} just finish doing?", "playing outside in the snow", "painting a picture", "riding a bicycle in July", "baking muffins"],
+    ["The street outside sounded strangely hushed. Every mailbox wore a tall white cap, and even the mail truck stayed parked at the corner.", "What happened overnight?", "A heavy snow fell.", "A thunderstorm passed.", "A parade marched by.", "Leaves turned yellow."],
+    ["The ground under the bird feeder was dusted with dozens of cracked sunflower shells, yet the feeder tray itself was completely bare.", "What happened at the feeder?", "Birds ate all the seeds.", "Wind painted the ground.", "Seeds never fell out.", "A snowman hid them."],
+    ["Mom scraped thick white frost from the windshield while the car engine hummed steadily and white puffs drifted from the tailpipe.", "What is the weather like?", "freezing cold", "hot and sunny", "rainy and humid", "warm and breezy"],
+    ["{N} leaned the sled against the workbench beside a wooden clamp, wood glue, and a cracked runner.", "What is {N} planning to do?", "fix the broken sled", "buy a brand-new bicycle", "paint the porch door", "wash the dishes"],
+    ["Four pairs of boots sat lined up by size on the hall mat, from giant hiking boots down to tiny polka-dot snow boots.", "Who probably lives in this house?", "a family with adults and kids", "only one person", "only pet dogs", "no one at all"]];
   skill({ id: "e4_inference", name: "Making inferences", grades: [4, 5], group: "Reading Comprehension: Literature", inWorld: false,
     make() {
       const F = kids(), [p, qq, c, ...wr] = fresh("INF", INF).map(F);
@@ -1091,7 +1166,17 @@
     { p: ["Emperor penguins raise their chicks in one of the coldest places on Earth.", "The father holds the egg on his feet for about two months.", "During that time, he eats nothing at all.", "The fathers huddle in big groups to share warmth."],
       main: "Emperor penguin fathers work hard to keep their eggs safe.", claim: "penguin fathers give up a lot for their eggs", ev: 2, no: [3], off: "Most penguins live south of the equator." },
     { p: ["Gardeners get ready for winter in the fall.", "They cover flower beds with a thick layer of leaves or straw.", "This layer, called mulch, protects roots from freezing.", "In spring, the mulch breaks down and feeds the soil."],
-      main: "Mulch helps protect gardens through the winter.", claim: "mulch is still useful after winter ends", ev: 3, no: [1, 2], det: [1, 3], off: "Tomatoes grow best in hot summer weather." }];
+      main: "Mulch helps protect gardens through the winter.", claim: "mulch is still useful after winter ends", ev: 3, no: [1, 2], det: [1, 3], off: "Tomatoes grow best in hot summer weather." },
+    { p: ["Northern lights, or auroras, glow in winter skies near the North Pole.", "Tiny charged particles from the sun rush toward Earth.", "When those particles meet gases high in our air, they shine in ribbons of green and purple.", "Clear dark nights far from city lights offer the best view."],
+      main: "Solar particles create glowing auroras in dark winter skies.", claim: "city lights can make auroras harder to see", ev: 3, no: [1, 2], det: [1, 3], off: "Most constellations shift positions each season." },
+    { p: ["A quinzhee is a simple snow shelter campers sometimes build.", "First, builders pile loose snow into a large mound and let it settle.", "Once the snow packs tightly together, they hollow out a small doorway and sleeping space inside.", "Thick snow walls block fierce wind and help trap body warmth."],
+      main: "A quinzhee uses packed snow walls to shelter campers from winter wind.", claim: "campers wait for the snow pile to pack before digging", ev: 2, no: [0, 3], det: [1, 3], off: "Tents often come with lightweight aluminum poles." },
+    { p: ["Many evergreen trees grow in tall cone shapes.", "The sloped branches point downward rather than straight out.", "Heavy winter snow slides off those slopes before piling too deep.", "Because of this shape, fewer evergreen branches snap during blizzards."],
+      main: "Cone-shaped evergreen trees shed heavy winter snow to protect their branches.", claim: "the tree's shape helps prevent broken branches", ev: 3, no: [0, 1], det: [1, 3], off: "Palm trees grow well on sunny coastal beaches." },
+    { p: ["Winter roads often develop potholes by early spring.", "Rain or melted snow slips down into tiny cracks in the pavement.", "When temperatures plunge at night, the trapped water freezes and expands.", "Over many freeze-and-thaw cycles, bits of road break loose and form holes."],
+      main: "Repeated freezing and melting water causes potholes in winter roads.", claim: "freezing water grows larger inside road cracks", ev: 2, no: [0, 1], det: [1, 2], off: "Bridges require fresh paint every few summers." },
+    { p: ["Communities often post safety signs near frozen ponds and rivers.", "Moving water under a river stays thinner than still water in a small pond.", "Snow resting on top of ice can hide weak spots and cracks from view.", "Officials always measure ice thickness carefully before allowing skaters on."],
+      main: "Ice safety depends on thickness, moving water, and hidden weak spots.", claim: "snow can make dangerous ice harder to spot", ev: 2, no: [0, 3], det: [1, 2], off: "Ice hockey games include three twenty-minute periods." }];
   skill({ id: "e5_evidence", name: "Main idea and supporting evidence", grades: [5], group: "Reading Comprehension: Informational", inWorld: false,
     make() {
       const it = fresh("EVID", EVID), text = it.p.join(" ");
@@ -1137,7 +1222,17 @@
     ["The neighbors on Maple Street each shoveled only their own sidewalk, so the corners stayed icy. One Saturday, everyone shoveled together, and the whole street was clear by noon.",
       "Working together helps everyone.", "Saturdays are for chores.", "Ice is dangerous.", "Shovel only your own walk.", ["What changed on Saturday?", "Everyone worked together.", "It stopped snowing.", "A snowplow came.", "The ice melted."]],
     ["{N} wanted to quit piano because the new song was hard. {He} practiced a little every day anyway. At the spring recital, {he} played it without a single mistake.",
-      "Practice helps you get better.", "Piano songs are hard.", "Quit when things get hard.", "Recitals happen in spring.", ["How did {N} feel at the recital?", "proud", "bored", "angry", "scared"]]];
+      "Practice helps you get better.", "Piano songs are hard.", "Quit when things get hard.", "Recitals happen in spring.", ["How did {N} feel at the recital?", "proud", "bored", "angry", "scared"]],
+    ["When the snowstorm closed the town library, neighbors placed favorite books inside a dry porch cabinet. By Friday, ten families had traded stories and discovered new authors.",
+      "Communities can solve problems by sharing.", "Cabinets belong on porches.", "Storms always happen on Fridays.", "Libraries never reopen.", ["What did neighbors do to help each other?", "traded books", "sold scarves", "built a sled", "shoveled roofs"]],
+    ["{N} was eager to race down the steep hill, but noticed a younger child wobbling nervously on skates nearby. {N} spent twenty minutes guiding the child gently along the railing until she beamed with pride.",
+      "Helping someone else can feel as good as winning.", "Railings are slippery.", "Races are always boring.", "Never skate in winter.", ["Why did {N} skip the race?", "to help a younger skater", "because the hill melted", "to go home early", "to look for mittens"]],
+    ["When {N}'s favorite mitten tore at the thumb, {he} almost threw it in the trash. Instead, Grandma taught {him} neat stitches with bright yarn, making it warmer and stronger than before.",
+      "Taking care to fix things can be better than replacing them.", "Trash cans are full.", "Yarn is only for scarves.", "Mittens never rip.", ["How did the mitten end up after mending?", "warmer and stronger", "smaller and wet", "lost in the snow", "ready for summer"]],
+    ["While racing to catch a snowball, {N} bumped right into {A}'s carefully sculpted ice lantern and cracked its edge. {N} immediately owned up to the mistake and helped pack fresh snow to repair it.",
+      "Apologizing and making amends builds trust.", "Ice lanterns are weak.", "Never play catch in winter.", "Run away after mistakes.", ["What did {N} do right after cracking the lantern?", "told the truth and helped fix it", "blamed the wind", "hid behind a tree", "went straight to bed"]],
+    ["Every weekend, {N} wished for a beach vacation until a power outage forced the family to camp beside the fireplace with board games and toasted apples. They laughed so hard that no one missed the television.",
+      "Good company can turn a setback into a favorite memory.", "Beaches are never fun.", "Televisions break every storm.", "Apples taste best cold.", ["What helped the family enjoy the power outage?", "spending fun time together", "buying a new TV", "going to the mall", "driving to the beach"]]];
   skill({ id: "e5_theme", name: "Theme and inference", grades: [5], group: "Reading Comprehension: Literature", inWorld: false,
     make() {
       const F = kids(), it = fresh("THEME", THEME), p = F(it[0]);
@@ -1148,4 +1243,138 @@
       return { title: "What is the theme (lesson) of this story?", speak: `${p} What is the lesson of this story?`, body: card(p),
         answers: mk(it[1], shuffle(it.slice(2, 5)), 4), explain: `The theme is the big lesson: ${it[1]}` };
     } });
+
+  /* ---------- Winter Reading Passage Library (Grades 1-5, L-24) ----------
+     Original short winter passages across all five grades covering main idea,
+     key detail, inference, and vocabulary in context (zero grade labels in prompts). */
+  const WINTER_PASSAGES = {
+    1: [
+      { id: "wp1_sled", title: "The Red Sled", text: "Sam has a red sled. He pulls it up the big hill. Zip! Sam slides fast down the snow.",
+        qs: [
+          { skill: "key_detail", q: "What color is Sam's sled?", c: "red", w: ["blue", "green"], ex: "The story says Sam has a red sled." },
+          { skill: "main_idea", q: "What is this story mostly about?", c: "Sam riding his sled down a hill", w: ["Sam baking warm soup", "Sam swimming in a lake"], ex: "The story is about Sam riding his sled down a hill." },
+          { skill: "inference", q: "How does Sam probably feel?", c: "happy and excited", w: ["sleepy and bored", "sad and lonely"], ex: "Sliding fast down the hill shows Sam feels happy and excited." },
+          { skill: "vocab", q: "What does “zip” show about the sled?", c: "It moves fast", w: ["It sits still", "It is heavy"], ex: "“Zip” shows it moves fast." }
+        ] },
+      { id: "wp1_cocoa", title: "Hot Cocoa", text: "Snow falls on the porch. Mia drinks warm cocoa in a big blue mug. Three soft marshmallows float on top.",
+        qs: [
+          { skill: "key_detail", q: "How many marshmallows are in the mug?", c: "three", w: ["one", "six"], ex: "The story says three soft marshmallows float on top." },
+          { skill: "main_idea", q: "What is this story mostly about?", c: "Mia enjoying hot cocoa on a snowy day", w: ["Mia painting a wooden boat", "Mia looking for shells"], ex: "It is about Mia enjoying hot cocoa on a snowy day." },
+          { skill: "inference", q: "What is the weather like outside?", c: "cold and snowy", w: ["hot and sunny", "windy and dusty"], ex: "Snow falling on the porch tells us it is cold and snowy." },
+          { skill: "vocab", q: "What does “float” mean here?", c: "stay on top", w: ["sink down", "fall out"], ex: "The marshmallows float, so they stay on top." }
+        ] },
+      { id: "wp1_hat", title: "The Lost Hat", text: "Leo drops his warm hat by the gate. Pip the dog sniffs the snow and picks it up. Pip runs back to Leo with the hat.",
+        qs: [
+          { skill: "key_detail", q: "Who picks up the hat?", c: "Pip the dog", w: ["a little bird", "Leo's dad"], ex: "Pip the dog picks up the hat." },
+          { skill: "main_idea", q: "What is this story mostly about?", c: "A dog helping find a lost hat", w: ["A cat napping on a bed", "A bus ride to school"], ex: "The story is about a dog helping find a lost hat." },
+          { skill: "inference", q: "How does Leo feel when Pip brings the hat back?", c: "glad", w: ["mad", "tired"], ex: "Leo would feel glad to get his warm hat back." },
+          { skill: "vocab", q: "What does “sniffs” mean?", c: "smells with a nose", w: ["jumps very high", "sings a song"], ex: "When a dog sniffs, it smells with a nose." }
+        ] },
+      { id: "wp1_den", title: "The Warm Den", text: "Cold wind blows in the woods. A small fox curls up in a cozy den under a tree. Thick fur keeps the fox warm.",
+        qs: [
+          { skill: "key_detail", q: "Where is the fox's den?", c: "under a tree", w: ["on a pond", "by a road"], ex: "The fox is in a den under a tree." },
+          { skill: "main_idea", q: "What is this story mostly about?", c: "How a fox stays warm in winter", w: ["How birds build nests", "How fish swim fast"], ex: "It tells how a fox stays warm in winter." },
+          { skill: "inference", q: "Why does the fox stay inside the den?", c: "to stay safe from the cold wind", w: ["to play in the sun", "to look for bugs"], ex: "Cold wind blows outside, so the fox rests to stay safe from the cold wind." },
+          { skill: "vocab", q: "What does “cozy” mean?", c: "warm and comfy", w: ["wet and icy", "loud and wild"], ex: "A cozy den feels warm and comfy." }
+        ] }
+    ],
+    2: [
+      { id: "wp2_tracks", title: "Snowy Tracks", text: "Maya walked to the park after fresh snow fell. Tiny bird tracks crisscrossed beside the bench, and bigger dog prints led toward the gate. Maya sprinkled crumbs near the oak tree for the hungry birds.",
+        qs: [
+          { skill: "key_detail", q: "Where did Maya sprinkle the crumbs?", c: "near the oak tree", w: ["on the slide", "inside the car"], ex: "Maya sprinkled crumbs near the oak tree." },
+          { skill: "main_idea", q: "What is this passage mostly about?", c: "Spotting tracks in the snow and feeding birds", w: ["Learning how to ice skate", "Shoveling the front porch"], ex: "The passage is about spotting tracks in the snow and feeding birds." },
+          { skill: "inference", q: "Why were the tracks so easy to see?", c: "Fresh snow had just fallen", w: ["The grass was dry", "It was nighttime"], ex: "Fresh snow had just fallen, leaving clear prints." },
+          { skill: "vocab", q: "What does “crisscrossed” mean?", c: "crossed back and forth", w: ["went straight up", "melted away"], ex: "Crisscrossed means crossed back and forth." }
+        ] },
+      { id: "wp2_bridge", title: "Frost on the Bridge", text: "Early in the morning, thin white frost sparkled across the wooden bridge. Ava tapped one rail carefully because the boards looked slick. She held Grandpa's hand and took slow, steady steps across.",
+        qs: [
+          { skill: "key_detail", q: "Who walked across the bridge with Ava?", c: "Grandpa", w: ["Aunt Lucy", "her brother"], ex: "Ava walked across with Grandpa by holding his hand." },
+          { skill: "main_idea", q: "What is this passage mostly about?", c: "Crossing a frosty bridge carefully", w: ["Building a wooden bridge", "Playing tag in the yard"], ex: "The passage is about crossing a frosty bridge carefully." },
+          { skill: "inference", q: "Why did Ava take slow, steady steps?", c: "She did not want to slip on the frost", w: ["She was carrying heavy books", "She was looking for shells"], ex: "The boards looked slick, so she did not want to slip on the frost." },
+          { skill: "vocab", q: "What does “slick” mean?", c: "slippery", w: ["bumpy", "sticky"], ex: "Slick means slippery." }
+        ] },
+      { id: "wp2_fort", title: "The Snow Fort", text: "Owen and Nora packed wet snow into neat square bricks. Together they stacked a curving wall to block the brisk wind. Once it was tall enough, they giggled inside and planned their afternoon snowball toss.",
+        qs: [
+          { skill: "key_detail", q: "What shape were the snow bricks?", c: "square", w: ["round", "triangle"], ex: "They packed snow into neat square bricks." },
+          { skill: "main_idea", q: "What is this passage mostly about?", c: "Two friends building a snow fort together", w: ["Washing muddy winter boots", "Baking cinnamon bread"], ex: "The passage is about two friends building a snow fort together." },
+          { skill: "inference", q: "Why was wet snow good for building the fort?", c: "It packed together neatly", w: ["It melted very fast", "It blew away easily"], ex: "Wet snow works well because it packed together neatly." },
+          { skill: "vocab", q: "What does “brisk” mean?", c: "cool and fresh", w: ["hot and dry", "slow and muddy"], ex: "A brisk wind feels cool and fresh." }
+        ] }
+    ],
+    3: [
+      { id: "wp3_bell", title: "The Sleigh Bell", text: "Each December, the neighborhood park hung brass bells along the sledding fence. Whenever a gust swept across the ridge, the bells chimed softly over the snow. Kids listened for that cheerful signal to know the hill was breezy and fast.",
+        qs: [
+          { skill: "key_detail", q: "Where were the brass bells hung?", c: "along the sledding fence", w: ["on the library roof", "inside the cabin", "across the river"], ex: "The bells were hung along the sledding fence." },
+          { skill: "main_idea", q: "What is this passage mostly about?", c: "How brass bells chimed in winter wind at the park", w: ["How sleds are painted", "Why deer shed antlers", "How to bake apple pie"], ex: "It describes how brass bells chimed in winter wind at the park." },
+          { skill: "inference", q: "What made the bells chime softly?", c: "gusts of wind", w: ["heavy traffic", "bright sunshine", "falling leaves"], ex: "When a gust swept across the ridge, gusts of wind made the bells ring." },
+          { skill: "vocab", q: "What does “chimed” mean?", c: "rang with a musical sound", w: ["froze into ice", "sank into snow", "broke in half"], ex: "Chimed means rang with a musical sound." }
+        ] },
+      { id: "wp3_cardinal", title: "Red on White", text: "While many songbirds travel south for warmth, northern cardinals stay through icy winters. Males flash bright red feathers that stand out vividly against fresh white snow. They crack tough sunflower seeds with strong beaks to keep up their energy.",
+        qs: [
+          { skill: "key_detail", q: "What helps cardinals crack tough seeds?", c: "strong beaks", w: ["long tails", "thick claws", "soft feathers"], ex: "They use strong beaks to crack tough sunflower seeds." },
+          { skill: "main_idea", q: "What is this passage mostly about?", c: "How northern cardinals handle cold winters", w: ["Why robins sing in May", "How ducks migrate south", "How trees grow tall"], ex: "It tells how northern cardinals handle cold winters." },
+          { skill: "inference", q: "Why are male cardinals easy to spot in January?", c: "Red feathers contrast with white snow", w: ["They live indoors", "They never fly", "They glow at night"], ex: "Bright red feathers contrast with white snow." },
+          { skill: "vocab", q: "What does “vividly” mean?", c: "brightly and clearly", w: ["darkly and faintly", "quietly and slowly", "roughly and badly"], ex: "Vividly means brightly and clearly." }
+        ] }
+    ],
+    4: [
+      { id: "wp4_sap", title: "The Sugar House", text: "Toward the end of winter, sunny afternoons and frosty nights wake the sugar maples. Sap begins flowing beneath the bark, carrying trace sugars from the roots upward. In the steamy sugar house, farmers boil down forty gallons of clear sap to make just one gallon of rich maple syrup.",
+        qs: [
+          { skill: "key_detail", q: "About how many gallons of sap make one gallon of syrup?", c: "forty", w: ["ten", "four", "hundred"], ex: "Farmers boil down forty gallons of sap for one gallon of syrup." },
+          { skill: "main_idea", q: "What is this passage mostly about?", c: "Turning maple sap into thick syrup in late winter", w: ["Planting corn in hot weather", "Building wooden barns", "Gathering acorns in October"], ex: "The main idea is turning maple sap into thick syrup in late winter." },
+          { skill: "inference", q: "Why is the sugar house steamy?", c: "Boiling sap sends water vapor into the air", w: ["It is filled with snowdrifts", "Windows are made of ice", "Wind blows dust inside"], ex: "Boiling sap sends water vapor into the air, making the room steamy." },
+          { skill: "vocab", q: "What does “trace” mean in “trace sugars”?", c: "very small amounts", w: ["loud noises", "bright colors", "heavy boxes"], ex: "Trace means very small amounts." }
+        ] },
+      { id: "wp4_subnivean", title: "Life Under the Snow", text: "Although a snowy meadow looks deserted, a hidden world hums beneath the surface. Meadow voles carve winding tunnels right along the frozen ground where air pockets trap gentle warmth. Protected from icy gusts and prowling hawks, the tiny rodents munch on stored grasses until spring.",
+        qs: [
+          { skill: "key_detail", q: "What do meadow voles eat in their tunnels?", c: "stored grasses", w: ["fresh berries", "pine cones", "frozen fish"], ex: "They munch on stored grasses until spring." },
+          { skill: "main_idea", q: "What is this passage mostly about?", c: "How snow tunnels shelter voles through winter", w: ["How hawks hunt in summer", "Why wind knocks down fences", "How farmers harvest wheat"], ex: "It explains how snow tunnels shelter voles through winter." },
+          { skill: "inference", q: "Why is it safer for voles beneath the snow?", c: "Hawks and cold wind cannot reach them easily", w: ["Snow is hotter than summer", "Food grows faster underground", "Rivers stop flowing"], ex: "The tunnels keep them safe because hawks and cold wind cannot reach them easily." },
+          { skill: "vocab", q: "What does “deserted” mean?", c: "empty and lifeless", w: ["crowded and noisy", "sunny and green", "bright and warm"], ex: "Deserted means empty and lifeless." }
+        ] }
+    ],
+    5: [
+      { id: "wp5_quinzhee", title: "The Snow Shelter", text: "Before setting off across the northern ridge, the winter hikers reviewed how to pack a quinzhee. Loose powder contains abundant air, so shoveling it into a mound and waiting allows crystals to bond firmly. Once hollowed out, the domed ceiling reflects body heat, keeping the interior far warmer than the howling gale outside.",
+        qs: [
+          { skill: "key_detail", q: "What allows loose snow crystals in the mound to bond?", c: "waiting after piling it up", w: ["pouring boiling water", "flattening it with skis", "sprinkling dry leaves"], ex: "Crystals bond firmly by waiting after piling it up into a mound." },
+          { skill: "main_idea", q: "What is this passage mostly about?", c: "Why packed snow domes protect hikers from extreme cold", w: ["How to map a mountain trail", "Why hikers avoid bright lanterns", "How compasses point north"], ex: "The main idea is why packed snow domes protect hikers from extreme cold." },
+          { skill: "inference", q: "Why is the inside warmer than the outside?", c: "The dome blocks wind and traps body heat", w: ["Campfires burn through the roof", "Snow absorbs sunlight all night", "Trees grow inside"], ex: "The dome blocks wind and traps body heat." },
+          { skill: "vocab", q: "What does “abundant” mean?", c: "plentiful", w: ["scarce", "invisible", "heavy"], ex: "Abundant means plentiful." }
+        ] },
+      { id: "wp5_aurora", title: "Ribbons in the Dark", text: "On crisp cloudless nights near the polar circle, travelers sometimes witness shifting curtains of green and violet light. This aurora begins millions of miles away when charged particles stream off the sun. As those particles collide with gases high above Earth, they release glowing energy that ripples silently across the stars.",
+        qs: [
+          { skill: "key_detail", q: "Where do the charged particles come from?", c: "the sun", w: ["the ocean", "mountain tops", "city lamps"], ex: "The particles stream off the sun." },
+          { skill: "main_idea", q: "What is this passage mostly about?", c: "How solar particles form glowing northern lights", w: ["How telescopes magnify planets", "Why clouds bring heavy sleet", "How pilots read weather maps"], ex: "It explains how solar particles form glowing northern lights." },
+          { skill: "inference", q: "Which night is best for spotting an aurora?", c: "a clear night away from bright clouds", w: ["a foggy afternoon", "a stormy noon", "a rainy dusk"], ex: "A clear night away from bright clouds gives the best view." },
+          { skill: "vocab", q: "What does “collide” mean?", c: "crash into each other", w: ["drift apart slowly", "freeze into ice", "glow without moving"], ex: "Collide means crash into each other." }
+        ] }
+    ]
+  };
+
+  function makeWinterPassage(grade, opts) {
+    opts = opts || {};
+    const g = Math.max(1, Math.min(5, Number(grade) || 3));
+    const list = WINTER_PASSAGES[g] || WINTER_PASSAGES[3];
+    const passage = opts.id ? (list.find((p) => p.id === opts.id) || fresh("WP" + g, list)) : fresh("WP" + g, list);
+    const qPool = opts.skill ? passage.qs.filter((x) => x.skill === opts.skill) : passage.qs;
+    const item = qPool.length ? pick(qPool) : pick(passage.qs);
+    return {
+      subject: "ela",
+      group: "Reading Comprehension",
+      inWorld: false,
+      passageId: passage.id,
+      passageTitle: passage.title,
+      skillType: item.skill,
+      title: item.q,
+      speak: `${passage.title}. ${passage.text} ${item.q}`,
+      body: card(`<b>${passage.title}</b><br>${passage.text}`),
+      answers: mk(item.c, shuffle(item.w.slice()), nFor(g)),
+      explain: item.ex
+    };
+  }
+
+  SD.WinterPassages = {
+    all: WINTER_PASSAGES,
+    make: makeWinterPassage
+  };
 })(window.SD);

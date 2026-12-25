@@ -27,6 +27,9 @@
      prism(l, w, h, o)             isometric box of unit cubes; o.labels shows the edge lengths; o.cubes:false draws a solid box
      rectArea(w, h, o)             rectangle; o.grid (default true) unit squares; o.labels side lengths; o.unit ("cm")
      hundredGrid(n, o)             10 x 10 grid with n squares shaded (column by column), for decimals
+     barGraph(items, o)            bar chart; items:[{label,value,color?}], o:{title,unit,step,max,showValues,label}
+     pictureGraph(items, o)        winter pictograph; items:[{label,value,icon?,emoji?,color?}],
+                                   o:{title,scale,unit,icon,keyLabel,label}; crisp vector icons + accessible aria-label
    HTML helpers (not SVG)
      frac(n, d, o)                 stacked fraction in the current font; o.whole for a mixed number
      column(a, b, op, o)           a vertical sum/difference/product, right aligned, with a ? box for the answer
@@ -352,6 +355,204 @@
     let g = ""; for (let i = 1; i < 10; i++) g += `M${x0 + i * c} ${y0}v${c * 10}M${x0} ${y0 + i * c}h${c * 10}`;
     s += `<path d="${g}" stroke="${INK}" stroke-opacity=".6" stroke-width="1.2"/><rect x="${x0}" y="${y0}" width="${c * 10}" height="${c * 10}" fill="none" stroke="${INK}" stroke-width="4"/>`;
     return svg(c * 10 + 8, c * 10 + 8, s, o, 170);
+  };
+
+  /* ---------- bar graph & winter picture graph (L-20, Q-18) ---------- */
+  const BAR_PALETTE = [RED, SKY, GREEN, SUN, "#6b5ca5", COCOA];
+  let graphUid = 0;
+
+  /** Crisp inline-SVG winter icons for picture graphs (identical across devices). */
+  const GRAPH_ICONS = {
+    cocoa: (cx, cy, s, c) => {
+      const r = s * 0.44, col = c || COCOA;
+      return `<rect x="${r2(cx - r * 0.72)}" y="${r2(cy - r * 0.35)}" width="${r2(r * 1.32)}" height="${r2(r * 1.2)}" rx="${r2(r * 0.25)}" fill="${col}" stroke="${INK}" stroke-width="2.2"/>` +
+        `<path d="M${r2(cx + r * 0.58)} ${r2(cy - r * 0.05)}c${r2(r * 0.46)} 0 ${r2(r * 0.46)} ${r2(r * 0.65)} 0 ${r2(r * 0.65)}" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>` +
+        `<ellipse cx="${r2(cx - r * 0.06)}" cy="${r2(cy - r * 0.35)}" rx="${r2(r * 0.64)}" ry="${r2(r * 0.22)}" fill="#fff" stroke="${INK}" stroke-width="1.8"/>` +
+        `<path d="M${r2(cx - r * 0.25)} ${r2(cy - r * 0.65)}q${r2(r * 0.14)} ${r2(-r * 0.25)} 0 ${r2(-r * 0.45)}M${r2(cx + r * 0.12)} ${r2(cy - r * 0.62)}q${r2(r * 0.14)} ${r2(-r * 0.22)} 0 ${r2(-r * 0.42)}" fill="none" stroke="${SKY}" stroke-width="1.8" stroke-linecap="round"/>`;
+    },
+    snowman: (cx, cy, s) => {
+      const r = s * 0.46;
+      return `<circle cx="${r2(cx)}" cy="${r2(cy + r * 0.36)}" r="${r2(r * 0.56)}" fill="#fff" stroke="${INK}" stroke-width="2.1"/>` +
+        `<circle cx="${r2(cx)}" cy="${r2(cy - r * 0.3)}" r="${r2(r * 0.38)}" fill="#fff" stroke="${INK}" stroke-width="2.1"/>` +
+        `<rect x="${r2(cx - r * 0.42)}" y="${r2(cy - r * 0.01)}" width="${r2(r * 0.84)}" height="${r2(r * 0.18)}" rx="${r2(r * 0.08)}" fill="${RED}" stroke="${INK}" stroke-width="1.3"/>` +
+        `<rect x="${r2(cx - r * 0.36)}" y="${r2(cy - r * 0.72)}" width="${r2(r * 0.72)}" height="${r2(r * 0.14)}" rx="2" fill="${INK}"/>` +
+        `<rect x="${r2(cx - r * 0.22)}" y="${r2(cy - r * 1.02)}" width="${r2(r * 0.44)}" height="${r2(r * 0.32)}" rx="2" fill="${INK}"/>` +
+        `<circle cx="${r2(cx - r * 0.12)}" cy="${r2(cy - r * 0.36)}" r="${r2(r * 0.06)}" fill="${INK}"/>` +
+        `<circle cx="${r2(cx + r * 0.12)}" cy="${r2(cy - r * 0.36)}" r="${r2(r * 0.06)}" fill="${INK}"/>` +
+        `<polygon points="${r2(cx)},${r2(cy - r * 0.27)} ${r2(cx + r * 0.28)},${r2(cy - r * 0.22)} ${r2(cx)},${r2(cy - r * 0.16)}" fill="#ef8a2c"/>`;
+    },
+    mitten: (cx, cy, s, c) => {
+      const r = s * 0.44, col = c || RED;
+      return `<path d="M${r2(cx - r * 0.45)} ${r2(cy + r * 0.4)}V${r2(cy - r * 0.28)}a${r2(r * 0.48)} ${r2(r * 0.54)} 0 0 1 ${r2(r * 0.96)} 0v${r2(r * 0.2)}c${r2(r * 0.28)} -${r2(r * 0.16)} ${r2(r * 0.48)} ${r2(r * 0.14)} ${r2(r * 0.22)} ${r2(r * 0.38)}l-${r2(r * 0.24)} ${r2(r * 0.18)}z" fill="${col}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>` +
+        `<rect x="${r2(cx - r * 0.52)}" y="${r2(cy + r * 0.36)}" width="${r2(r * 1.06)}" height="${r2(r * 0.32)}" rx="${r2(r * 0.12)}" fill="${SNOW}" stroke="${INK}" stroke-width="2"/>`;
+    },
+    flake: (cx, cy, s, c) => {
+      const r = s * 0.44, col = c || SKY;
+      let d = "";
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3, ex = cx + Math.cos(a) * r, ey = cy + Math.sin(a) * r;
+        const bx = cx + Math.cos(a) * r * 0.58, by = cy + Math.sin(a) * r * 0.58;
+        const a1 = a + 0.6, a2 = a - 0.6, bl = r * 0.32;
+        d += `M${r2(cx)} ${r2(cy)}L${r2(ex)} ${r2(ey)}M${r2(bx)} ${r2(by)}L${r2(bx + Math.cos(a1) * bl)} ${r2(by + Math.sin(a1) * bl)}M${r2(bx)} ${r2(by)}L${r2(bx + Math.cos(a2) * bl)} ${r2(by + Math.sin(a2) * bl)}`;
+      }
+      return `<path d="${d}" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round"/><circle cx="${r2(cx)}" cy="${r2(cy)}" r="${r2(r * 0.18)}" fill="${INK}"/>`;
+    },
+    star: (cx, cy, s, c) => {
+      const R = s * 0.46, r = R * 0.46, p = [];
+      for (let i = 0; i < 10; i++) { const rad = i % 2 ? r : R; p.push(polar(cx, cy, rad, i * 36)); }
+      return `<polygon points="${pts(p)}" fill="${c || SUN}" stroke="${INK}" stroke-width="2.1" stroke-linejoin="round"/>`;
+    },
+    sled: (cx, cy, s, c) => {
+      const r = s * 0.46, col = c || GREEN;
+      return `<path d="M${r2(cx - r * 0.85)} ${r2(cy + r * 0.38)}H${r2(cx + r * 0.6)}q${r2(r * 0.38)} 0 ${r2(r * 0.35)} -${r2(r * 0.36)}" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>` +
+        `<line x1="${r2(cx - r * 0.48)}" y1="${r2(cy + r * 0.08)}" x2="${r2(cx - r * 0.48)}" y2="${r2(cy + r * 0.38)}" stroke="${INK}" stroke-width="2.2"/>` +
+        `<line x1="${r2(cx + r * 0.32)}" y1="${r2(cy + r * 0.08)}" x2="${r2(cx + r * 0.32)}" y2="${r2(cy + r * 0.38)}" stroke="${INK}" stroke-width="2.2"/>` +
+        `<rect x="${r2(cx - r * 0.82)}" y="${r2(cy - r * 0.16)}" width="${r2(r * 1.48)}" height="${r2(r * 0.28)}" rx="${r2(r * 0.12)}" fill="${col}" stroke="${INK}" stroke-width="2.1"/>`;
+    },
+    tree: (cx, cy, s, c) => {
+      const r = s * 0.46, col = c || GREEN;
+      return `<rect x="${r2(cx - r * 0.16)}" y="${r2(cy + r * 0.35)}" width="${r2(r * 0.32)}" height="${r2(r * 0.45)}" fill="${COCOA}" stroke="${INK}" stroke-width="1.8"/>` +
+        `<polygon points="${r2(cx)},${r2(cy - r * 0.82)} ${r2(cx - r * 0.72)},${r2(cy + r * 0.42)} ${r2(cx + r * 0.72)},${r2(cy + r * 0.42)}" fill="${col}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>` +
+        `<polygon points="${r2(cx)},${r2(cy - r * 0.82)} ${r2(cx - r * 0.3)},${r2(cy - r * 0.32)} ${r2(cx + r * 0.3)},${r2(cy - r * 0.32)}" fill="#fff" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`;
+    },
+    cookie: (cx, cy, s, c) => {
+      const r = s * 0.42, col = c || "#d99d66";
+      return `<circle cx="${r2(cx)}" cy="${r2(cy)}" r="${r2(r)}" fill="${col}" stroke="${INK}" stroke-width="2.2"/>` +
+        `<circle cx="${r2(cx - r * 0.34)}" cy="${r2(cy - r * 0.22)}" r="${r2(r * 0.13)}" fill="${COCOA}"/>` +
+        `<circle cx="${r2(cx + r * 0.28)}" cy="${r2(cy - r * 0.3)}" r="${r2(r * 0.12)}" fill="${COCOA}"/>` +
+        `<circle cx="${r2(cx + r * 0.24)}" cy="${r2(cy + r * 0.28)}" r="${r2(r * 0.13)}" fill="${COCOA}"/>` +
+        `<circle cx="${r2(cx - r * 0.22)}" cy="${r2(cy + r * 0.34)}" r="${r2(r * 0.11)}" fill="${COCOA}"/>`;
+    },
+    hat: (cx, cy, s, c) => {
+      const r = s * 0.44, col = c || RED;
+      return `<circle cx="${r2(cx)}" cy="${r2(cy - r * 0.7)}" r="${r2(r * 0.22)}" fill="${SNOW}" stroke="${INK}" stroke-width="2"/>` +
+        `<path d="M${r2(cx - r * 0.72)} ${r2(cy + r * 0.28)}a${r2(r * 0.72)} ${r2(r * 0.85)} 0 0 1 ${r2(r * 1.44)} 0z" fill="${col}" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>` +
+        `<rect x="${r2(cx - r * 0.82)}" y="${r2(cy + r * 0.22)}" width="${r2(r * 1.64)}" height="${r2(r * 0.34)}" rx="${r2(r * 0.14)}" fill="${SNOW}" stroke="${INK}" stroke-width="2"/>`;
+    }
+  };
+  V.graphIcons = Object.keys(GRAPH_ICONS);
+
+  /** Pick a clean tick step so a bar graph has roughly 4-6 labeled horizontal gridlines. */
+  function niceStep(maxVal) {
+    if (maxVal <= 6) return 1;
+    if (maxVal <= 12) return 2;
+    if (maxVal <= 25) return 5;
+    if (maxVal <= 60) return 10;
+    if (maxVal <= 120) return 20;
+    if (maxVal <= 250) return 50;
+    return 100;
+  }
+
+  /** Build a descriptive accessible label for a chart's data rows. */
+  function chartSummary(kind, title, items, o) {
+    const unit = o.unit ? " " + o.unit : "";
+    const parts = items.map((it) => `${it.label}: ${it.value}${unit}`).join(", ");
+    const key = kind === "picture" && o.scale && o.scale > 1 ? ` Key: each picture equals ${o.scale}${unit}.` : "";
+    return `${kind === "picture" ? "Picture graph" : "Bar graph"}${title ? " titled " + title : ""}. ${parts}.${key}`;
+  }
+
+  V.barGraph = function (items, o) {
+    o = o || {};
+    const list = (items || []).filter((it) => it && it.label != null && Number.isFinite(+it.value)).map((it) => ({
+      label: String(it.label), value: Math.max(0, +it.value), color: it.color
+    }));
+    if (!list.length) return svg(200, 100, "", o, 100);
+    const dataMax = Math.max(1, Math.max.apply(null, list.map((it) => it.value)));
+    const step = o.step && o.step > 0 ? +o.step : niceStep(o.max || dataMax);
+    const top = Math.max(step, Math.ceil((o.max || dataMax) / step) * step);
+    const n = list.length;
+    const W = o.w || Math.max(420, 120 + n * 104), titleH = o.title ? 34 : 10, H = 260 + titleH;
+    const left = o.yLabel ? 78 : 56, right = 24, bottom = 52, plotTop = titleH + 22;
+    const plotW = W - left - right, plotH = H - plotTop - bottom;
+    const Y = (v) => plotTop + plotH - (v / top) * plotH;
+    const alt = o.label || chartSummary("bar", o.title, list, o);
+
+    let s = `<title>${esc(alt)}</title>`;
+    s += `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="16" fill="#fffdf7" stroke="${INK}" stroke-width="3.5"/>`;
+    if (o.title) s += txt(W / 2, 26, o.title, 22, { fill: INK });
+    if (o.yLabel) s += `<text x="24" y="${r2(plotTop + plotH / 2)}" font-size="16" font-weight="700" fill="${INK}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 24 ${r2(plotTop + plotH / 2)})">${esc(o.yLabel)}</text>`;
+
+    for (let v = 0; v <= top + 1e-9; v += step) {
+      const y = Y(v);
+      s += `<line x1="${left}" y1="${r2(y)}" x2="${W - right}" y2="${r2(y)}" stroke="${v === 0 ? INK : ICE2}" stroke-width="${v === 0 ? 3.5 : 2}"/>`;
+      s += txt(left - 12, y, Math.round(v * 100) / 100, 17, { anchor: "end", fill: INK });
+    }
+    s += `<line x1="${left}" y1="${plotTop - 4}" x2="${left}" y2="${plotTop + plotH}" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/>`;
+
+    const slot = plotW / n, bw = Math.min(72, slot * 0.62);
+    list.forEach((it, i) => {
+      const cx = left + slot * i + slot / 2, bx = cx - bw / 2, by = Y(it.value), bh = Math.max(0, plotTop + plotH - by);
+      const fill = it.color || BAR_PALETTE[i % BAR_PALETTE.length];
+      if (bh > 0) {
+        s += `<rect x="${r2(bx)}" y="${r2(by)}" width="${r2(bw)}" height="${r2(bh)}" rx="6" fill="${fill}" stroke="${INK}" stroke-width="2.8"/>`;
+      }
+      if (o.showValues !== false) s += txt(cx, Math.max(plotTop - 8, by - 14), it.value, 18, { fill: INK });
+      const lbl = it.label.length > 11 ? it.label.slice(0, 10) + "…" : it.label;
+      s += txt(cx, plotTop + plotH + 24, lbl, 18, { fill: INK });
+    });
+
+    return svg(W, H, s, Object.assign({}, o, { label: alt }), o.h || 220);
+  };
+
+  V.pictureGraph = function (items, o) {
+    o = o || {};
+    const scale = Math.max(1, Number(o.scale) || 1);
+    const list = (items || []).filter((it) => it && it.label != null && Number.isFinite(+it.value)).map((it) => ({
+      label: String(it.label), value: Math.max(0, +it.value), icon: it.icon || o.icon || "flake",
+      emoji: it.emoji || o.emoji || "", color: it.color
+    }));
+    if (!list.length) return svg(200, 100, "", o, 100);
+    const maxPics = Math.max(1, Math.ceil(Math.max.apply(null, list.map((it) => it.value / scale))));
+    const iconSz = maxPics > 8 ? 30 : 36, iconGap = maxPics > 8 ? 36 : 44;
+    const labelW = Math.min(180, Math.max(120, Math.max.apply(null, list.map((it) => it.label.length)) * 12 + 28));
+    const titleH = o.title ? 40 : 12, rowH = 52, keyH = 44;
+    const W = o.w || Math.max(420, labelW + maxPics * iconGap + 38);
+    const H = titleH + list.length * rowH + keyH + 14;
+    const alt = o.label || chartSummary("picture", o.title, list, Object.assign({}, o, { scale }));
+    const uid = "pgclip" + (++graphUid);
+
+    let s = `<title>${esc(alt)}</title>`;
+    s += `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="16" fill="#fffdf7" stroke="${INK}" stroke-width="3.5"/>`;
+    if (o.title) s += txt(W / 2, 26, o.title, 22, { fill: INK });
+
+    let defs = "";
+    list.forEach((it, r) => {
+      const y0 = titleH + r * rowH, cy = y0 + rowH / 2;
+      s += `<rect x="10" y="${y0 + 2}" width="${W - 20}" height="${rowH - 4}" rx="8" fill="${r % 2 === 0 ? SNOW : ICE}"/>`;
+      const lbl = it.label.length > 13 ? it.label.slice(0, 12) + "…" : it.label;
+      s += txt(24, cy, lbl, 19, { anchor: "start", fill: INK });
+      s += `<line x1="${labelW}" y1="${y0 + 8}" x2="${labelW}" y2="${y0 + rowH - 8}" stroke="${ICE2}" stroke-width="2.5"/>`;
+
+      const exactPics = it.value / scale;
+      const whole = Math.floor(exactPics + 1e-9);
+      const frac = exactPics - whole;
+      const drawOne = (cx) => {
+        if (it.emoji) return `<text x="${r2(cx)}" y="${r2(cy + 2)}" font-size="${Math.round(iconSz * 0.8)}" text-anchor="middle" dominant-baseline="central">${esc(it.emoji)}</text>`;
+        const fn = GRAPH_ICONS[it.icon] || GRAPH_ICONS.flake;
+        return fn(cx, cy, iconSz, it.color);
+      };
+      for (let i = 0; i < whole; i++) s += drawOne(labelW + 28 + i * iconGap);
+      if (frac >= 0.25) {
+        const cx = labelW + 28 + whole * iconGap, cid = `${uid}_${r}`;
+        defs += `<clipPath id="${cid}"><rect x="${r2(cx - iconSz / 2 - 2)}" y="${r2(cy - iconSz / 2 - 4)}" width="${r2(iconSz * 0.52)}" height="${r2(iconSz + 8)}"/></clipPath>`;
+        s += `<g clip-path="url(#${cid})">${drawOne(cx)}</g>`;
+      }
+    });
+    if (defs) s = `<defs>${defs}</defs>` + s;
+
+    const ky = titleH + list.length * rowH + 6;
+    const keyUnit = o.unit ? " " + o.unit : "";
+    const keyText = o.keyLabel || `= ${scale}${keyUnit}`;
+    const keySymX = W / 2 - Math.min(72, keyText.length * 4.5 + 12);
+    const keySym = list[0].emoji
+      ? `<text x="${r2(keySymX)}" y="${r2(ky + keyH / 2)}" font-size="24" text-anchor="middle" dominant-baseline="central">${esc(list[0].emoji)}</text>`
+      : (GRAPH_ICONS[o.icon || list[0].icon] || GRAPH_ICONS.flake)(keySymX, ky + keyH / 2 - 1, 26, list[0].color);
+    s += `<rect x="10" y="${ky}" width="${W - 20}" height="${keyH - 4}" rx="10" fill="#fff4c9" stroke="${INK}" stroke-width="2.2"/>`;
+    s += txt(keySymX - 24, ky + keyH / 2 - 1, "Key:", 18, { anchor: "end", fill: INK });
+    s += keySym;
+    s += txt(keySymX + 22, ky + keyH / 2 - 1, keyText, 18, { anchor: "start", fill: INK });
+
+    return svg(W, H, s, Object.assign({}, o, { label: alt }), o.h || Math.min(240, H * 0.85));
   };
 
   /* ---------- column arithmetic (HTML) ---------- */
