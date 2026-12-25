@@ -299,8 +299,8 @@
     for (let px = -4.0; px <= 4.0; px += 0.8) {
       P.push({ g: box(0.04, 0.012, 4.6), c: 0x4f2c15, p: [px, STAGE_Y + 0.012, 0.2] });
     }
-    [[-4.7, 0.6], [4.7, 0.6], [-4.4, 2.4], [4.4, 2.4], [0, 2.95]].forEach(([sx, sz], i) => {
-      P.push({ g: new THREE.SphereGeometry(0.55, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), c: 0xc2d8f2, c2: 0xf4f9ff, p: [sx, 0, sz], s: [i === 4 ? 3.8 : 1.3, 0.38, 0.85] });
+    [[-4.7, 0.6], [4.7, 0.6], [-4.4, 2.4], [4.4, 2.4], [0, 3.24]].forEach(([sx, sz], i) => {
+      P.push({ g: new THREE.SphereGeometry(0.55, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), c: 0xc2d8f2, c2: 0xf4f9ff, p: [sx, 0, sz], s: i === 4 ? [3.6, 0.21, 0.72] : [1.3, 0.38, 0.85] });
     });
 
     // Cozy woven circular studio rug under the kid (20/18/16 segs saves 24 tris vs old 22/20/18)
@@ -1205,7 +1205,7 @@
       }
       if (nodPulse > 0) {
         nodPulse = Math.max(0, nodPulse - dt * 4.5);
-        k.head.rotation.x += Math.sin(nodPulse * Math.PI) * (calm ? 0.06 : 0.14);
+        if (k.head && k.head.rotation) k.head.rotation.x += Math.sin(nodPulse * Math.PI) * (calm ? 0.06 : 0.14);
       }
       if (playing) {
         // Lock groove phase tightly to sequencer quarter-note beatFrac when advancing
@@ -1217,29 +1217,39 @@
         const sway = Math.sin(dancePhase * 0.5);
         const energy = calm ? 0.25 : (1.0 + Math.min(0.28, beatStreak * 0.035));
         if (calm) {
-          k.torso.rotation.z += sway * 0.025;
-          k.head.rotation.z -= sway * 0.022;
-          k.head.rotation.x += Math.sin(dancePhase * 2) * 0.02;
+          if (k.torso && k.torso.rotation) k.torso.rotation.z += sway * 0.025;
+          if (k.head && k.head.rotation) {
+            k.head.rotation.z -= sway * 0.022;
+            k.head.rotation.x += Math.sin(dancePhase * 2) * 0.02;
+          }
         } else {
-          k.body.position.y += bounce * 0.095 * energy;
+          if (k.body && k.body.position) k.body.position.y += bounce * 0.095 * energy;
           const sq = 1 + (bounce - 0.5) * 0.06 * energy;
-          k.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-          k.torso.rotation.z += sway * 0.09 * energy;
-          k.head.rotation.z -= sway * 0.08 * energy;
-          k.head.rotation.x += (bounce - 0.35) * 0.11 * energy;
-          k.arms[0].rotation.z -= 0.30 + Math.max(0, sway) * 0.45 * energy;
-          k.arms[1].rotation.z += 0.30 + Math.max(0, -sway) * 0.45 * energy;
-          k.arms[0].rotation.x -= 0.22 + bounce * 0.24 * energy;
-          k.arms[1].rotation.x -= 0.22 + bounce * 0.24 * energy;
-          k.legs[0].rotation.x += sway * 0.12 * energy;
-          k.legs[1].rotation.x -= sway * 0.12 * energy;
+          if (k.body && k.body.scale) k.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+          if (k.torso && k.torso.rotation) k.torso.rotation.z += sway * 0.09 * energy;
+          if (k.head && k.head.rotation) {
+            k.head.rotation.z -= sway * 0.08 * energy;
+            k.head.rotation.x += (bounce - 0.35) * 0.11 * energy;
+          }
+          if (k.arms && k.arms[0] && k.arms[1]) {
+            k.arms[0].rotation.z -= 0.30 + Math.max(0, sway) * 0.45 * energy;
+            k.arms[1].rotation.z += 0.30 + Math.max(0, -sway) * 0.45 * energy;
+            k.arms[0].rotation.x -= 0.22 + bounce * 0.24 * energy;
+            k.arms[1].rotation.x -= 0.22 + bounce * 0.24 * energy;
+          }
+          if (k.legs && k.legs[0] && k.legs[1]) {
+            k.legs[0].rotation.x += sway * 0.12 * energy;
+            k.legs[1].rotation.x -= sway * 0.12 * energy;
+          }
         }
       } else if (phase === "compose") {
         const amp = calm ? 0.45 : 1.0;
         const idle = Math.sin(k.t * 2.2);
-        k.torso.rotation.z += idle * 0.02 * amp;
-        k.head.rotation.y += Math.sin(k.t * 1.1) * 0.06 * amp;
-        k.head.rotation.x += Math.sin(k.t * 2.2) * 0.025 * amp;
+        if (k.torso && k.torso.rotation) k.torso.rotation.z += idle * 0.02 * amp;
+        if (k.head && k.head.rotation) {
+          k.head.rotation.y += Math.sin(k.t * 1.1) * 0.06 * amp;
+          k.head.rotation.x += Math.sin(k.t * 2.2) * 0.025 * amp;
+        }
       }
     };
 
@@ -2041,6 +2051,14 @@
         ctx.kid.poseHook = null;
         if (typeof ctx.kid.pose === "function") ctx.kid.pose(null);
         if (ctx.kid.root) ctx.kid.root.position.y = 0;
+        if (ctx.kid.body) {
+          if (ctx.kid.body.scale) ctx.kid.body.scale.set(1, 1, 1);
+          if (ctx.kid.body.position) ctx.kid.body.position.y = 0;
+        }
+        if (ctx.kid.torso && ctx.kid.torso.rotation) ctx.kid.torso.rotation.set(0, 0, 0);
+        if (ctx.kid.head && ctx.kid.head.rotation) ctx.kid.head.rotation.set(0, 0, 0);
+        if (ctx.kid.arms) for (let i = 0; i < 2; i++) if (ctx.kid.arms[i] && ctx.kid.arms[i].rotation) ctx.kid.arms[i].rotation.set(0, 0, 0);
+        if (ctx.kid.legs) for (let i = 0; i < 2; i++) if (ctx.kid.legs[i] && ctx.kid.legs[i].rotation) ctx.kid.legs[i].rotation.set(0, 0, 0);
       }
       if (window.SD_STUDIO_TEST && window.SD_STUDIO_TEST.state) {
         window.SD_STUDIO_TEST.state.phase = "exited";

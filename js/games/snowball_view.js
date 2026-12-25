@@ -422,31 +422,37 @@
       k.poseHook = function () {
         if (stateRef.phase === "build" || stateRef.phase === "quiz") return;
         if (!k.act) {
-          if (k.blink) { k.blink = false; k.redrawFace(); }
-          if (k.expr !== idleExpr) k.setExpr(idleExpr);
+          if (k.blink && k.redrawFace) { k.blink = false; k.redrawFace(); }
+          if (k.expr !== idleExpr && k.setExpr) k.setExpr(idleExpr);
           var bob = Math.sin(k.t * 4.8 + i * 1.7), sway = Math.sin(k.t * 2.5 + i * 2.1);
           if (foe.st === "peek") {
             k.crouch = Math.max(k.crouch, 0.26);
-            k.torso.rotation.x = 0.20;
-            k.torso.rotation.z = (i - 1) * 0.14 + sway * 0.06;
-            k.torso.position.set(Math.sin(k.torso.rotation.z) * (k._hip || 0.94), 0, -Math.sin(k.torso.rotation.x) * (k._hip || 0.94));
-            k.head.rotation.x -= 0.14;
-            k.arms[0].rotation.set(-1.95 + bob * 0.08, 0, -0.44);
-            k.arms[1].rotation.set(-2.15 + bob * 0.08, 0, 0.56);
+            if (k.torso && k.torso.rotation) {
+              k.torso.rotation.x = 0.20;
+              k.torso.rotation.z = (i - 1) * 0.14 + sway * 0.06;
+              if (k.torso.position) k.torso.position.set(Math.sin(k.torso.rotation.z) * (k._hip || 0.94), 0, -Math.sin(k.torso.rotation.x) * (k._hip || 0.94));
+            }
+            if (k.head && k.head.rotation) k.head.rotation.x -= 0.14;
+            if (k.arms && k.arms[0] && k.arms[0].rotation) k.arms[0].rotation.set(-1.95 + bob * 0.08, 0, -0.44);
+            if (k.arms && k.arms[1] && k.arms[1].rotation) k.arms[1].rotation.set(-2.15 + bob * 0.08, 0, 0.56);
           } else if (foe.st !== "down") {
-            k.body.position.y += Math.abs(bob) * 0.04;
+            if (k.body && k.body.position) k.body.position.y += Math.abs(bob) * 0.04;
             k.crouch = Math.max(k.crouch, 0.36);
-            k.legs[0].rotation.x -= 0.30; k.legs[1].rotation.x += 0.24;
-            k.torso.rotation.x = 0.26;
-            k.torso.rotation.y -= 0.22 - sway * 0.10;
-            k.torso.rotation.z = (i === 0 ? -0.10 : i === 2 ? 0.10 : sway * 0.08);
-            k.torso.position.set(Math.sin(k.torso.rotation.z) * (k._hip || 0.94), 0, -Math.sin(k.torso.rotation.x) * (k._hip || 0.94));
-            k.head.rotation.x -= 0.14;
-            k.head.rotation.y += 0.20 - sway * 0.08;
-            k.arms[0].rotation.set(-1.22 + bob * 0.12, 0, -0.44);
-            k.arms[1].rotation.set(-2.05 + Math.sin(k.t * 4.2 + i) * 0.10, 0, 0.62);
+            if (k.legs && k.legs[0] && k.legs[1]) { k.legs[0].rotation.x -= 0.30; k.legs[1].rotation.x += 0.24; }
+            if (k.torso && k.torso.rotation) {
+              k.torso.rotation.x = 0.26;
+              k.torso.rotation.y -= 0.22 - sway * 0.10;
+              k.torso.rotation.z = (i === 0 ? -0.10 : i === 2 ? 0.10 : sway * 0.08);
+              if (k.torso.position) k.torso.position.set(Math.sin(k.torso.rotation.z) * (k._hip || 0.94), 0, -Math.sin(k.torso.rotation.x) * (k._hip || 0.94));
+            }
+            if (k.head && k.head.rotation) {
+              k.head.rotation.x -= 0.14;
+              k.head.rotation.y += 0.20 - sway * 0.08;
+            }
+            if (k.arms && k.arms[0] && k.arms[0].rotation) k.arms[0].rotation.set(-1.22 + bob * 0.12, 0, -0.44);
+            if (k.arms && k.arms[1] && k.arms[1].rotation) k.arms[1].rotation.set(-2.05 + Math.sin(k.t * 4.2 + i) * 0.10, 0, 0.62);
           }
-        } else if (k.act.type === "throw" && k.expr !== "open") {
+        } else if (k.act.type === "throw" && k.expr !== "open" && k.setExpr) {
           k.setExpr("open");
         }
       };
@@ -509,7 +515,7 @@
     var hv0 = new THREE.Vector3(), hv1 = new THREE.Vector3(), handPos = new THREE.Vector3(-3.49, 1.55, C.KID_Z - 0.12);
     function crouchPose(k) {
       var st = stateRef;
-      if (k.act && k.act.type === "throw") {
+      if (k.act && k.act.type === "throw" && k.arms && k.arms[0] && k.arms[1]) {
         var a = k.arms[0].rotation, b = k.arms[1].rotation, ax = a.x, az = a.z;
         a.x = b.x; a.z = -b.z; b.x = ax; b.z = -az;
       }
@@ -517,48 +523,61 @@
       if (st.throwA >= 0 && !calmFx) {
         sq = st.throwA < 0.2 ? Math.sin(st.throwA / 0.2 * Math.PI) : -0.7 * Math.sin(Math.min(1, (st.throwA - 0.2) / 0.25) * Math.PI);
       }
-      k.root.scale.set(1 + 0.07 * sq, 1 - 0.09 * sq, 1 + 0.07 * sq);
+      if (k.root && k.root.scale) k.root.scale.set(1 + 0.07 * sq, 1 - 0.09 * sq, 1 + 0.07 * sq);
       var bc = Math.abs(st.pxT - st.px) < 0.4 ? st.buildCrouch : 0, d = Math.max(st.duckAmt, bc);
       if (d > 0.01) {
         var pat = Math.sin(k.t * 11) * 0.28, hipScale = (k._hip || 0.94) / 1.14;
-        k.body.position.y -= 0.78 * hipScale * d;
-        k.legs[0].rotation.x = k.legs[0].rotation.x * (1 - d) - 1.5 * d;
-        k.legs[1].rotation.x = k.legs[1].rotation.x * (1 - d) - 1.5 * d;
+        if (k.body && k.body.position) k.body.position.y -= 0.78 * hipScale * d;
+        if (k.legs && k.legs[0] && k.legs[1]) {
+          k.legs[0].rotation.x = k.legs[0].rotation.x * (1 - d) - 1.5 * d;
+          k.legs[1].rotation.x = k.legs[1].rotation.x * (1 - d) - 1.5 * d;
+        }
         var us = st.duckAmt > bc;
-        var lean = k.torso.rotation.x + (us ? 0.16 : 0.5) * d;
-        k.torso.rotation.x = lean;
-        k.torso.position.z = -Math.sin(lean) * (k._hip || 0.94) * 0.62;
-        if (!k.act) for (var i = 0; i < 2; i++) { var s = i ? 1 : -1; k.arms[i].rotation.set(((us ? -1.3 : -1.05) + (i ? pat : -pat)) * d, 0, (us ? -s * 0.42 : s * 0.35) * d); }
-        k.head.rotation.x += (us ? -0.08 : 0.15) * d;
+        if (k.torso && k.torso.rotation) {
+          var lean = k.torso.rotation.x + (us ? 0.16 : 0.5) * d;
+          k.torso.rotation.x = lean;
+          if (k.torso.position) k.torso.position.z = -Math.sin(lean) * (k._hip || 0.94) * 0.62;
+        }
+        if (!k.act && k.arms) for (var i = 0; i < 2; i++) { var s = i ? 1 : -1; if (k.arms[i] && k.arms[i].rotation) k.arms[i].rotation.set(((us ? -1.3 : -1.05) + (i ? pat : -pat)) * d, 0, (us ? -s * 0.42 : s * 0.35) * d); }
+        if (k.head && k.head.rotation) k.head.rotation.x += (us ? -0.08 : 0.15) * d;
       } else if (st.phase === "fight" && !k.act) {
         var hip = k._hip || 0.94;
         if (st.aimBlend > 0.01) {
           var ab = st.aimBlend;
           k.crouch = Math.max(k.crouch, 0.26 * ab);
-          k.legs[0].rotation.x -= 0.26 * ab; k.legs[1].rotation.x += 0.28 * ab;
-          k.torso.rotation.y -= 0.66 * ab; k.torso.rotation.x -= 0.14 * ab; k.torso.rotation.z += 0.12 * ab;
-          k.torso.position.set(Math.sin(k.torso.rotation.z) * hip, 0, -Math.sin(k.torso.rotation.x) * hip);
-          k.head.rotation.y += 0.58 * ab; k.head.rotation.z -= 0.08 * ab;
-          k.arms[0].rotation.x = k.arms[0].rotation.x * (1 - ab) - 2.68 * ab;
-          k.arms[0].rotation.z = k.arms[0].rotation.z * (1 - ab) - 0.84 * ab;
-          k.arms[1].rotation.x = k.arms[1].rotation.x * (1 - ab) - 1.28 * ab;
-          k.arms[1].rotation.z = k.arms[1].rotation.z * (1 - ab) + 0.50 * ab;
+          if (k.legs && k.legs[0] && k.legs[1]) { k.legs[0].rotation.x -= 0.26 * ab; k.legs[1].rotation.x += 0.28 * ab; }
+          if (k.torso && k.torso.rotation) {
+            k.torso.rotation.y -= 0.66 * ab; k.torso.rotation.x -= 0.14 * ab; k.torso.rotation.z += 0.12 * ab;
+            if (k.torso.position) k.torso.position.set(Math.sin(k.torso.rotation.z) * hip, 0, -Math.sin(k.torso.rotation.x) * hip);
+          }
+          if (k.head && k.head.rotation) { k.head.rotation.y += 0.58 * ab; k.head.rotation.z -= 0.08 * ab; }
+          if (k.arms && k.arms[0] && k.arms[1]) {
+            k.arms[0].rotation.x = k.arms[0].rotation.x * (1 - ab) - 2.68 * ab;
+            k.arms[0].rotation.z = k.arms[0].rotation.z * (1 - ab) - 0.84 * ab;
+            k.arms[1].rotation.x = k.arms[1].rotation.x * (1 - ab) - 1.28 * ab;
+            k.arms[1].rotation.z = k.arms[1].rotation.z * (1 - ab) + 0.50 * ab;
+          }
         } else if (st.megaReady && st.throwQ < 0) {
           k.crouch = Math.max(k.crouch, 0.16);
-          k.torso.rotation.y -= 0.36; k.torso.rotation.z += 0.08;
-          k.torso.position.set(Math.sin(k.torso.rotation.z) * hip, 0, -Math.sin(k.torso.rotation.x) * hip);
-          k.head.rotation.y += 0.32;
-          k.arms[0].rotation.set(-1.45, 0, -0.74);
-          k.arms[1].rotation.set(-0.68, 0, 0.38);
+          if (k.torso && k.torso.rotation) {
+            k.torso.rotation.y -= 0.36; k.torso.rotation.z += 0.08;
+            if (k.torso.position) k.torso.position.set(Math.sin(k.torso.rotation.z) * hip, 0, -Math.sin(k.torso.rotation.x) * hip);
+          }
+          if (k.head && k.head.rotation) k.head.rotation.y += 0.32;
+          if (k.arms && k.arms[0] && k.arms[1]) {
+            k.arms[0].rotation.set(-1.45, 0, -0.74);
+            k.arms[1].rotation.set(-0.68, 0, 0.38);
+          }
         }
       }
       if (st.moveAmt > 0.02) {
         var sw = Math.sin(k.t * 15) * 0.55 * st.moveAmt * (1 - d * 0.6);
-        k.legs[0].rotation.x += sw; k.legs[1].rotation.x -= sw;
-        k.body.position.y += Math.abs(Math.cos(k.t * 15)) * 0.05 * st.moveAmt;
+        if (k.legs && k.legs[0] && k.legs[1]) { k.legs[0].rotation.x += sw; k.legs[1].rotation.x -= sw; }
+        if (k.body && k.body.position) k.body.position.y += Math.abs(Math.cos(k.t * 15)) * 0.05 * st.moveAmt;
       }
-      if (k.hands[-1]) {
-        k.solve(); k.root.updateMatrixWorld(true);
+      if (k.hands && k.hands[-1]) {
+        if (k.solve) k.solve();
+        if (k.root && k.root.updateMatrixWorld) k.root.updateMatrixWorld(true);
         if (d <= 0.5 && k.elbowP && k.elbowP[0]) {
           handPos.set(0.012, -(k._fa || 0.36) * 1.12, 0.118);
           k.elbowP[0].localToWorld(handPos);

@@ -834,44 +834,51 @@
       }
       const hidden = [];
       let lean = 0, look = 0, fwd = 0;
+      function resetKidPose(k) {
+        if (k.body && k.body.rotation) k.body.rotation.set(0, 0, 0);
+        if (k.torso && k.torso.rotation) k.torso.rotation.set(0, 0, 0);
+        if (k.torso && k.torso.position) k.torso.position.set(0, 0, 0);
+        if (k.head && k.head.rotation) k.head.rotation.set(0, 0, 0);
+        if (k.legs) for (let i = 0; i < 2; i++) if (k.legs[i] && k.legs[i].rotation) k.legs[i].rotation.set(0, 0, 0);
+      }
       function sledPose(k) {
-        for (let i = 0; i < 2; i++) { k.legs[i].rotation.x = -1.5; k.legs[i].rotation.z = (i ? 1 : -1) * 0.1; }
-        if (!k.act || k.act.type === "oops") for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; k.arms[i].rotation.set(-0.92 + fwd * 0.45, 0, -s * 0.16); }
-        k.body.rotation.set(fwd, 0, lean);
-        k.head.rotation.set(0.04, look, -lean * 1.4);   // keep the head about level while the body leans
+        if (k.legs) for (let i = 0; i < 2; i++) if (k.legs[i] && k.legs[i].rotation) { k.legs[i].rotation.x = -1.5; k.legs[i].rotation.z = (i ? 1 : -1) * 0.1; }
+        if ((!k.act || k.act.type === "oops") && k.arms) for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; if (k.arms[i] && k.arms[i].rotation) k.arms[i].rotation.set(-0.92 + fwd * 0.45, 0, -s * 0.16); }
+        if (k.body && k.body.rotation) k.body.rotation.set(fwd, 0, lean);
+        if (k.head && k.head.rotation) k.head.rotation.set(0.04, look, -lean * 1.4);   // keep the head about level while the body leans
       }
       function skiPose(k) {
         const tuck = boostT > 0 ? 1 : phase === "run" ? 0.45 : 0;
         k.crouch = 0.10 + tuck * 0.24;
         const legA = -0.50 - tuck * 0.24;
-        for (let i = 0; i < 2; i++) { k.legs[i].rotation.x = legA; k.legs[i].rotation.z = (i ? 1 : -1) * 0.03; }
-        if (!k.act || k.act.type === "oops") {
+        if (k.legs) for (let i = 0; i < 2; i++) if (k.legs[i] && k.legs[i].rotation) { k.legs[i].rotation.x = legA; k.legs[i].rotation.z = (i ? 1 : -1) * 0.03; }
+        if ((!k.act || k.act.type === "oops") && k.arms) {
           const pump = phase === "run" && hopY <= 0.15 ? Math.sin(T * 7.5) * 0.14 * (boostT > 0 ? 1.3 : 0.7) : 0;
           const airSpread = hopY > 0.25 ? 0.35 : 0;
           for (let i = 0; i < 2; i++) {
             const s = i ? 1 : -1;
-            k.arms[i].rotation.set(-0.82 - tuck * 0.28 + (i ? pump : -pump), 0, s * (0.22 + airSpread));
+            if (k.arms[i] && k.arms[i].rotation) k.arms[i].rotation.set(-0.82 - tuck * 0.28 + (i ? pump : -pump), 0, s * (0.22 + airSpread));
           }
         }
         const tx = 0.10 + tuck * 0.22, tz = lean * 0.45;
-        k.torso.rotation.set(tx, 0, tz);
-        k.torso.position.set(Math.sin(tz) * 0.88, 0, -Math.sin(tx) * 0.88);
-        k.body.rotation.z = lean * 0.6;
-        k.head.rotation.set(-0.08 - tuck * 0.10, look, -lean * 0.8);
+        if (k.torso && k.torso.rotation) k.torso.rotation.set(tx, 0, tz);
+        if (k.torso && k.torso.position) k.torso.position.set(Math.sin(tz) * 0.88, 0, -Math.sin(tx) * 0.88);
+        if (k.body && k.body.rotation) k.body.rotation.z = lean * 0.6;
+        if (k.head && k.head.rotation) k.head.rotation.set(-0.08 - tuck * 0.10, look, -lean * 0.8);
       }
       function boardPose(k) {
         const tuck = boostT > 0 ? 1 : phase === "run" ? 0.4 : 0;
         k.crouch = 0.16 + tuck * 0.2;
-        if (!k.act || k.act.type === "oops") {
+        if ((!k.act || k.act.type === "oops") && k.arms) {
           const sway = phase === "run" ? Math.sin(T * 3.5) * 0.08 : 0;
           const airLift = hopY > 0.25 ? 0.28 : 0;
-          k.arms[0].rotation.set(-0.14 - tuck * 0.12, 0, -0.82 - sway - airLift - lean * 0.55);
-          k.arms[1].rotation.set(-0.08 - tuck * 0.12, 0, 0.82 - sway + airLift - lean * 0.55);
+          if (k.arms[0] && k.arms[0].rotation) k.arms[0].rotation.set(-0.14 - tuck * 0.12, 0, -0.82 - sway - airLift - lean * 0.55);
+          if (k.arms[1] && k.arms[1].rotation) k.arms[1].rotation.set(-0.08 - tuck * 0.12, 0, 0.82 - sway + airLift - lean * 0.55);
         }
         const tx = 0.07 + tuck * 0.12, tz = lean * 0.42;
-        k.torso.rotation.set(tx, 0, tz);
-        k.torso.position.set(Math.sin(tz) * 0.88, 0, -Math.sin(tx) * 0.88);
-        k.head.rotation.set(-0.02, -1.08 + look * 0.7, -lean * 0.5);
+        if (k.torso && k.torso.rotation) k.torso.rotation.set(tx, 0, tz);
+        if (k.torso && k.torso.position) k.torso.position.set(Math.sin(tz) * 0.88, 0, -Math.sin(tx) * 0.88);
+        if (k.head && k.head.rotation) k.head.rotation.set(-0.02, -1.08 + look * 0.7, -lean * 0.5);
       }
       let mounted = true;
       function hideKidShadow() {
@@ -1181,9 +1188,7 @@
         CRUISE = tier.cruise; BOOST = tier.boost; SLOW = tier.slow;
         kid.poseHook = null; kid.act = null;
         rig.add(kid.root);
-        kid.torso.rotation.set(0, 0, 0); kid.torso.position.set(0, 0, 0);
-        kid.body.rotation.set(0, 0, 0); kid.head.rotation.set(0, 0, 0);
-        for (let i = 0; i < 2; i++) kid.legs[i].rotation.set(0, 0, 0);
+        resetKidPose(kid);
         if (tier.id === "bunny") {
           sledM.visible = true;
           if (typeof kid.setRide === "function") try { kid.setRide(null); } catch (e) { console.error(e); }
@@ -1961,8 +1966,7 @@
         sq = 0; sqV = 0; rig.scale.set(1, 1, 1);
         kid.poseHook = null;
         E.scene.add(kid.root);
-        kid.body.rotation.set(0, 0, 0); kid.torso.rotation.set(0, 0, 0); kid.torso.position.set(0, 0, 0); kid.head.rotation.set(0, 0, 0);
-        for (let i = 0; i < 2; i++) kid.legs[i].rotation.z = 0;
+        resetKidPose(kid);
         hidden.forEach((o) => { o.visible = true; });
         const x = tier.id === "bunny" ? sx + (sx > 0 ? -1.8 : 1.8) : sx, z = SZ - 0.8;
         const fx = x * 0.4, fz = SZ - FIN_R;   // where the finish camera ends up
@@ -1984,8 +1988,7 @@
         if (A.ambient) A.ambient(null, 0);
         dismount(false);   // the yard places the kid again when it opens
         if (typeof kid.setRide === "function") try { kid.setRide(null); } catch (e) { console.error(e); }
-        kid.body.rotation.set(0, 0, 0); kid.torso.rotation.set(0, 0, 0); kid.torso.position.set(0, 0, 0); kid.head.rotation.set(0, 0, 0);
-        for (let i = 0; i < 2; i++) kid.legs[i].rotation.z = 0;
+        resetKidPose(kid);
         if (scarf.m) { if (scarf.m.parent) scarf.m.parent.remove(scarf.m); scarf.g.dispose(); scarf.mat.dispose(); }
         scarf.on = false;
         sq = 0; sqV = 0; camBank = 0; boostRibbonT = 0; boostRibbonAcc = 0; rig.scale.set(1, 1, 1);

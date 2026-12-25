@@ -1257,11 +1257,13 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     const CLAP = 0.95; let clapT = 0, lookUp = 0;
     kid.poseHook = (kk, dt) => {
       lookUp += ((phase === "decorate" ? 1 : 0) - lookUp) * Math.min(1, dt * 3);
-      if (!kk.act) kk.head.rotation.x -= 0.34 * lookUp;
+      if (!kk.act && kk.head && kk.head.rotation) kk.head.rotation.x -= 0.34 * lookUp;
       if (clapT > 0) {
         clapT = Math.max(0, clapT - dt);
-        const env = Math.min(1, (CLAP - clapT) / 0.12, clapT / 0.18), c = 0.12 + 0.34 * (0.5 + 0.5 * Math.sin(kk.t * 24)), a0 = kk.arms[0].rotation, a1 = kk.arms[1].rotation;
-        a0.x += (-1.2 - a0.x) * env; a1.x += (-1.2 - a1.x) * env; a0.z += (c - a0.z) * env; a1.z += (-c - a1.z) * env;
+        if (kk.arms && kk.arms[0] && kk.arms[1]) {
+          const env = Math.min(1, (CLAP - clapT) / 0.12, clapT / 0.18), c = 0.12 + 0.34 * (0.5 + 0.5 * Math.sin(kk.t * 24)), a0 = kk.arms[0].rotation, a1 = kk.arms[1].rotation;
+          a0.x += (-1.2 - a0.x) * env; a1.x += (-1.2 - a1.x) * env; a0.z += (c - a0.z) * env; a1.z += (-c - a1.z) * env;
+        }
       }
     };
     function choose(k, s, btn) {

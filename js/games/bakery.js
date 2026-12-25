@@ -902,9 +902,9 @@
     glassMesh.renderOrder = 2;
     ctx.add(glassMesh);
 
-    // 3. Bakery Sign on cabin header beam (1 draw call)
-    const sign = S.sign("🍪", "Cookie Bakery", 0xffe8cc, 2.25, 1.25);
-    sign.position.set(-2.35, 3.98, wz + 0.3);
+    // 3. Bakery Sign on the right cabin wall beside the window (unobstructed by beam, lamps & top HUD)
+    const sign = S.sign("🍪", "Cookie Bakery", 0xffe8cc, 1.98, 1.1);
+    sign.position.set(4.02, 2.75, wz + 0.28);
     ctx.add(sign);
 
     // 4. Warm volumetric animated Oven Hearth Glow overlay (1 draw call, 0 textures, WebGL1-safe)
@@ -1459,18 +1459,20 @@
       const calm = isCalm();
       const reduce = !!E.reduceMotion;
       if (phase === "decorate") {
-        k.head.rotation.y += (0.34 - k.head.rotation.y) * Math.min(1, dt * 4);
+        if (k.head && k.head.rotation) k.head.rotation.y += (0.34 - k.head.rotation.y) * Math.min(1, dt * 4);
         if (!reduce) {
           const amp = calm ? 0.5 : 1;
           const bob = Math.sin(k.t * (calm ? 1.9 : 3.2));
-          k.torso.rotation.z += bob * 0.032 * amp;
-          k.torso.rotation.x += Math.abs(bob) * 0.015 * amp;
+          if (k.torso && k.torso.rotation) {
+            k.torso.rotation.z += bob * 0.032 * amp;
+            k.torso.rotation.x += Math.abs(bob) * 0.015 * amp;
+          }
           if (k.root) k.root.position.y = baseKidY + Math.max(0, bob) * 0.024 * amp + bakerBounce * 0.14 * amp;
         } else if (k.root) {
           k.root.position.y = baseKidY;
         }
       } else if (phase === "box") {
-        k.head.rotation.y += (0.46 - k.head.rotation.y) * Math.min(1, dt * 5);
+        if (k.head && k.head.rotation) k.head.rotation.y += (0.46 - k.head.rotation.y) * Math.min(1, dt * 5);
         if (!reduce && k.root) {
           const amp = calm ? 0.5 : 1;
           k.root.position.y = baseKidY + Math.abs(Math.sin(k.t * 4.5)) * 0.035 * amp;
@@ -1478,7 +1480,7 @@
       } else if (phase === "showcase") {
         if (!reduce) {
           const amp = calm ? 0.5 : 1;
-          k.head.rotation.y += Math.sin(k.t * (calm ? 1.4 : 2.4)) * 0.08 * amp;
+          if (k.head && k.head.rotation) k.head.rotation.y += Math.sin(k.t * (calm ? 1.4 : 2.4)) * 0.08 * amp;
           if (k.root) k.root.position.y = baseKidY + Math.abs(Math.sin(k.t * (calm ? 2.2 : 4.2))) * 0.045 * amp;
         } else if (k.root) {
           k.root.position.y = baseKidY;
