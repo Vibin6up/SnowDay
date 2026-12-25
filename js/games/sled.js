@@ -554,7 +554,10 @@
         const m = new THREE.Mesh(bake(THREE, l), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
         m.position.z = zr; return ctx.add(m);
       }
-      ridge(-195, -14, 6.5, 300, 0xdeecfc, 0x3b6796, 0.66, 46, 15);
+      const kitOn = !!(SD.Kit && SD.Kit.enabled && SD.KitGames);
+      const kitRoot = kitOn ? ctx.add(new THREE.Group()) : null;
+      const kitHandles = [];
+      if (!kitOn) ridge(-195, -14, 6.5, 300, 0xdeecfc, 0x3b6796, 0.66, 46, 15);
       ridge(-120, -12, 4.5, 200, 0xd8e8fb, 0x35628e, 0.58, 52, 13);
       // a snow-capped evergreen treeline far down in the valley, harmonized in cool alpine blue-indigo atmospheric haze
       ridge(-88, -22, 2.5, 150, 0xd4e6fa, 0x2f6084, 0.48, 160, 11);
@@ -572,8 +575,8 @@
         g.add(inner); return g;
       };
       const setPatch = (g, tpl) => { const ch = g.children[0].children; for (let i = 0; i < ch.length; i++) ch[i].geometry = tpl.children[i].geometry; };
-      const clusterMat = E.mat(0xecf4ff, { vertexColors: true, emissive: 0x2d4e80, emissiveIntensity: 0.15, sparkle: false, sway: true });
-      const clusterTpl = [0, 1, 2].map((v) => {
+      const clusterMat = kitOn ? null : E.mat(0xecf4ff, { vertexColors: true, emissive: 0x2d4e80, emissiveIntensity: 0.15, sparkle: false, sway: true });
+      const clusterTpl = kitOn ? [] : [0, 1, 2].map((v) => {
         const l = [], n = 2;   // two big pines per patch, the 3- and 2-tier silhouettes: about 1k triangles a patch
         for (let i = 0; i < n; i++) l.push([U.rand(-2.4, 2.4), -4 + i * (8 / n) + U.rand(-1, 1), U.rand(1.05, 1.6), (i + v) % 2 ? 2 : 0]);
         const f = S.forest(l);
@@ -581,7 +584,7 @@
         return f;
       });
       clusterTpl.forEach((t) => { t.visible = false; ctx.add(t); });   // hidden, so that the shapes of a template no patch wears at the end are freed too
-      const treeTpl = [0, 1].map((v) => S.forest([[0, 0, 1, v * 2]]));
+      const treeTpl = kitOn ? [] : [0, 1].map((v) => S.forest([[0, 0, 1, v * 2]]));
       const rockGeo = (() => {
         const l = [{ g: P.disc(1.25), c: SHADE, p: [0, 0.05, 0], r: P.onSlope }];
         l.push({ g: new THREE.DodecahedronGeometry(0.75, 0), c: 0x8d97a8, p: [0, 0.32, 0], s: [1.35, 0.8, 1.1], r: [0.3, 0.5, 0], ao: 0.6 });
@@ -595,14 +598,29 @@
       /* ----- pools ----- */
       const clusters = [];
       const CL_N = 11, CL_GAP = 15, CL_SPAN = CL_N * CL_GAP, CL_X0 = 18.5, CL_X1 = 21.5;
+      const KIT_TREE_OBS_N = 9;
+      const kitPines = kitOn ? SD.KitGames.mountPineForest(kitRoot, null, {
+        count: CL_N * 2 + KIT_TREE_OBS_N,
+        lod: 1,
+        scaleMul: 1.15,
+        dynamic: true,
+        name: "sd_kit_sled_pines"
+      }) : null;
+      if (kitPines) kitHandles.push(kitPines);
       [-1, 1].forEach((side) => {
         for (let i = 0; i < CL_N; i++) {
-          const m = ctx.add(onHill(clusterTpl[(i + (side > 0 ? 1 : 0)) % 3]));
-          clusters.push({ m, side, x: side * U.rand(CL_X0, CL_X1), z: CL_KILL - (i + (side > 0 ? 0.5 : 0)) * CL_GAP });
+          const idx = clusters.length;
+          const sc = U.rand(0.85, 1.3);
+          const m = kitOn ? null : ctx.add(onHill(clusterTpl[(i + (side > 0 ? 1 : 0)) % 3]));
+          if (m) m.scale.setScalar(sc);
+          clusters.push({ m, idx, side, sc, ry: (idx * 2.39996) % 6.283, x: side * U.rand(CL_X0, CL_X1), z: CL_KILL - (i + (side > 0 ? 0.5 : 0)) * CL_GAP });
         }
       });
-      for (const c of clusters) c.m.scale.setScalar(U.rand(0.85, 1.3));
       const placeCluster = (c) => {
+        if (kitPines) {
+          kitPines.setInstance(c.idx, c.x, h(c.z) - 0.22, c.z, c.ry, c.sc);
+          return;
+        }
         const locK = (h(c.z + 3) - h(c.z - 3)) / 6;
         c.m.children[0].matrix.elements[9] = locK;
         c.m.position.set(c.x, h(c.z) - 0.22, c.z);
@@ -622,7 +640,16 @@
         const m = new THREE.InstancedMesh(bake(THREE, l), imat, FN_N * 2); m.frustumCulled = false; ctx.add(m);
         return { m, off: 0, mx: new THREE.Matrix4() };
       })();
-      const fans = [0, 1].map((vr) => {
+      const kitFans = kitOn ? SD.KitGames.mountProp(kitRoot, "prop_snowman", {
+        count: 8,
+        lod: 1,
+        scaleMul: 1.25,
+        dynamic: true,
+        pal: { accent: "#C94C4C" },
+        name: "sd_kit_sled_fans"
+      }) : null;
+      if (kitFans) kitHandles.push(kitFans);
+      const fans = kitFans ? [] : [0, 1].map((vr) => {
         const l = [], sc = vr ? 0x3a8ee6 : 0xe84855;
         l.push({ g: new THREE.SphereGeometry(0.84, 14, 10), c: 0xdbeafc, c2: 0xffffff, p: [0, -0.02, 0], s: [1.0, 0.36, 1.0], ao: 0.14 });
         [[0.62, 0.48], [0.46, 1.30], [0.34, 1.94]].forEach(([r, y]) => l.push({ g: new THREE.SphereGeometry(r, 10, 7), c: 0xffffff, p: [0, y, 0], ao: 0.22 }));
@@ -660,18 +687,28 @@
           const f = fan[i]; f.z += dz;
           if (f.z > CL_KILL) { f.z -= CL_SPAN; f.x = f.side * U.rand(FN_X + 1.3, FN_X + 2); }
           const near = U.clamp(1 - Math.abs(f.z - (SZ - 7)) / 16, 0, 1), fanCalm = calm() ? 0.3 : 1;   // hop + wave as the sled comes by
-          fanD.position.set(f.x, h(f.z) + Math.abs(Math.sin(T * 7.5 + f.ph)) * 0.22 * near * fanCalm, f.z);
-          fanD.rotation.set(0, Math.atan2(-f.side, 0.7), Math.sin(T * (2 + 5.5 * near) + f.ph) * (0.05 + 0.1 * near) * fanCalm);
-          fanD.scale.setScalar(f.s); fanD.updateMatrix();
-          fans[i >> 2].setMatrixAt(i & 3, fanD.matrix);
+          const fy = h(f.z) + Math.abs(Math.sin(T * 7.5 + f.ph)) * 0.22 * near * fanCalm;
+          const fry = Math.atan2(-f.side, 0.7);
+          const frz = Math.sin(T * (2 + 5.5 * near) + f.ph) * (0.05 + 0.1 * near) * fanCalm;
+          if (kitFans) {
+            kitFans.setInstance(i, f.x, fy, f.z, fry, f.s, f.s, f.s, 0, frz);
+          } else {
+            fanD.position.set(f.x, fy, f.z);
+            fanD.rotation.set(0, fry, frz);
+            fanD.scale.setScalar(f.s); fanD.updateMatrix();
+            fans[i >> 2].setMatrixAt(i & 3, fanD.matrix);
+          }
         }
-        fans[0].instanceMatrix.needsUpdate = true; fans[1].instanceMatrix.needsUpdate = true;
+        if (kitFans) kitFans.commit();
+        else { fans[0].instanceMatrix.needsUpdate = true; fans[1].instanceMatrix.needsUpdate = true; }
       }
       const obs = [];   // trees, rocks, bumps, slaloms, ramps in the lane
+      let kitObsTreeSlot = CL_N * 2;
       const addObs = (geo, kind, n, tplFn) => {
         for (let i = 0; i < n; i++) {
-          const m = ctx.add(tplFn ? onHill(tplFn(i)) : geo ? new THREE.Mesh(geo, vmat) : onHill(treeTpl[i % 2]));
-          m.visible = false; obs.push({ m, kind, on: false, x: 0, z: 0, s: 1, wob: 0, hit: false });
+          const kitSlot = (kitPines && kind === "tree") ? kitObsTreeSlot++ : -1;
+          const m = kitSlot >= 0 ? new THREE.Group() : ctx.add(tplFn ? onHill(tplFn(i)) : geo ? new THREE.Mesh(geo, vmat) : onHill(treeTpl[i % 2]));
+          m.visible = false; obs.push({ m, kind, kitSlot, ry: (i * 2.39996) % 6.283, on: false, x: 0, z: 0, s: 1, wob: 0, hit: false });
         }
       };
       addObs(null, "tree", 9); addObs(rockGeo, "rock", 3); addObs(bumpGeo, "bump", 6);
@@ -724,6 +761,7 @@
       }
       function stepPts(Pt, dt, grav, scroll, drag) {
         const p = Pt.pos, v = Pt.vel, L = Pt.life, dk = Math.exp(-dt * drag);
+        let any = false;
         for (let i = 0; i < Pt.n; i++) {
           if (L[i] <= 0) continue;
           L[i] -= dt;
@@ -731,7 +769,9 @@
           v[j + 1] -= grav * dt; v[j] *= dk; v[j + 1] *= dk; v[j + 2] *= dk;
           p[j] += v[j] * dt; p[j + 1] += (v[j + 1] + scroll * K) * dt; p[j + 2] += (v[j + 2] + scroll) * dt;   // scroll along the slope
           if (L[i] <= 0 || p[j + 2] > SZ + 3.4 || (grav > 6 && p[j + 1] < h(p[j + 2]))) { L[i] = 0; p[j + 1] = -9999; }   // gone before they reach the ride camera (no giant sprites)
+          else any = true;
         }
+        if (kitOn) Pt.pts.visible = any;
         Pt.geo.attributes.position.needsUpdate = true;
         if (Pt.col) Pt.geo.attributes.color.needsUpdate = true;
       }
@@ -826,6 +866,13 @@
       /* ----- the ride rig (sled / skis / snowboard) + kid ----- */
       const rig = new THREE.Group(); rig.rotation.order = "YXZ"; ctx.add(rig);
       const sledM = new THREE.Mesh(sledParts(THREE, P), vmat); sledM.scale.setScalar(1.20); rig.add(sledM);
+      let kitSled = kitOn ? SD.KitGames.mountRide("sled", { lod: 0 }) : null;
+      const kitSledObj = (kitSled && kitSled.root && kitSled.root[0]) ? kitSled.root[0] : null;
+      if (kitSledObj) {
+        kitSledObj.scale.setScalar(1.22);
+        kitSledObj.position.set(0, 0.02, 0);
+        rig.add(kitSledObj);
+      }
       const shadow = E.blobShadow(1); shadow.rotation.x = -Math.PI / 2 - SLOPE; ctx.add(shadow);
       /* the rider's own blob, hidden in ultra (the real sun shadow points the true way); other tiers look the same */
       if (E.ultraHide) {
@@ -1190,12 +1237,14 @@
         rig.add(kid.root);
         resetKidPose(kid);
         if (tier.id === "bunny") {
-          sledM.visible = true;
+          sledM.visible = !kitSledObj;
+          if (kitSledObj) kitSledObj.visible = true;
           if (typeof kid.setRide === "function") try { kid.setRide(null); } catch (e) { console.error(e); }
           kid.place(0, -0.22, 0); kid.root.position.y = -0.06;
           kid.poseHook = sledPose;
         } else {
           sledM.visible = false;
+          if (kitSledObj) kitSledObj.visible = false;
           if (typeof kid.setRide === "function") try { kid.setRide(tier.ride); } catch (e) { console.error(e); }
           kid.place(0, 0, 0); kid.root.position.y = 0;
           kid.poseHook = tier.id === "pine" ? skiPose : boardPose;
@@ -1251,6 +1300,7 @@
 
       function placeAll() {
         for (const c of clusters) placeCluster(c);
+        if (kitPines) kitPines.commit();
         rig.position.set(sx, h(SZ), SZ); rig.rotation.set(SLOPE, Math.PI, 0);
         shadow.position.set(sx, h(SZ) + 0.04, SZ); shadow.scale.set(0.95, 1.6, 1);
         stepEdge(0);
@@ -1682,23 +1732,42 @@
         stepEdge(dz);
         for (let i = 0; i < clusters.length; i++) {
           const c = clusters[i]; c.z += dz;
-          if (c.z > CL_KILL) { c.z -= CL_SPAN; c.x = c.side * U.rand(CL_X0, CL_X1); setPatch(c.m, clusterTpl[U.randi(0, 2)]); c.m.scale.setScalar(U.rand(0.85, 1.3)); }
+          if (c.z > CL_KILL) {
+            c.z -= CL_SPAN; c.x = c.side * U.rand(CL_X0, CL_X1); c.sc = U.rand(0.85, 1.3);
+            if (!kitPines) { setPatch(c.m, clusterTpl[U.randi(0, 2)]); c.m.scale.setScalar(c.sc); }
+          }
           placeCluster(c);
         }
         for (let i = 0; i < obs.length; i++) {
-          const o = obs[i]; if (!o.on) continue;
+          const o = obs[i];
+          if (!o.on) {
+            if (kitPines && o.kitSlot >= 0) kitPines.setHidden(o.kitSlot);
+            continue;
+          }
           const pz = o.z; o.z += (hold && o.z < rowZ - 1) ? 0 : dz;
-          if (o.z > KILL_Z) { o.on = false; o.m.visible = false; continue; }
+          if (o.z > KILL_Z) {
+            o.on = false; o.m.visible = false;
+            if (kitPines && o.kitSlot >= 0) kitPines.setHidden(o.kitSlot);
+            continue;
+          }
           const r = o.kind === "ramp" ? 2.1 * o.s : o.kind === "bump" ? 2.0 : o.kind === "slalom" ? 0.95 : 0.55 + 0.9 * o.s;
           const z0 = o.kind === "ramp" ? SZ - 1.3 : SZ - 0.9, z1 = o.kind === "ramp" ? SZ + 1.1 : SZ + 0.9;
           const maxHop = o.kind === "ramp" ? 0.9 : 0.6;
           if (!o.hit && invT <= 0 && hopY < maxHop && o.z >= z0 && pz <= z1 && Math.abs(sx - o.x) < r) bump(o);
           const behind = o.z - SZ - 1.5;   // once past the sled, sink into the snow so nothing passes through the camera
           const rise = o.z0 == null ? 0 : Math.max(0, 1 - (o.z - o.z0) / 6);     // what comes while the question waits rises out of the snow
-          o.m.position.set(o.x, h(o.z) - (behind > 0 ? behind * behind * 0.12 : 0) - rise * 0.9, o.z);
-          o.m.visible = o.z > CREST_Z;
+          const oy = h(o.z) - (behind > 0 ? behind * behind * 0.12 : 0) - rise * 0.9;
+          const vis = o.z > CREST_Z;
           if (o.wob > 0) { o.wob = Math.max(0, o.wob - dt * 0.9); o.m.rotation.z = Math.sin(T * 17) * 0.22 * o.wob; o.m.rotation.x = Math.cos(T * 13) * 0.08 * o.wob; }
+          if (kitPines && o.kitSlot >= 0) {
+            if (vis) kitPines.setInstance(o.kitSlot, o.x, oy, o.z, o.ry, o.s, o.s, o.s, o.m.rotation.x, o.m.rotation.z);
+            else kitPines.setHidden(o.kitSlot);
+          } else {
+            o.m.position.set(o.x, oy, o.z);
+            o.m.visible = vis;
+          }
         }
+        if (kitPines) kitPines.commit();
         // 3D crystalline snowflake pickups + soft ground drop shadows
         for (let i = 0; i < FL_N; i++) {
           const f = fl[i];
@@ -1975,6 +2044,10 @@
       }
 
       ctx.sledCleanup = () => {
+        if (kitOn) {
+          SD.KitGames.disposeAll(kitHandles);
+          if (kitSled) { SD.KitGames.releaseRide(kitSled); kitSled = null; }
+        }
         if (unsubAccess) unsubAccess();
         closePick(); $actions.classList.remove("sl-go");
         if (skyCloudU && prevCloudTex) skyCloudU.value = prevCloudTex;

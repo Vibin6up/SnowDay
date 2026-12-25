@@ -583,7 +583,10 @@
         } catch (e) { /* audio optional */ }
       };
 
-      /* ----- Cozy Winter Rink World (< 80 draw calls) ----- */
+      /* ----- Cozy Winter Rink World (< 80 draw calls; <= 30 draws under ?kit=1) ----- */
+      const kitOn = !!(SD.Kit && SD.Kit.enabled && SD.KitGames);
+      const kitRoot = kitOn ? ctx.add(new THREE.Group()) : null;
+      const kitHandles = [];
       E.snowAt(0, 0);
       ctx.add(S.ground(80, RINK_R));
       ctx.add(S.mountains({ full: true }));
@@ -595,7 +598,12 @@
         [22.5, -13.5, 1.55], [-14.0, -23.5, 1.65], [14.5, -23.0, 1.6], [0.5, -26.0, 1.7],
         [-23.5, 4.5, 1.35], [23.5, 3.8, 1.35], [-18.5, 11.2, 1.1], [18.8, 11.0, 1.1]
       ];
-      ctx.add(S.forest(trees));
+      if (kitOn) {
+        const kitPines = SD.KitGames.mountPineForest(kitRoot, trees, { lod: 1, name: "sd_kit_skating_pines" });
+        if (kitPines) kitHandles.push(kitPines);
+      } else {
+        ctx.add(S.forest(trees));
+      }
 
       const drifts = [
         [-16.2, -6.0, 2.8, 0.85, 2.0, 0.4], [16.2, -6.0, 2.8, 0.85, 2.0, -0.4],
@@ -682,26 +690,60 @@
       // perimeter boards, glowing warm lanterns, string lights, gazebo, benches, lamps, snowman, firepit
       const perim = buildRinkPerimeter(THREE, E, S, uTime, uNight, uCalm);
       ctx.add(perim.group);
-      [[-14.9, -2.5, Math.PI / 2], [14.9, -2.5, -Math.PI / 2]].forEach(([x, z, ry]) => {
-        const b = S.bench();
-        b.position.set(x, 0, z);
-        b.rotation.y = ry;
-        ctx.add(b);
-      });
-      [[-14.8, -7.8, 0.6], [14.8, -7.8, 2.5], [-11.8, 9.8, -0.7], [11.8, 9.8, -2.4]].forEach(([x, z, ry]) => {
-        const lp = S.lamp();
-        lp.position.set(x, 0, z);
-        lp.rotation.y = ry;
-        ctx.add(lp);
-      });
-      const sm = S.snowman();
-      sm.position.set(11.4, 0, -10.8);
-      sm.rotation.y = -0.75;
-      ctx.add(sm);
-      const fp = S.firepit();
-      fp.position.set(-11.8, 0, -10.6);
-      ctx.add(fp);
-      ctx.add(S.shadows([[-14.9, -2.5, 1.4, 0.9], [14.9, -2.5, 1.4, 0.9], [-11.8, -10.6, 1.6], [0, -14.3, 3.2, 1.0]]));
+      let kitPet = null;
+      if (kitOn) {
+        const kitBenches = SD.KitGames.mountProp(kitRoot, "prop_bench", {
+          lod: 1,
+          name: "sd_kit_skating_benches",
+          instances: [
+            { x: -14.9, y: 0, z: -2.5, ry: Math.PI / 2, scale: 1.2 },
+            { x: 14.9, y: 0, z: -2.5, ry: -Math.PI / 2, scale: 1.2 },
+            { x: -11.4, y: 0, z: -10.6, ry: 0.72, scale: 1.15 },
+            { x: 11.4, y: 0, z: -10.6, ry: -0.72, scale: 1.15 }
+          ]
+        });
+        if (kitBenches) kitHandles.push(kitBenches);
+        const kitLanterns = SD.KitGames.mountProp(kitRoot, "prop_lantern", {
+          lod: 1,
+          name: "sd_kit_skating_lanterns",
+          instances: [
+            { x: -14.8, y: 0, z: -7.8, ry: 0.6, scale: 1.45 },
+            { x: 14.8, y: 0, z: -7.8, ry: 2.5, scale: 1.45 },
+            { x: -11.8, y: 0, z: 9.8, ry: -0.7, scale: 1.45 },
+            { x: 11.8, y: 0, z: 9.8, ry: -2.4, scale: 1.45 },
+            { x: -4.2, y: 0, z: -14.3, ry: 0.0, scale: 1.45 },
+            { x: 4.2, y: 0, z: -14.3, ry: 0.0, scale: 1.45 }
+          ]
+        });
+        if (kitLanterns) kitHandles.push(kitLanterns);
+        kitPet = SD.KitGames.mountCompanionPet(kitRoot, {
+          x: -9.0, y: 0, z: 10.9, ry: 0.72, scale: 1.38,
+          player: ctx.player,
+          name: "sd_kit_skating_pet"
+        });
+        if (kitPet) kitHandles.push(kitPet);
+      } else {
+        [[-14.9, -2.5, Math.PI / 2], [14.9, -2.5, -Math.PI / 2]].forEach(([x, z, ry]) => {
+          const b = S.bench();
+          b.position.set(x, 0, z);
+          b.rotation.y = ry;
+          ctx.add(b);
+        });
+        [[-14.8, -7.8, 0.6], [14.8, -7.8, 2.5], [-11.8, 9.8, -0.7], [11.8, 9.8, -2.4]].forEach(([x, z, ry]) => {
+          const lp = S.lamp();
+          lp.position.set(x, 0, z);
+          lp.rotation.y = ry;
+          ctx.add(lp);
+        });
+        const sm = S.snowman();
+        sm.position.set(11.4, 0, -10.8);
+        sm.rotation.y = -0.75;
+        ctx.add(sm);
+        const fp = S.firepit();
+        fp.position.set(-11.8, 0, -10.6);
+        ctx.add(fp);
+        ctx.add(S.shadows([[-14.9, -2.5, 1.4, 0.9], [14.9, -2.5, 1.4, 0.9], [-11.8, -10.6, 1.6], [0, -14.3, 3.2, 1.0]]));
+      }
 
       /* ----- Tap target ripple ring + Skate carve track InstancedMesh ----- */
       const tapRingMat = new THREE.MeshBasicMaterial({ color: 0x70e4ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
@@ -1018,6 +1060,7 @@
         pad.rotation.x = -Math.PI / 2;
         pad.position.y = 0.032;
         pad.renderOrder = 2;
+        if (kitOn) pad.visible = false;
         grp.add(pad);
 
         const tex = E.canvasTex(512, 236, (g) => drawGateBanner(g, "", i, 0));
@@ -1054,6 +1097,7 @@
         const ring = new THREE.Mesh(starShadowGeo, starShadowMat);
         ring.position.y = 0.034;
         ring.renderOrder = 2;
+        if (kitOn) ring.visible = false;
         grp.add(ring);
         grp.visible = false;
         ctx.add(grp);
@@ -1439,6 +1483,7 @@
         stateT = 1.55 * a11yT;
 
         kid.react(E.reduceMotion ? "hop" : "spin");
+        if (kitPet) kitPet.celebrate("right_answer");
         ribbonGlowT = 1.65;
         triggerJumpTwirl(1.0);
         burstSparkles(kx, 1.2, kz, 18, 4.2);
@@ -1911,6 +1956,7 @@
                 sfx("win");
                 sfx("cheer");
                 kid.react(E.reduceMotion ? "cheer" : "spin");
+                if (kitPet) kitPet.celebrate("streak");
                 ribbonGlowT = 2.0;
                 triggerJumpTwirl(1.25);
                 burstStarRibbon(kx, 1.55, kz, heading, true, 44);
@@ -1991,6 +2037,7 @@
           ptGeo.attributes.aKind.needsUpdate = true;
         }
 
+        if (kitPet) kitPet.update(dt);
         // smooth overhead-follow winter rink camera (keeps all active gates & skater framed below banner)
         if (phase !== "finish") {
           camPos[0] = kx * 0.44;
@@ -2006,6 +2053,7 @@
       });
 
       ctx.skateCleanup = () => {
+        if (kitOn) SD.KitGames.disposeAll(kitHandles);
         if (unsubAccess) unsubAccess();
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
         if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();

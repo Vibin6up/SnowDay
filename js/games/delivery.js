@@ -398,7 +398,10 @@
         ctx.add(mt);
       }
 
-      /* ----- 3. Side Forest Clusters using S.forest (8 clusters = 16 draw calls) ----- */
+      const kitOn = !!(SD.Kit && SD.Kit.enabled && SD.KitGames);
+      const kitRoot = kitOn ? ctx.add(new THREE.Group()) : null;
+      const kitHandles = [];
+      /* ----- 3. Side Forest Clusters using S.forest (8 clusters = 16 draw calls; ?kit=1 = 1 instanced Pixar pine draw call) ----- */
       const shearK = new THREE.Matrix4(); shearK.elements[9] = K;
       const onHill = (tpl) => {
         const g = new THREE.Group(), inner = new THREE.Group();
@@ -413,7 +416,7 @@
         for (let i = 0; i < ch.length; i++) ch[i].geometry = tpl.children[i].geometry;
       };
       // 3 lush S.forest templates mixing scalloped pines (0, 1, 2) and snowy birches (3)
-      const clusterTpl = [0, 1, 2].map((v) => {
+      const clusterTpl = kitOn ? [] : [0, 1, 2].map((v) => {
         const l = [];
         for (let i = 0; i < 3; i++) {
           const vr = (i + v) % 4 === 3 ? 3 : (i + v) % 3;
@@ -425,14 +428,28 @@
       clusterTpl.forEach((t) => { t.visible = false; ctx.add(t); });
       const clusters = [];
       const CL_N = 4, CL_GAP = 32, CL_SPAN = CL_N * CL_GAP, CL_X0 = 21.8, CL_X1 = 26.0;
+      const kitPines = kitOn ? SD.KitGames.mountPineForest(kitRoot, null, {
+        count: CL_N * 2 * 3,
+        lod: 1,
+        scaleMul: 1.25,
+        dynamic: true,
+        name: "sd_kit_delivery_pines"
+      }) : null;
+      if (kitPines) kitHandles.push(kitPines);
       [-1, 1].forEach((side, si) => {
         for (let i = 0; i < CL_N; i++) {
-          const tpl = clusterTpl[(i + si) % 3];
-          const m = ctx.add(onHill(tpl));
+          const idx = clusters.length;
+          const sc = U.rand(0.9, 1.25);
           const x = side * U.rand(CL_X0, CL_X1);
           const z = CL_KILL - (i + (side > 0 ? 0.5 : 0)) * CL_GAP;
-          m.scale.setScalar(U.rand(0.9, 1.25));
-          clusters.push({ m, side, x, z });
+          const m = kitOn ? null : ctx.add(onHill(clusterTpl[(i + si) % 3]));
+          if (m) m.scale.setScalar(sc);
+          const offs = [
+            [U.rand(-2.2, 2.2), -6 + U.rand(-1.2, 1.2), U.rand(1.05, 1.5)],
+            [U.rand(-2.2, 2.2), U.rand(-1.2, 1.2), U.rand(1.05, 1.5)],
+            [U.rand(-2.2, 2.2), 5.8 + U.rand(-1.2, 1.2), U.rand(1.05, 1.5)]
+          ];
+          clusters.push({ m, idx, side, sc, offs, x, z });
         }
       });
 
@@ -521,6 +538,18 @@
       ctx.add(parcelInst);
       const parcelsPool = [];
       for (let i = 0; i < PC_N; i++) parcelsPool.push({ on: false, x: 0, z: 0, ph: i * 0.9 });
+      const kitParcels = kitOn ? SD.KitGames.mountProp(kitRoot, "prop_giftbox", {
+        count: PC_N + 1,
+        lod: 0,
+        scaleMul: 1.05,
+        dynamic: true,
+        pal: { main: "#D93A48", hat: "#F56572", accent: "#FFC54D", trim: "#FFF0D8" },
+        name: "sd_kit_delivery_parcels"
+      }) : null;
+      if (kitParcels) {
+        kitHandles.push(kitParcels);
+        parcelInst.visible = false;
+      }
 
       // Golden Turbo Boost Pads: glowing chevron strip flat on the trail
       const BP_N = 4;
@@ -827,8 +856,12 @@
         riderTilt.fwd = fwd * 0.18; riderTilt.side = lean * 0.55;
       }
 
+      let kitSnowmobileRide = null;
       if (typeof kid.setRide === "function") {
         try { kid.setRide("snowmobile", { paint: paintId }); } catch (e) { console.error(e); }
+      } else if (kitOn) {
+        kitSnowmobileRide = SD.KitGames.mountRide("snowmobile", { paint: paintId, lod: 0 });
+        if (kitSnowmobileRide && kitSnowmobileRide.root && kitSnowmobileRide.root[0]) rig.add(kitSnowmobileRide.root[0]);
       }
       rig.add(kid.root);
       kid.place(0, 0, 0);
@@ -1226,14 +1259,35 @@
 
         for (let i = 0; i < PC_N; i++) {
           const p = parcelsPool[i];
-          if (!p.on) { parcelInst.setMatrixAt(i, hideM); continue; }
-          tmpP.set(p.x, h(p.z) + 0.9 + Math.sin(T * 3.4 + p.ph) * 0.18, p.z);
-          tmpQ.setFromEuler(tmpE.set(0, T * 2.1 + p.ph, Math.sin(T * 2.5 + p.ph) * 0.08));
-          tmpS.setScalar(1);
-          tmpM.compose(tmpP, tmpQ, tmpS);
-          parcelInst.setMatrixAt(i, tmpM);
+          if (!p.on) {
+            if (kitParcels) kitParcels.setHidden(i);
+            else parcelInst.setMatrixAt(i, hideM);
+            continue;
+          }
+          const py = h(p.z) + 0.9 + Math.sin(T * 3.4 + p.ph) * 0.18;
+          const ry = T * 2.1 + p.ph;
+          const rz = Math.sin(T * 2.5 + p.ph) * 0.08;
+          if (kitParcels) {
+            kitParcels.setInstance(i, p.x, py, p.z, ry, 1, 1, 1, 0, rz);
+          } else {
+            tmpP.set(p.x, py, p.z);
+            tmpQ.setFromEuler(tmpE.set(0, ry, rz));
+            tmpS.setScalar(1);
+            tmpM.compose(tmpP, tmpQ, tmpS);
+            parcelInst.setMatrixAt(i, tmpM);
+          }
         }
-        parcelInst.instanceMatrix.needsUpdate = true;
+        if (kitParcels) {
+          if (flyParcel.active && flyParcelMesh.visible) {
+            flyParcelMesh.visible = false;
+            kitParcels.setInstance(PC_N, flyParcelMesh.position.x, flyParcelMesh.position.y, flyParcelMesh.position.z, flyParcelMesh.rotation.y, 0.85, 0.85, 0.85, flyParcelMesh.rotation.x, 0);
+          } else {
+            kitParcels.setHidden(PC_N);
+          }
+          kitParcels.commit();
+        } else {
+          parcelInst.instanceMatrix.needsUpdate = true;
+        }
 
         for (let i = 0; i < BP_N; i++) {
           const b = boostPool[i];
@@ -1587,7 +1641,18 @@
       }
 
       function placeInitial() {
-        for (const c of clusters) c.m.position.set(c.x, h(c.z), c.z);
+        for (const c of clusters) {
+          if (kitPines) {
+            for (let k = 0; k < 3; k++) {
+              const off = c.offs[k];
+              const tz = c.z + off[1] * c.sc;
+              kitPines.setInstance(c.idx * 3 + k, c.x + off[0] * c.sc, h(tz) - 0.12, tz, ((c.idx * 3 + k) * 2.39996) % 6.283, off[2] * c.sc);
+            }
+          } else if (c.m) {
+            c.m.position.set(c.x, h(c.z), c.z);
+          }
+        }
+        if (kitPines) kitPines.commit();
         rig.position.set(sx, h(PZ), PZ);
         rig.rotation.set(SLOPE, Math.PI, 0);
         rig.scale.set(1, 1, 1);
@@ -1699,11 +1764,23 @@
           if (c.z > CL_KILL) {
             c.z -= CL_SPAN;
             c.x = c.side * U.rand(CL_X0, CL_X1);
-            setPatch(c.m, clusterTpl[U.randi(0, 2)]);
-            c.m.scale.setScalar(U.rand(0.9, 1.25));
+            c.sc = U.rand(0.9, 1.25);
+            if (!kitPines) {
+              setPatch(c.m, clusterTpl[U.randi(0, 2)]);
+              c.m.scale.setScalar(c.sc);
+            }
           }
-          c.m.position.set(c.x, h(c.z), c.z);
+          if (kitPines) {
+            for (let k = 0; k < 3; k++) {
+              const off = c.offs[k];
+              const tz = c.z + off[1] * c.sc;
+              kitPines.setInstance(c.idx * 3 + k, c.x + off[0] * c.sc, h(tz) - 0.12, tz, ((c.idx * 3 + k) * 2.39996) % 6.283, off[2] * c.sc);
+            }
+          } else {
+            c.m.position.set(c.x, h(c.z), c.z);
+          }
         }
+        if (kitPines) kitPines.commit();
 
         // Drifts, Cocoa Parcels, Boost Pads (pause items behind the cabin while waiting in ask)
         const hold = rs === "ask";
@@ -2071,6 +2148,10 @@
       });
 
       ctx.deliveryCleanup = () => {
+        if (kitOn) {
+          SD.KitGames.disposeAll(kitHandles);
+          if (kitSnowmobileRide) { SD.KitGames.releaseRide(kitSnowmobileRide); kitSnowmobileRide = null; }
+        }
         if (unsubAccess) unsubAccess();
         if (SD.Whiteboard && SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null);
         if (SD.MathTools && SD.MathTools.hideAll) SD.MathTools.hideAll();

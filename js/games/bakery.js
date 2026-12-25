@@ -644,16 +644,42 @@
       return trackGeo(merged);
     };
 
-    // 1. Snow clearing, distant peaks & pine backdrop seen through frosted window (4 draw calls)
+    // 1. Snow clearing, distant peaks & pine backdrop seen through frosted window (4 draw calls; ?kit=1 sculpted pines/gifts/pet)
+    const kitOn = !!(SD.Kit && SD.Kit.enabled && SD.KitGames);
+    const kitRoot = kitOn ? ctx.add(new THREE.Group()) : null;
+    const kitHandles = [];
+    let kitPet = null;
     ctx.add(S.ground(80));
     const mtn = S.mountains({ arc: 1.45, foothills: true });
     mtn.position.set(0, 0, -10);
     ctx.add(mtn);
-    ctx.add(S.forest([
+    const bakeryTrees = [
       [-8.2, -5.2, 1.15, 0], [-10.5, -1.8, 1.25, 2], [-5.5, -8.5, 1.35, 3],
       [-2.1, -6.5, 1.1, 1], [0.4, -7.2, 1.22, 0], [2.7, -6.4, 1.15, 2],
       [5.4, -8.2, 1.4, 3], [8.5, -5.0, 1.2, 1], [10.8, -1.6, 1.3, 0]
-    ]));
+    ];
+    if (kitOn) {
+      const kitPines = SD.KitGames.mountPineForest(kitRoot, bakeryTrees, { lod: 1, name: "sd_kit_bakery_pines" });
+      if (kitPines) kitHandles.push(kitPines);
+      const kitGifts = SD.KitGames.mountProp(kitRoot, "prop_giftbox", {
+        lod: 0,
+        name: "sd_kit_bakery_gifts",
+        pal: { main: "#D93A48", hat: "#F56572", accent: "#FFC54D", trim: "#FFF0D8" },
+        instances: [
+          { x: 3.18, y: COUNTER_Y, z: 0.42, ry: -0.35, scale: 0.62 },
+          { x: -2.98, y: COUNTER_Y, z: 0.45, ry: 0.42, scale: 0.56 }
+        ]
+      });
+      if (kitGifts) kitHandles.push(kitGifts);
+      kitPet = SD.KitGames.mountCompanionPet(kitRoot, {
+        x: 3.15, y: DECK_Y, z: 1.65, ry: -0.58, scale: 1.12,
+        player: ctx.player,
+        name: "sd_kit_bakery_pet"
+      });
+      if (kitPet) kitHandles.push(kitPet);
+    } else {
+      ctx.add(S.forest(bakeryTrees));
+    }
 
     // 2. Merged static Cabin Bakery shell, counter, brick oven, baking tray & piping bowls (1 draw call)
     const P = [], L = [], LT = [], HL = [], HLT = [];
@@ -1306,6 +1332,7 @@
     }
 
     function stepParticles(dt, t) {
+      if (kitPet) kitPet.update(dt);
       if (!E.reduceMotion) {
         wispTimer -= dt;
         if (wispTimer <= 0) {
@@ -1365,6 +1392,7 @@
     function dispose() {
       if (disposed) return;
       disposed = true;
+      if (kitOn) SD.KitGames.disposeAll(kitHandles);
       for (let i = 0; i < ownedGeos.length; i++) {
         const g = ownedGeos[i];
         if (g && !(g.userData && g.userData.shared) && typeof g.dispose === "function") g.dispose();
@@ -1381,7 +1409,7 @@
       ovenGlow, ovenGlowMat, lightUniforms, trayCookies, slideInTrayCookie, stepTraySlide,
       plateGrp, cookieGrp,
       baseMesh, frostMesh, swirlMesh, baseGeoMap, frostGeoMap, swirlGeoMap,
-      frostMat, swirlMat, toppingInst, giftGrp, lidPivot,
+      frostMat, swirlMat, toppingInst, giftGrp, lidPivot, kitPet,
       hitTargets: [baseMesh, frostMesh, plateHit, trayHit].concat(bowlHits),
       burst, spawnWisp, stepParticles, dispose
     };
@@ -2317,6 +2345,7 @@
 
       if (premium) {
         kid.react("cheer");
+        if (scene.kitPet) scene.kitPet.celebrate("right_answer");
         sfx("cheer");
         if (A && A.playVoiceClip && !(A.isSpeaking && A.isSpeaking())) A.playVoiceClip("npc:bakery_yum_" + U.randi(0, 3), "narrator", "");
         ctx.banner(streak >= 3 ? `🔥 ${streak}x Streak! Boxed!` : "✨ Cookie boxed!", 2200);
@@ -2340,6 +2369,7 @@
     scene.giftGrp.scale.setScalar(1);
     scene.lidPivot.rotation.x = -1.35;
     kid.react("cheer", { hold: true });
+    if (scene.kitPet) scene.kitPet.celebrate("streak");
     sfx("win");
     sfx("sparkle");
     scene.burst(BOX_POS[0], BOX_POS[1] + 0.7, BOX_POS[2], 0xffcf4a, 24, 1.3);

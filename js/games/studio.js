@@ -275,16 +275,51 @@
     const origHemiCol = E.hemi && E.hemi.color ? E.hemi.color.clone() : null;
     const origHemiInt = E.hemi && typeof E.hemi.intensity === "number" ? E.hemi.intensity : 0;
 
-    // 1. Snow clearing, distant peaks & framing evergreens outside cabin windows (4 draw calls)
+    // 1. Snow clearing, distant peaks & framing evergreens outside cabin windows (4 draw calls; ?kit=1 sculpted pines/stage props/pet)
+    const kitOn = !!(SD.Kit && SD.Kit.enabled && SD.KitGames);
+    const kitRoot = kitOn ? ctx.add(new THREE.Group()) : null;
+    const kitHandles = [];
+    let kitPet = null;
     ctx.add(S.ground(80));
     const mtn = S.mountains({ arc: 1.4, foothills: true });
     mtn.position.set(0, 0, -10);
     ctx.add(mtn);
-    ctx.add(S.forest([
+    const studioTrees = [
       [-8.5, -5.0, 1.15, 0], [-10.8, -1.5, 1.25, 2], [-7.2, -9.5, 1.4, 3],
       [-3.4, -7.2, 1.1, 1], [3.6, -7.4, 1.15, 0], [8.5, -4.8, 1.2, 1],
       [10.8, -1.4, 1.3, 2], [7.4, -9.6, 1.45, 3], [0.2, -11.5, 1.5, 0]
-    ]));
+    ];
+    if (kitOn) {
+      const kitPines = SD.KitGames.mountPineForest(kitRoot, studioTrees, { lod: 1, name: "sd_kit_studio_pines" });
+      if (kitPines) kitHandles.push(kitPines);
+      const kitLanterns = SD.KitGames.mountProp(kitRoot, "prop_lantern", {
+        lod: 1,
+        name: "sd_kit_studio_lanterns",
+        instances: [
+          { x: -4.15, y: STAGE_Y, z: 1.55, ry: 0.35, scale: 1.18 },
+          { x: 4.15, y: STAGE_Y, z: 1.55, ry: -0.35, scale: 1.18 }
+        ]
+      });
+      if (kitLanterns) kitHandles.push(kitLanterns);
+      const kitGifts = SD.KitGames.mountProp(kitRoot, "prop_giftbox", {
+        lod: 0,
+        name: "sd_kit_studio_gifts",
+        pal: { main: "#D93A48", hat: "#F56572", accent: "#FFC54D", trim: "#FFF0D8" },
+        instances: [
+          { x: -3.55, y: STAGE_Y, z: -0.95, ry: 0.42, scale: 0.72 },
+          { x: 3.85, y: STAGE_Y, z: -0.95, ry: -0.38, scale: 0.68 }
+        ]
+      });
+      if (kitGifts) kitHandles.push(kitGifts);
+      kitPet = SD.KitGames.mountCompanionPet(kitRoot, {
+        x: -0.25, y: STAGE_Y, z: 0.85, ry: 0.14, scale: 1.08,
+        player: ctx.player,
+        name: "sd_kit_studio_pet"
+      });
+      if (kitPet) kitHandles.push(kitPet);
+    } else {
+      ctx.add(S.forest(studioTrees));
+    }
 
     // 2. Merged static cabin studio, wooden stage, music bench & sleigh drum stand (1 draw call)
     const P = [], L = [], HL = [];
@@ -857,6 +892,7 @@
     }
 
     function pulseHarmony(strength) {
+      if (kitPet && (strength || 0) >= 0.7) kitPet.celebrate("right_answer");
       const cap = isCalm() ? 0.4 : 1.0;
       harmonyGoal = Math.min(cap, Math.max(harmonyGoal, strength || 0.7));
       if (!isReduce() && !isLite()) {
@@ -878,6 +914,7 @@
 
     function pulseBeat(strength) {
       beatPulse = Math.max(beatPulse, strength == null ? 1.0 : strength);
+      if (kitPet) kitPet.pulseBeat(strength);
     }
 
     function pulseBar(deg) {
@@ -914,6 +951,7 @@
     function stepEffects(dt) {
       const sdt = Math.min(Math.max(dt, 0), 0.033);
       fxTime += sdt;
+      if (kitPet) kitPet.update(sdt);
       const reduce = isReduce();
       const calm = isCalm();
       const lite = isLite();
@@ -1045,6 +1083,7 @@
     }
 
     function dispose() {
+      if (kitOn) SD.KitGames.disposeAll(kitHandles);
       // Restore global lights
       if (E.sun && origSunCol) {
         E.sun.color.copy(origSunCol);

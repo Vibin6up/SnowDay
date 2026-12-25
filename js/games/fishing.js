@@ -175,10 +175,19 @@
       const GOLD_GLOW_A = new THREE.Color(0xffd23a), GOLD_GLOW_B = new THREE.Color(0x98ffdf), goldGlowTmp = new THREE.Color();
 
       /* ===== world ===== */
+      const kitOn = !!(SD.Kit && SD.Kit.enabled && SD.KitGames);
+      const kitRoot = kitOn ? ctx.add(new THREE.Group()) : null;
+      const kitHandles = [];
       ctx.add(S.ground(80, POND));
       ctx.add(S.mountains());
-      if (S.forest) ctx.add(S.forest([[-15, -12, 1.4], [-10.5, -15, 1.15], [-4, -17.5, 1.25], [3, -17, 1.0], [9, -15, 1.3], [14.5, -11, 1.45], [17.5, -4, 1.2], [-18, -4.5, 1.25], [-13.5, 4, 1.1], [15, 4.5, 1.05]]));
-      if (S.drifts) {
+      const fishTrees = [[-15, -12, 1.4], [-10.5, -15, 1.15], [-4, -17.5, 1.25], [3, -17, 1.0], [9, -15, 1.3], [14.5, -11, 1.45], [17.5, -4, 1.2], [-18, -4.5, 1.25], [-13.5, 4, 1.1], [15, 4.5, 1.05]];
+      if (kitOn) {
+        const kitPines = SD.KitGames.mountPineForest(kitRoot, fishTrees, { lod: 1, name: "sd_kit_fishing_pines" });
+        if (kitPines) kitHandles.push(kitPines);
+      } else if (S.forest) {
+        ctx.add(S.forest(fishTrees));
+      }
+      if (!kitOn && S.drifts) {
         const D = []; for (let i = 0; i < 13; i++) { const a = Math.PI * (0.98 + i * 0.087), r = POND + U.rand(0.6, 1.4); D.push([Math.cos(a) * r, Math.sin(a) * r, U.rand(1.4, 2.4), U.rand(0.45, 0.8), U.rand(0.8, 1.2)]); }
         D.push([-POND - 1.2, 4.5, 2, 0.6, 1.4], [POND + 1.2, 4, 2, 0.6, 1.4]); ctx.add(S.drifts(D));
       }
@@ -187,7 +196,7 @@
       const water = E.mesh(new THREE.CircleGeometry(POND + 0.4, 48), new THREE.MeshBasicMaterial({ map: waterTex }), 0, WATER_Y, 0); water.rotation.x = -Math.PI / 2; ctx.add(water);
       const shaftTex = E.canvasTex(256, 256, drawShafts); shaftTex.wrapS = shaftTex.wrapT = THREE.RepeatWrapping; shaftTex.repeat.set(2.2, 1);
       const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, color: 0xfff0cc, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
-      const shafts = E.mesh(new THREE.CircleGeometry(POND, 32), shaftMat, 0, -0.25, 0); shafts.rotation.set(-Math.PI / 2, 0, 0.55); shafts.renderOrder = 1; ctx.add(shafts);
+      const shafts = E.mesh(new THREE.CircleGeometry(POND, 32), shaftMat, 0, -0.25, 0); shafts.rotation.set(-Math.PI / 2, 0, 0.55); shafts.renderOrder = 1; if (kitOn) shafts.visible = false; ctx.add(shafts);
       const iceTex = E.canvasTex(512, 512, (g) => drawIce(g, U)); iceTex.anisotropy = 4;
       const ice = E.mesh(new THREE.CircleGeometry(POND + 0.4, 64), new THREE.MeshBasicMaterial({ map: iceTex, transparent: true, depthWrite: false }), 0, ICE_Y, 0); ice.rotation.x = -Math.PI / 2; ice.renderOrder = 2; ctx.add(ice);
       // the hole: single WebGL1 shader mesh combining deep water, caustics, shimmering concentric ripples, pre-bite tension ring & lantern glint
@@ -244,8 +253,22 @@
       const lip = [{ g: new THREE.TorusGeometry(HOLE_R + 0.08, 0.1, 6, 28), c: 0xcfe6f7, c2: 0xffffff, p: [0, 0.03, 0], r: [Math.PI / 2, 0, 0], s: [1, 1, 0.55] }];
       for (let i = 0; i < 11; i++) { const a = i * 0.571 + U.rand(-0.15, 0.15), r = HOLE_R + U.rand(0.18, 0.42); lip.push({ g: new THREE.DodecahedronGeometry(U.rand(0.1, 0.19), 0), c: 0xa9d6f2, c2: 0xf4fbff, p: [Math.cos(a) * r, 0.05, Math.sin(a) * r], r: [U.rand(0, 3), U.rand(0, 3), 0], s: [1, 0.7, 1] }); }
       ctx.add(E.mesh(E.merge(lip), E.vmat({ sparkle: true }), HOLE.x, ICE_Y, HOLE.z));
-      // ice-fishing hut with a glowing window, a stove pipe and smoke
-      (function hut() {
+      // ice-fishing hut with a glowing window, a stove pipe and smoke (?kit=1: sculpted Pixar hut_fishing + cheering companion pet)
+      let kitPet = null;
+      if (kitOn) {
+        const kitHut = SD.KitGames.mountProp(kitRoot, "hut_fishing", {
+          x: -7.0, y: 0, z: -6.4, ry: 0.55, scale: 1.18, lod: 0,
+          pal: { main: "#3FA7A0", trim: "#FFF0D8", accent: "#F08A3C" },
+          name: "sd_kit_fishing_hut"
+        });
+        if (kitHut) kitHandles.push(kitHut);
+        kitPet = SD.KitGames.mountCompanionPet(kitRoot, {
+          x: 2.35, y: ICE_Y, z: 3.15, ry: -0.68, scale: 1.22,
+          player: ctx.player,
+          name: "sd_kit_fishing_pet"
+        });
+        if (kitPet) kitHandles.push(kitPet);
+      } else (function hut() {
         const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), P = [];
         P.push({ g: box(2.8, 2.2, 2.3), c: 0x9c3a31, c2: 0xc9503f, p: [0, 1.1, 0] });
         for (let i = 0; i < 6; i++) P.push({ g: box(0.05, 2.2, 0.04), c: 0x7d2e27, p: [-1.15 + i * 0.46, 1.1, 1.16] });
@@ -283,14 +306,16 @@
         for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; P.push({ g: cyl(0.016, 0.016, 0.46, 4), c: 0x2c3650, p: [lx + Math.cos(a) * 0.17, 0.3, lz + Math.sin(a) * 0.17] }); }
         ctx.add(E.mesh(E.merge(P), E.vmat({ sparkle: false, side: THREE.DoubleSide })));
         ctx.add(E.mesh(E.geo("fi.lglass", () => new THREE.CylinderGeometry(0.15, 0.15, 0.42, 8)), E.basic(0xffe6a0), lx, 0.3, lz));
-        const shadows = S.shadows ? S.shadows([[kx, kz, 0.55], [bx, bz, 0.55], [lx, lz, 0.4]]) : null; if (shadows) ctx.add(shadows);
+        if (!kitOn) {
+          const shadows = S.shadows ? S.shadows([[kx, kz, 0.55], [bx, bz, 0.55], [lx, lz, 0.4]]) : null; if (shadows) ctx.add(shadows);
+        }
       })();
       const haloTex = E.canvasTex(64, 64, drawHalo);
       const haloMat = (color, op) => new THREE.SpriteMaterial({ map: haloTex, color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
       const lanternGlow = new THREE.Sprite(haloMat(0xffa947, 0.72)); lanternGlow.scale.setScalar(2.95); lanternGlow.position.set(LANTERN.x, 0.35, LANTERN.z); lanternGlow.renderOrder = 6; ctx.add(lanternGlow);
       const lanternPoolMat = new THREE.MeshBasicMaterial({ map: haloTex, color: 0xffab4a, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
       const lanternPool = E.mesh(E.geo("fi.lanternPool", () => new THREE.CircleGeometry(2.85, 18)), lanternPoolMat, LANTERN.x, ICE_Y + 0.008, LANTERN.z);
-      lanternPool.rotation.x = -Math.PI / 2; lanternPool.renderOrder = 3; ctx.add(lanternPool);
+      lanternPool.rotation.x = -Math.PI / 2; lanternPool.renderOrder = 3; if (kitOn) lanternPool.visible = false; ctx.add(lanternPool);
 
       /* ===== the kid on the bucket with a rod ===== */
       const FACE = Math.atan2(HOLE.x - KID.x, HOLE.z - KID.z);
@@ -927,6 +952,7 @@
         const red = isReduced(), calm = isCalm(), mot = red ? 0.15 : calm ? 0.5 : 1;
         fishTimeU.value = t * (red ? 0.25 : calm ? 0.65 : 1);
         fishIriU.value = isLite() ? 0.55 : red ? 0.55 : calm ? 0.78 : 1;
+        if (kitPet) kitPet.update(dt);
         runTweens(dt);
         for (let i = 0; i < all.length; i++) updateFish(all[i], dt, t);
         layoutTags(dt);
@@ -1116,6 +1142,7 @@
           else { if (st.streak < 2) sfx("ding"); sfx("sparkle"); }
         } catch (e) {}
         kid.react("cheer");
+        if (kitPet) kitPet.celebrate("right_answer");
         triggerKidBounce(isChar || st.streak >= 3);
         st.caught++; st.coins += gain; chips(); coinPop(gain);
         const article = /^[aeiou]/i.test(species) ? "an" : "a";
@@ -1242,6 +1269,7 @@
           try { if (SD.A && SD.A.sfx && SD.A.sfx.goldenFlake) SD.A.sfx.goldenFlake(); } catch (e) {}
           sfx("cheer"); sfx("sparkle");
           if (kid.emote) kid.emote("cheer"); else kid.react("cheer");
+          if (kitPet) kitPet.celebrate("streak");
           if (SD.A && SD.A.playVoiceClip && !(SD.A.isSpeaking && SD.A.isSpeaking())) SD.A.playVoiceClip("npc:fish_catch_" + U.randi(0, 3), "narrator", "");
           triggerKidBounce(true);
           ctx.pickup(isTreasure ? "treasure" : "trout");
@@ -1334,6 +1362,7 @@
         }
       };
       ctx.fishCleanup = () => {
+        if (kitOn) SD.KitGames.disposeAll(kitHandles);
         tweens.length = 0;
         standUp();
         for (let i = 0; i < all.length; i++) {
