@@ -54,7 +54,11 @@
     { id: "snowfort", name: "Snow Fort", icon: "⛄", color: "#bfe6f5" },
     { id: "icecastle", name: "Ice Castle", icon: "❄️", color: "#7fc4e0" },
     { id: "workshop", name: "Toy Workshop", icon: "🎁", color: "#2a7b52" },
-    { id: "aquarium", name: "Winter Aquarium", icon: "🐠", color: "#3fa7a0" }
+    { id: "aquarium", name: "Winter Aquarium", icon: "🐠", color: "#3fa7a0" },
+    { id: "gingerbread", name: "Gingerbread House", icon: "🍪", color: "#b9733f" },
+    { id: "loglodge", name: "Alpine Log Lodge", icon: "🪵", color: "#9a6038" },
+    { id: "observatory", name: "Starry Observatory", icon: "🔭", color: "#2d4074" },
+    { id: "treehouse", name: "Pine Treehouse", icon: "🌲", color: "#23614b" }
   ];
 
   var DEFAULT_LIGHTS = [

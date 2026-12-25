@@ -8823,6 +8823,113 @@
     }
    }
   },
+  "theme_gingerbread": {
+   "class": "building",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Gingerbread house",
+   "file": "theme_gingerbread.glb",
+   "bytes": 179996,
+   "gzip": 60153,
+   "sha256": "e33d4669666be110d98f856037ab2713ad0bf75fe15a8ef2c60161bd662b7ca5",
+   "tris": [
+    4713,
+    1446,
+    367
+   ],
+   "verts": [
+    3242,
+    1186,
+    343
+   ],
+   "lo": [
+    -5.8194,
+    0.0,
+    -3.3291
+   ],
+   "hi": [
+    5.817,
+    8.6972,
+    8.275
+   ],
+   "sockets": [
+    "chimney",
+    "door",
+    "fence_0",
+    "fence_1",
+    "fence_2",
+    "fence_3",
+    "fence_4",
+    "fence_5",
+    "lamp_0",
+    "lamp_1",
+    "landRoof",
+    "landYard",
+    "lanternL",
+    "lanternR",
+    "lights_0",
+    "lights_1",
+    "lights_2",
+    "lights_3",
+    "lights_4",
+    "lights_5",
+    "lights_6",
+    "lights_7",
+    "lights_8",
+    "mailbox",
+    "mat",
+    "ramp",
+    "roof",
+    "smoke",
+    "window_0",
+    "window_1",
+    "window_2",
+    "wreath",
+    "yard_0",
+    "yard_1",
+    "yard_2",
+    "yard_3",
+    "yard_4",
+    "yard_5",
+    "yard_6",
+    "yard_7"
+   ],
+   "shapes": [],
+   "source": "art/buildings/theme_gingerbread.py",
+   "source_hash": "3fcd460af5426c04",
+   "theme": {
+    "palette": {
+     "main": "#B9733F",
+     "trim": "#FFF5EA",
+     "legs": "#C94A58",
+     "accent": "#2E8B6E",
+     "fluff": "#FFF8F2"
+    },
+    "recolour": [
+     "main",
+     "trim",
+     "legs",
+     "accent"
+    ]
+   },
+   "motion": {
+    "move1": {
+     "kind": "spin",
+     "pivot": [
+      0.0,
+      6.25,
+      3.38
+     ],
+     "axis": [
+      0,
+      0,
+      1
+     ],
+     "period": 12.0,
+     "phase": 0.0
+    }
+   }
+  },
   "theme_icecastle": {
    "class": "building",
    "version": 1,
@@ -8960,6 +9067,220 @@
     }
    }
   },
+  "theme_loglodge": {
+   "class": "building",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Alpine log lodge",
+   "file": "theme_loglodge.glb",
+   "bytes": 197624,
+   "gzip": 68719,
+   "sha256": "9e0940615192813a2df0dafa20d52b0bada4965dfa6916c63e7e10471f525d42",
+   "tris": [
+    4955,
+    2045,
+    614
+   ],
+   "verts": [
+    3323,
+    1378,
+    465
+   ],
+   "lo": [
+    -6.0057,
+    0.0,
+    -3.3815
+   ],
+   "hi": [
+    6.0459,
+    9.3202,
+    8.2823
+   ],
+   "sockets": [
+    "chimney",
+    "door",
+    "fence_0",
+    "fence_1",
+    "fence_2",
+    "fence_3",
+    "fence_4",
+    "fence_5",
+    "lamp_0",
+    "lamp_1",
+    "lamp_2",
+    "landRoof",
+    "landYard",
+    "lanternL",
+    "lanternR",
+    "lights_0",
+    "lights_1",
+    "lights_2",
+    "lights_3",
+    "lights_4",
+    "lights_5",
+    "lights_6",
+    "lights_7",
+    "lights_8",
+    "mailbox",
+    "mat",
+    "ramp",
+    "roof",
+    "smoke",
+    "window_0",
+    "window_1",
+    "window_2",
+    "wreath",
+    "yard_0",
+    "yard_1",
+    "yard_2",
+    "yard_3",
+    "yard_4",
+    "yard_5",
+    "yard_6",
+    "yard_7"
+   ],
+   "shapes": [],
+   "source": "art/buildings/theme_loglodge.py",
+   "source_hash": "68714a697db858b3",
+   "theme": {
+    "palette": {
+     "main": "#9A6038",
+     "trim": "#F7E9D2",
+     "legs": "#44586E",
+     "accent": "#25634D",
+     "fluff": "#FFF3E4"
+    },
+    "recolour": [
+     "main",
+     "trim",
+     "legs",
+     "accent"
+    ]
+   },
+   "motion": {
+    "move1": {
+     "kind": "sway",
+     "pivot": [
+      0.0,
+      3.6,
+      5.38
+     ],
+     "axis": [
+      0,
+      0,
+      1
+     ],
+     "deg": 6,
+     "period": 3.6,
+     "phase": 0.0
+    }
+   }
+  },
+  "theme_observatory": {
+   "class": "building",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Starry observatory",
+   "file": "theme_observatory.glb",
+   "bytes": 144240,
+   "gzip": 46376,
+   "sha256": "ac3d7ec8de0607d5be430ee5cbbec9781527f6c392add4b088f2c0e39550e696",
+   "tris": [
+    3428,
+    1671,
+    451
+   ],
+   "verts": [
+    2221,
+    1138,
+    348
+   ],
+   "lo": [
+    -5.8326,
+    0.0,
+    -4.032
+   ],
+   "hi": [
+    5.8183,
+    10.42,
+    8.2777
+   ],
+   "sockets": [
+    "door",
+    "fence_0",
+    "fence_1",
+    "fence_2",
+    "fence_3",
+    "fence_4",
+    "fence_5",
+    "lamp_0",
+    "lamp_1",
+    "landRoof",
+    "landYard",
+    "lanternL",
+    "lanternR",
+    "lights_0",
+    "lights_1",
+    "lights_2",
+    "lights_3",
+    "lights_4",
+    "lights_5",
+    "lights_6",
+    "lights_7",
+    "lights_8",
+    "mailbox",
+    "mat",
+    "ramp",
+    "roof",
+    "window_0",
+    "window_1",
+    "window_2",
+    "wreath",
+    "yard_0",
+    "yard_1",
+    "yard_2",
+    "yard_3",
+    "yard_4",
+    "yard_5",
+    "yard_6",
+    "yard_7"
+   ],
+   "shapes": [],
+   "source": "art/buildings/theme_observatory.py",
+   "source_hash": "8384431eb0b2d4bd",
+   "theme": {
+    "palette": {
+     "main": "#2D4074",
+     "trim": "#E3B44B",
+     "legs": "#3A6E8C",
+     "accent": "#5DF2B4",
+     "fluff": "#EBF4FF"
+    },
+    "recolour": [
+     "main",
+     "trim",
+     "legs",
+     "accent"
+    ]
+   },
+   "motion": {
+    "move1": {
+     "kind": "spin",
+     "pivot": [
+      0.0,
+      5.15,
+      -0.25
+     ],
+     "axis": [
+      0,
+      1,
+      0
+     ],
+     "period": 24.0,
+     "phase": 0.0
+    }
+   }
+  },
   "theme_snowfort": {
    "class": "building",
    "version": 2,
@@ -9076,6 +9397,112 @@
      "amount": 0.3,
      "period": 3.3,
      "phase": 0.3
+    }
+   }
+  },
+  "theme_treehouse": {
+   "class": "building",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Pine treehouse",
+   "file": "theme_treehouse.glb",
+   "bytes": 134732,
+   "gzip": 51169,
+   "sha256": "204c16b9d711b4ceef283e29ac027fabfb4f186c62cf3983261cb10c2f891031",
+   "tris": [
+    2916,
+    1563,
+    512
+   ],
+   "verts": [
+    1966,
+    1115,
+    407
+   ],
+   "lo": [
+    -5.8356,
+    0.0,
+    -3.8586
+   ],
+   "hi": [
+    5.7784,
+    11.9696,
+    8.28
+   ],
+   "sockets": [
+    "door",
+    "fence_0",
+    "fence_1",
+    "fence_2",
+    "fence_3",
+    "fence_4",
+    "fence_5",
+    "lamp_0",
+    "lamp_1",
+    "landRoof",
+    "landYard",
+    "lanternL",
+    "lanternR",
+    "lights_0",
+    "lights_1",
+    "lights_2",
+    "lights_3",
+    "lights_4",
+    "lights_5",
+    "lights_6",
+    "lights_7",
+    "lights_8",
+    "mailbox",
+    "mat",
+    "ramp",
+    "roof",
+    "window_0",
+    "window_1",
+    "window_2",
+    "wreath",
+    "yard_0",
+    "yard_1",
+    "yard_2",
+    "yard_3",
+    "yard_4",
+    "yard_5",
+    "yard_6",
+    "yard_7"
+   ],
+   "shapes": [],
+   "source": "art/buildings/theme_treehouse.py",
+   "source_hash": "5da2e7efdf4e206a",
+   "theme": {
+    "palette": {
+     "main": "#9A633C",
+     "trim": "#F5E4C8",
+     "legs": "#23614B",
+     "accent": "#D45542",
+     "fluff": "#FFF4E6"
+    },
+    "recolour": [
+     "main",
+     "trim",
+     "legs",
+     "accent"
+    ]
+   },
+   "motion": {
+    "move1": {
+     "kind": "sway",
+     "pivot": [
+      3.65,
+      5.65,
+      3.92
+     ],
+     "axis": [
+      0,
+      0,
+      1
+     ],
+     "deg": 8,
+     "period": 3.4,
+     "phase": 0.0
     }
    }
   },
@@ -9286,10 +9713,10 @@
   }
  },
  "totals": {
-  "files": 139,
-  "bytes": 6252244,
-  "gzip": 2705728,
-  "tris_lod0": 166032,
+  "files": 143,
+  "bytes": 6908836,
+  "gzip": 2932145,
+  "tris_lod0": 182044,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656
