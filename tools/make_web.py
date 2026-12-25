@@ -11,6 +11,7 @@ Usage:  python tools/make_web.py              -> dist/snowday/ and dist/snowday-
         --legal-draft   with or without that file: what is missing stays yellow, under a "DRAFT: not yet approved" banner
         --no-offline    without the copy for a start without wifi (tools/release/sw.js); devices that have one delete it at their next visit
         --packed-models also ship compressed copies of the 3D models, for a host that will not compress them itself
+        --relay HOST    optional multiplayer relay host: appends wss://HOST https://HOST to connect-src (default: unchanged pilot CSP)
 
 What it changes in the copy (the source tree is never touched):
   * index.html     three.js loads from lib/ on your own site; every script and style link ends in ?v=<build>
@@ -40,6 +41,7 @@ SKIP_PATHS = {"assets/kit"}
 NOTICES = {"LICENSE": "LICENSE.txt", "THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.txt"}
 SKIP_EXT = {".py", ".pyc", ".md", ".log", ".blend", ".psd", ".csv"}
 BUILD_NAME = re.compile(r"[\w.-]{1,40}")
+RELAY_HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?")
 
 YEAR = "public, max-age=31536000, immutable"
 MONTH = "public, max-age=2592000"
@@ -238,9 +240,18 @@ def php(*args):
     if r.returncode or not r.stdout.strip(): stop(f"php {args[0]} failed: {(r.stderr or r.stdout).strip()[:300]}")
     return r.stdout
 
-def write_htaccess(index, enforce, packed):
+def csp_for(relay=""):
+    """Build the Content-Security-Policy header value; empty relay keeps the pilot CSP byte-identical."""
+    if not relay:
+        return CSP
+    if not RELAY_HOST.fullmatch(relay):
+        stop(f"--relay must be a bare host[:port] (no scheme or path), got {relay!r}.")
+    extra = f" wss://{relay} https://{relay}"
+    return CSP.replace(f"connect-src 'self' {GOOGLE}", f"connect-src 'self' {GOOGLE}{extra}", 1)
+
+def write_htaccess(index, enforce, packed, relay=""):
     name = "Content-Security-Policy" if enforce else "Content-Security-Policy-Report-Only"
-    root = ROOT_HTACCESS.replace("__TYPES__", TYPES).replace("__CSP_NAME__", name).replace("__CSP__", CSP)
+    root = ROOT_HTACCESS.replace("__TYPES__", TYPES).replace("__CSP_NAME__", name).replace("__CSP__", csp_for(relay))
     write(".htaccess", root.replace("__NOINDEX__", "" if index else NOINDEX))
     for folder, (value, why) in CACHE.items():
         write(folder + "/.htaccess", CACHE_HTACCESS.replace("__WHY__", why).replace("__VALUE__", value))
@@ -274,6 +285,7 @@ def main():
     ap.add_argument("--legal-values"); ap.add_argument("--legal-draft", action="store_true")
     ap.add_argument("--enforce-csp", action="store_true"); ap.add_argument("--report-only-csp", action="store_true"); ap.add_argument("--packed-models", action="store_true")
     ap.add_argument("--no-offline", action="store_true")
+    ap.add_argument("--relay", default="")
     a = ap.parse_args()
     if a.build and not BUILD_NAME.fullmatch(a.build): stop("a build name may hold letters, digits, dots and dashes only.")
     if a.out:
@@ -305,7 +317,7 @@ def main():
     stamp_assets()
     stamp_pages(build)
     offline_copy(not a.no_offline, build)
-    write_htaccess(a.index, not a.report_only_csp, a.packed_models)
+    write_htaccess(a.index, not a.report_only_csp, a.packed_models, a.relay)
 
     files = walk()
     size = sum(os.path.getsize(at(f)) for f in files)

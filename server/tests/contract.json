@@ -27,7 +27,9 @@
     {"name": "a sync while accounts are off", "method": "POST", "path": "/sync", "body": {"account": "nosuchperson", "client_time": 1, "events": []}, "status": 503, "code": "accounts_off"},
     {"name": "a report while accounts are off", "method": "GET", "path": "/teacher/classes/nosuchclass1/reports/summary", "status": 503, "code": "accounts_off"},
     {"name": "a save for a new device while accounts are off", "method": "GET", "path": "/me/save", "status": 503, "code": "accounts_off"},
-    {"name": "the live facts of a class while accounts are off", "method": "GET", "path": "/teacher/classes/nosuchclass1/live", "status": 503, "code": "accounts_off"}
+    {"name": "the live facts of a class while accounts are off", "method": "GET", "path": "/teacher/classes/nosuchclass1/live", "status": 503, "code": "accounts_off"},
+    {"name": "a realtime ticket while accounts are off", "method": "POST", "path": "/rt/ticket", "body": {}, "status": 503, "code": "accounts_off"},
+    {"name": "neighborhoods while accounts are off", "method": "GET", "path": "/neighborhoods", "status": 503, "code": "accounts_off"}
   ],
   "accounts_on_about": "The same, for a visitor who is not signed in while accounts_mode is optional or required. server/tests/auth/sign_in_test.php runs them.",
   "accounts_on_cases": [
