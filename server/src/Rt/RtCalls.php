@@ -262,7 +262,12 @@ final class RtCalls
             $f->problem('all', 'Must be true or false.');
         }
         $target = 'all';
-        if ($targetInput !== null && $targetInput !== '' && $targetInput !== 'all') {
+        $hasSpecificTarget = $targetInput !== null && $targetInput !== '' && $targetInput !== 'all';
+        if ($allInput === true && $hasSpecificTarget) {
+            $f->problem('target', 'Do not pass both target and all: true.');
+        } elseif ($allInput === false && !$hasSpecificTarget) {
+            $f->problem('target', 'Pick a student or set all to true.');
+        } elseif ($hasSpecificTarget) {
             if (!is_string($targetInput) || !preg_match('/^[A-Za-z0-9_-]{1,24}$/D', $targetInput)) {
                 $f->problem('target', 'Invalid student id.');
             } else {

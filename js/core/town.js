@@ -5196,8 +5196,10 @@
   };
   const capsulesOn = () => !!(SD.Capsules && typeof SD.Capsules.createCapsulePool === "function");
   Town.addRemote = function (id, look, name, opts) {
+    const o = opts || {};
+    if (o.vis === 1) { if (remotes.has(id)) Town.removeRemote(id); return null; }
     if (remotes.has(id)) Town.removeRemote(id);
-    const o = opts || {}, cap = !!o.capsule && capsulesOn();
+    const cap = !!o.capsule && capsulesOn();
     const r = { id, look: cap ? null : SD.Kid.normLook(look), name: String(name || "").slice(0, 14), x: PLACES.home.ent[0], z: PLACES.home.ent[1], f: 0, tx: 0, tz: 0, tf: 0, ox: 0, oz: 0, ph: remotes.size * 2.4 + 0.7, placed: false, kid: null, far: null, low: null, tier: -1, tag: null, full: false, emote: null, hop: 0, mv: 0, snowAngel: null,
       cap, capH: null, person: cap ? { role: o.role === "staff" || o.role === "teacher" ? "staff" : "student", appearance_grade: o.appearanceGrade != null ? o.appearanceGrade : o.appearance_grade, vis: o.vis === 1 ? 1 : 0, seated: !!o.seated } : null };
     r.tx = r.x; r.tz = r.z; remotes.set(id, r); if (st) mountRemote(r); return r;

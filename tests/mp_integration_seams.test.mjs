@@ -39,6 +39,7 @@ test("town.js wires capsules, 1-draw atlas, 10 Hz separation, tag dispose, and n
   assert.match(src, /C\.createCapsulePool\(T3\)/);
   assert.match(src, /C\.createNameTagAtlas\(T3,/);
   assert.match(src, /C\.solveSeparation\(sepList, remoteDoors,/);
+  assert.match(src, /if \(o\.vis === 1\) \{ if \(remotes\.has\(id\)\) Town\.removeRemote\(id\); return null; \}/);
 
   // Extract updateRemotes body and ensure it never calls blocked() or nearestFree().
   const start = src.indexOf("function updateRemotes(s, dt, t) {");

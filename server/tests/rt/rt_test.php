@@ -338,6 +338,12 @@ mt_same(201, $openRes->status, 'RtCalls::openStreet returns 201');
 mt_same([5, 2], [json_decode($openRes->body, true)['seq'], json_decode($openRes->body, true)['layout_idx']], 'RtCalls::openStreet rotates street 5 to layout 5 % 3 = 2');
 $modBadAct = caught_api(fn () => RtCalls::mod(new Call($appLive, new Request('POST', '/teacher/classes/class0000001/mod'), ['cid' => 'class0000001'], ['all' => true, 'act' => 'ban_forever'], $staffCaller, ['id' => 1, 'public_id' => 'class0000001'], null)));
 mt_ok($modBadAct !== null && $modBadAct->status === 422, 'RtCalls::mod rejects unknown action');
+$modAllFalseNoTarget = caught_api(fn () => RtCalls::mod(new Call($appLive, new Request('POST', '/teacher/classes/class0000001/mod'), ['cid' => 'class0000001'], ['all' => false, 'act' => 'kick'], $staffCaller, ['id' => 1, 'public_id' => 'class0000001'], null)));
+mt_ok($modAllFalseNoTarget !== null && $modAllFalseNoTarget->status === 422, 'RtCalls::mod rejects all=false without student target');
+$modAllFalseAllTarget = caught_api(fn () => RtCalls::mod(new Call($appLive, new Request('POST', '/teacher/classes/class0000001/mod'), ['cid' => 'class0000001'], ['all' => false, 'target' => 'all', 'act' => 'kick'], $staffCaller, ['id' => 1, 'public_id' => 'class0000001'], null)));
+mt_ok($modAllFalseAllTarget !== null && $modAllFalseAllTarget->status === 422, 'RtCalls::mod rejects all=false with target=all');
+$modAllTrueWithTarget = caught_api(fn () => RtCalls::mod(new Call($appLive, new Request('POST', '/teacher/classes/class0000001/mod'), ['cid' => 'class0000001'], ['all' => true, 'target' => 'stu000000001', 'act' => 'kick'], $staffCaller, ['id' => 1, 'public_id' => 'class0000001'], null)));
+mt_ok($modAllTrueWithTarget !== null && $modAllTrueWithTarget->status === 422, 'RtCalls::mod rejects conflicting all=true with student target');
 $modNoCfg = caught_api(fn () => RtCalls::mod(new Call($appLive, new Request('POST', '/teacher/classes/class0000001/mod'), ['cid' => 'class0000001'], ['cid' => 'class0000001', 'all' => true, 'act' => 'eyes_up', 'ttl' => 300], $staffCaller, ['id' => 1, 'public_id' => 'class0000001'], null)));
 mt_ok($modNoCfg !== null && $modNoCfg->status === 503 && $modNoCfg->errorCode === 'rt_not_configured', 'RtCalls::mod fails closed with 503 rt_not_configured when relay internal URL/secret absent');
 
