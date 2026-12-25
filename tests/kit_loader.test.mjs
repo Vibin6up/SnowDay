@@ -735,7 +735,7 @@ test("KitBridge.mapLook and lookKey map Closet jacketStyle, hat, backpack, and f
   assert.equal(beanieMuffs.wear.ears, "ear_phones");
 
   const santaSpec = Bridge.mapLook({ jacketStyle: "santa_coat", hat: "santa", faceItem: "starglasses" }, 0);
-  assert.equal(santaSpec.wear.torso, "coat_parka");
+  assert.equal(santaSpec.wear.torso, "coat_santa");
   assert.equal(santaSpec.wear.head_top, "hat_santa");
   assert.equal(santaSpec.wear.eyes, "dev_glasses");
 
@@ -823,10 +823,10 @@ test("KitBridge.mapLook and lookKey wire all animal suits, wheelchair, and heari
   const suits = [
     ["cat", "hood_cat", "suit_cat"],
     ["dog", "hood_dog", "suit_dog"],
-    ["penguin", "hood_penguin", "suit_bird"],
+    ["penguin", "hood_penguin", "suit_penguin"],
     ["fox", "hood_fox", "suit_fox"],
-    ["owl", "hood_owl", "suit_bird"],
-    ["bear", "hood_bear", "suit_bunny"],
+    ["owl", "hood_owl", "suit_owl"],
+    ["bear", "hood_bear", "suit_bear"],
     ["bunny", "hood_bunny", "suit_bunny"],
     ["snowman", "hood_snowman", "suit_snowman"]
   ];
