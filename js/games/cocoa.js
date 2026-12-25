@@ -589,6 +589,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     const flyers = [];
     ctx.cocoa = {
       cleanup() {
+        if (SD.CoopGames && typeof SD.CoopGames.unmount === "function") SD.CoopGames.unmount("cocoa");
         kitTreesAlive = false;
         layer.remove(); document.body.classList.remove("co-on");
         flyers.forEach((f) => f.remove()); flyers.length = 0;
@@ -615,6 +616,9 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         kid.root.position.y = 0; kid.speed = kidSpeed0; if (kid.pose) kid.pose(null);
       }
     };
+    if (SD.CoopGames && typeof SD.CoopGames.mount === "function") {
+      SD.CoopGames.mount("cocoa", { reduceMotion: isCalm(), calm: !!(SD.save && SD.save.settings && SD.save.settings.calmMode) });
+    }
 
     // materials: share E.mat when it is still plain Lambert (vertex colors / instancing), else our own Lambert
     let vmat = E.mat(0xffffff, { vertexColors: true });
@@ -1889,6 +1893,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       } else { give = cur.cup; }
       if (ok) {
         right++; streak++; if (streak > bestStreak) bestStreak = streak;
+        if (SD.CoopGames && typeof SD.CoopGames.tick === "function") SD.CoopGames.tick(1);
         if (c.vip) { vipServed++; ctx.pickup("vip"); }
         sfx("right");
         if (streak >= 2 && SD.A && SD.A.sfx && SD.A.sfx.combo) SD.A.sfx.combo(streak);

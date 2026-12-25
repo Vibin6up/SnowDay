@@ -565,6 +565,9 @@
       const isLite = !!E.lite;
       const calmMode0 = !!(ctx.settings && ctx.settings.calmMode);
       const isCalm = () => !!(E.reduceMotion || (ctx.settings && ctx.settings.calmMode));
+      if (SD.CoopGames && typeof SD.CoopGames.mount === "function") {
+        SD.CoopGames.mount("skating", { reduceMotion: isCalm(), calm: calmMode0 });
+      }
       const carveCap = isLite ? CARVE_MAX_LITE : CARVE_MAX;
       const ptsCap = isLite ? MAX_PTS_LITE : MAX_PTS;
       const uTime = E.uTime || { value: 0 };
@@ -1479,6 +1482,7 @@
         rightCount++;
         streak++;
         bestStreak = Math.max(bestStreak, streak);
+        if (SD.CoopGames && typeof SD.CoopGames.tick === "function") SD.CoopGames.tick(1);
         roundState = "celebrate";
         stateT = 1.55 * a11yT;
 
@@ -2079,11 +2083,13 @@
         if (typeof kid.setRide === "function") {
           try { kid.setRide(null); } catch (e) { console.error(e); }
         }
+        if (SD.CoopGames && typeof SD.CoopGames.unmount === "function") SD.CoopGames.unmount("skating");
         ctx.actions([]);
       };
     },
 
     exit(ctx) {
+      if (SD.CoopGames && typeof SD.CoopGames.unmount === "function") SD.CoopGames.unmount("skating");
       if (ctx.skateCleanup) {
         ctx.skateCleanup();
         ctx.skateCleanup = null;

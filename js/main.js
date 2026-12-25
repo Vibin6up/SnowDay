@@ -178,7 +178,8 @@
     "js/net/arena_doors.js",
     "js/net/session.js",
     "js/net/social_town.js",
-    "js/net/neighborhood_ui.js"
+    "js/net/neighborhood_ui.js",
+    "js/net/coop_games.js"
   ];
   let netLoad = null, netLiveUpd = null, netBound = false, netPeople = new Map(), netPeopleAt = 0, netPeopleBusy = false, netMounted = new Set(), netPrevPos = null, netTeacherMod = null;
   let netTreeBonus = 0, netTreePending = 0;
@@ -781,6 +782,7 @@
     const mpLaunch = (id === "snowball" && launchOpts && !launchOpts.solo && launchOpts.session)
       ? launchOpts
       : null;
+    const coopLive = !!(nbhdWasMounted && SD.CoopGames && typeof SD.CoopGames.supports === "function" && SD.CoopGames.supports(id) && SD.Live && SD.Live.isActive && SD.Live.isActive());
     if (mpLaunch) {
       if (SD.NeighborhoodUI && typeof SD.NeighborhoodUI.takeSnowballLaunch === "function") {
         SD.NeighborhoodUI.takeSnowballLaunch();
@@ -795,11 +797,15 @@
     if (SD.Access && SD.Access.apply) SD.Access.apply(SD.save.player);
     const curP = SD.save.player;
     if (kid && typeof kid.setGrade === "function") kid.setGrade((curP && curP.grade) || 3);
-    if (mpLaunch) stopLiveTownForGame();
+    if (mpLaunch || coopLive) stopLiveTownForGame();
     else stopLiveTown();
     SD.Town.exit(); SD.Hub.exit(); $("dock").hidden = true; if ($("lodgeJumpBtn")) $("lodgeJumpBtn").hidden = true; if ($("lodgeDock")) $("lodgeDock").hidden = true; if ($("lodgeEmoteWheel")) $("lodgeEmoteWheel").hidden = true; $("hud").hidden = false; if ($("soundBtn")) $("soundBtn").hidden = false; UI.setGradePill(null);
     SD.Games.start(id, kid, async (info) => {
       if (SD.Games) SD.Games._pendingSnowball = null;
+      const coopTreeTicks = (SD.CoopGames && typeof SD.CoopGames.consumePendingTreeTicks === "function")
+        ? SD.CoopGames.consumePendingTreeTicks()
+        : 0;
+      if (nbhdWasMounted && coopTreeTicks > 0) netTreePending += coopTreeTicks;
       if (brainBoostPending && !(info && info.completed)) {
         brainBoostStrict = true;
         await enterHub(SD.save.player, false, id);

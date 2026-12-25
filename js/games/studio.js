@@ -1203,6 +1203,9 @@
     ctx.camera(CAM_POS, CAM_LOOK, true);
 
     const isCalm = () => !!(ctx.settings && ctx.settings.calmMode);
+    if (SD.CoopGames && typeof SD.CoopGames.mount === "function") {
+      SD.CoopGames.mount("studio", { reduceMotion: !!E.reduceMotion, calm: isCalm() });
+    }
     let beatStreak = 0;
     let beatFrac = 0;
     let nodPulse = 0;
@@ -1928,7 +1931,11 @@
         let harmStep = 0;
         if (absStep !== lastTriggeredStep) {
           lastTriggeredStep = absStep;
-          if (phase === "compose" && fresh > 0) { fresh--; ctx.work(1); }
+          if (phase === "compose" && fresh > 0) {
+            fresh--;
+            ctx.work(1);
+            if (fresh % 4 === 0 && SD.CoopGames && typeof SD.CoopGames.tick === "function") SD.CoopGames.tick(1);
+          }
           if (stepIdx % 2 === 0) sceneFx.pulseBeat(stepIdx % 4 === 0 ? 1.0 : 0.72);
           let melCount = 0;
           for (let d = 0; d < 5; d++) {
@@ -2016,6 +2023,7 @@
     }
 
     applyUnlocks(correct);
+    if (correct > 0 && SD.CoopGames && typeof SD.CoopGames.tick === "function") SD.CoopGames.tick(correct);
     if (correct === 3) {
       sceneFx.pulseHarmony(1.0);
       kid.react("cheer");
@@ -2077,6 +2085,7 @@
       return run(ctx);
     },
     exit(ctx) {
+      if (SD.CoopGames && typeof SD.CoopGames.unmount === "function") SD.CoopGames.unmount("studio");
       if (SD.A && SD.A.porchJingle) SD.A.porchJingle(null);
       if (SD.A && SD.A.autoMusic) SD.A.autoMusic(true);
       if (ctx && typeof ctx._studioDispose === "function") {
