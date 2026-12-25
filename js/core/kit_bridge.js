@@ -28,6 +28,48 @@
     braids: "hair_braids", locs: "hair_braids", cornrows: "hair_braids"
   };
   var EAR_HATS = { earmuffs: 1, headphones: 1, kitty_ears: 1 };
+  var JACKET_MAP = {
+    puffer: "coat_puffer",
+    vest: "coat_puffer",
+    sweater: "coat_puffer",
+    snowflake_sweater: "coat_puffer",
+    candy_coat: "coat_puffer",
+    parka: "coat_parka",
+    hoodie: "coat_parka",
+    cape: "coat_parka",
+    santa_coat: "coat_parka",
+    elf_tunic: "coat_parka",
+    gingerbread: "coat_parka",
+    star_cloak: "coat_parka",
+    aurora_cape: "coat_parka",
+    sporty: "coat_varsity",
+    block: "coat_varsity",
+    varsity: "coat_varsity"
+  };
+  var HAT_MAP = {
+    beanie: "hat_beanie",
+    beanie_muffs: "hat_beanie",
+    ushanka: "hat_trapper",
+    trapper: "hat_trapper",
+    bear: "hat_trapper",
+    crown: "hat_crown",
+    icecrown: "hat_crown",
+    aurora_crown: "hat_crown",
+    halo: "hat_crown",
+    santa: "hat_santa",
+    elf: "hat_santa",
+    wizard: "hat_santa",
+    tophat: "hat_wool",
+    cat: "hat_wool",
+    antlers: "hat_wool"
+  };
+  var EYE_ITEMS = {
+    glasses: 1,
+    shades: 1,
+    starglasses: 1,
+    goggles: 1,
+    monocle: 1
+  };
   var EXPR_MAP = {
     open: "surprised",
     o: "surprised",
@@ -135,19 +177,81 @@
     var bootHex = hexStr((L.boots && L.boots[l.boots | 0]) || 0x6b4a32);
     var mitHex = hexStr((L.mittens && L.mittens[l.mittens | 0]) || 0xd93a48);
 
+    var jacketStyle = l.jacketStyle || "puffer";
     var hatName = l.hat || "none";
+    var backpackName = l.backpack || "none";
+    var faceItem = l.faceItem || "none";
+    var A = (SD.Kit && SD.Kit.manifest && SD.Kit.manifest.assets) || null;
+    function pickAsset(id, fallback) {
+      if (!A) return id;
+      if (id && A[id]) return id;
+      return fallback && A[fallback] ? fallback : id;
+    }
+
+    var coatId = pickAsset(JACKET_MAP[jacketStyle] || "coat_puffer", "coat_puffer");
     var wear = {
       hair: HAIR_MAP[l.hairStyle] || "hair_crop",
-      torso: "coat_puffer",
+      torso: coatId,
       legs: "legs_snowpants",
       feet: "boots_snow",
       hands: "mitts_wool",
-      neck: (l.scarf && l.scarf !== "none") ? "scarf_knit" : "scarf_knit"
+      neck: (l.scarf && l.scarf !== "none") ? "scarf_knit" : null
     };
-    if (l.scarf === "none") delete wear.neck;
     if (hatName && hatName !== "none") {
-      if (EAR_HATS[hatName]) wear.ears = "ear_phones";
-      else wear.head_top = "hat_wool";
+      if (hatName === "beanie_muffs") {
+        wear.head_top = pickAsset("hat_beanie", "hat_wool");
+        wear.ears = "ear_phones";
+      } else if (EAR_HATS[hatName]) {
+        wear.ears = "ear_phones";
+      } else {
+        wear.head_top = pickAsset(HAT_MAP[hatName] || "hat_wool", "hat_wool");
+      }
+    }
+    if (backpackName && backpackName !== "none") {
+      var packId = pickAsset("pack_rucksack", null);
+      if (packId) wear.back = packId;
+    }
+    if (faceItem && EYE_ITEMS[faceItem]) {
+      var devId = pickAsset("dev_glasses", null);
+      if (devId) wear.eyes = devId;
+    }
+
+    var mainCol = jacketHex;
+    var trimCol = shirtHex;
+    var hatCol = hatName === "beanie" || hatName === "beanie_muffs" ? shirtHex : jacketHex;
+    var hat2Col = "#FFF0D8";
+    var accentCol = shirtHex;
+    var metalCol = "#B8C4D6";
+    var fluffCol = "#FFF3E4";
+
+    if (jacketStyle === "santa_coat") {
+      mainCol = "#C1443F"; trimCol = "#2D3556"; metalCol = "#F2C14E";
+    } else if (jacketStyle === "elf_tunic") {
+      mainCol = "#2A7B52"; trimCol = "#D94448"; metalCol = "#F2C14E";
+    } else if (jacketStyle === "gingerbread") {
+      mainCol = "#A8693E"; trimCol = "#FFF0D8";
+    } else if (jacketStyle === "star_cloak" || jacketStyle === "aurora_cape") {
+      mainCol = "#2B468C"; trimCol = jacketStyle === "aurora_cape" ? "#5DF2B4" : "#FFC54D";
+    }
+
+    if (hatName === "crown" || hatName === "halo") {
+      hatCol = "#F4BE3D"; hat2Col = "#FFF2D6";
+    } else if (hatName === "icecrown") {
+      hatCol = "#8CE0FF"; hat2Col = "#EEF7FF";
+    } else if (hatName === "aurora_crown") {
+      hatCol = "#A78BFA"; hat2Col = "#5DF2B4";
+    } else if (hatName === "santa") {
+      hatCol = "#C93B42";
+    } else if (hatName === "elf") {
+      hatCol = "#2E8B57";
+    } else if (hatName === "wizard") {
+      hatCol = "#3B55B5";
+    }
+
+    if (faceItem === "starglasses") {
+      metalCol = "#F4BE3D";
+    } else if (faceItem === "shades") {
+      metalCol = "#2D3556";
     }
 
     var palette = {
@@ -155,16 +259,16 @@
       hair: hairHex,
       hair_light: hairLightHex,
       eye: eyeHex,
-      main: jacketHex,
-      trim: shirtHex,
+      main: mainCol,
+      trim: trimCol,
       legs: pantsHex,
       boot: bootHex,
       mitten: mitHex,
-      hat: hatName === "beanie" ? shirtHex : jacketHex,
-      hat2: "#FFF0D8",
-      accent: shirtHex,
-      fluff: "#FFF3E4",
-      metal: "#B8C4D6"
+      hat: hatCol,
+      hat2: hat2Col,
+      accent: accentCol,
+      fluff: fluffCol,
+      metal: metalCol
     };
     if (skinWarmHex) palette.skin_warm = skinWarmHex;
 
@@ -228,10 +332,14 @@
     return [
       bandForGrade(l.grade), lod | 0,
       l.skin | 0, l.hair | 0, l.eyes | 0, l.hairStyle || "",
-      l.shirt | 0, l.jacket | 0, l.pants | 0, l.boots | 0, l.mittens | 0,
-      l.hat || "none", l.scarf || "none"
+      l.shirt | 0, l.jacket | 0, l.jacketStyle || "puffer",
+      l.pants | 0, l.boots | 0, l.mittens | 0,
+      l.hat || "none", l.scarf || "none",
+      l.backpack || "none", l.faceItem || "none"
     ].join("|");
   }
+
+  Bridge.lookKey = lookKey;
 
   function desiredClip(kid) {
     if (!SD.Kit || !SD.Kit.clips) return null;
@@ -348,6 +456,12 @@
   Bridge.updateKid = function (kid, dt) {
     var st = kid && kid._kit;
     if (!st || !st.grp) return;
+    // Catch any live look change (e.g., Closet updates during initial async load)
+    var wantLod = kid.lod >= 2 ? 2 : (kid.lod === 1 ? 1 : 0);
+    var curKey = lookKey(kid.look, wantLod);
+    if (curKey !== st.key && curKey !== kid._kitWantKey) {
+      Bridge.syncKidLook(kid);
+    }
     // Keep sd_clay fog range matched to the active scene fog so distant cottages & pines stay crisp
     var sc = SD.E && SD.E.scene;
     if (sc && sc.fog && SD.Kit && SD.Kit.shared && SD.Kit.shared.fogR && SD.Kit.shared.fogC) {

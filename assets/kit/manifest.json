@@ -2977,6 +2977,54 @@
     "footR"
    ]
   },
+  "coat_parka": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Winter parka",
+   "file": "coat_parka.glb",
+   "bytes": 60212,
+   "gzip": 23047,
+   "sha256": "ba095ee92e31e1838e00f3907e8a7273d36fe8e3ba08686aac8061fffba71a73",
+   "tris": [
+    1604,
+    790,
+    152
+   ],
+   "verts": [
+    879,
+    444,
+    102
+   ],
+   "lo": [
+    -0.4462,
+    0.614,
+    -0.1861
+   ],
+   "hi": [
+    0.4462,
+    1.422,
+    0.1959
+   ],
+   "sockets": [
+    "hood"
+   ],
+   "shapes": [],
+   "source": "art/clothes/coat_parka.py",
+   "source_hash": "f9cba6a8de8cf0ef",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
   "coat_puffer": {
    "class": "coat",
    "version": 2,
@@ -3024,6 +3072,87 @@
     "foreL",
     "foreR"
    ]
+  },
+  "coat_varsity": {
+   "class": "coat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Varsity jacket",
+   "file": "coat_varsity.glb",
+   "bytes": 56828,
+   "gzip": 21794,
+   "sha256": "ff177a5c9f645065127c59b312b0960f74e22f6503989762324952916ab1db38",
+   "tris": [
+    1516,
+    754,
+    140
+   ],
+   "verts": [
+    841,
+    410,
+    84
+   ],
+   "lo": [
+    -0.4417,
+    0.694,
+    -0.164
+   ],
+   "hi": [
+    0.4417,
+    1.3943,
+    0.1933
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/clothes/coat_varsity.py",
+   "source_hash": "2c5b9f42b3bb4e41",
+   "slot": "torso",
+   "covers": [
+    "spine",
+    "chest",
+    "neck",
+    "shoulderL",
+    "shoulderR",
+    "armL",
+    "armR",
+    "foreL",
+    "foreR"
+   ]
+  },
+  "dev_glasses": {
+   "class": "device",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Round winter glasses",
+   "file": "dev_glasses.glb",
+   "bytes": 15008,
+   "gzip": 6354,
+   "sha256": "140d304713bf6a9d0c388435b23863e8f18fb5378c8c1199e0f06370f27c5935",
+   "tris": [
+    384,
+    198,
+    52
+   ],
+   "verts": [
+    198,
+    105,
+    64
+   ],
+   "lo": [
+    -0.2206,
+    0.0367,
+    0.0252
+   ],
+   "hi": [
+    0.2206,
+    0.1477,
+    0.2482
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/devices/dev_glasses.py",
+   "source_hash": "a6649e600299acb9",
+   "slot": "eyes"
   },
   "ear_phones.cap": {
    "class": "ear_item",
@@ -3985,6 +4114,168 @@
    "slot": "hair",
    "variant": "perch",
    "family": "wavy"
+  },
+  "hat_beanie": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Ribbed beanie",
+   "file": "hat_beanie.glb",
+   "bytes": 20292,
+   "gzip": 8198,
+   "sha256": "6298248c7c215b71d526eac1e7b378b3908cf8fd3d3e5d432349b29e3e295d90",
+   "tris": [
+    656,
+    256,
+    72
+   ],
+   "verts": [
+    334,
+    141,
+    46
+   ],
+   "lo": [
+    -0.2992,
+    0.0565,
+    -0.3165
+   ],
+   "hi": [
+    0.2992,
+    0.467,
+    0.272
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_beanie.py",
+   "source_hash": "8dc1664ad4f14526",
+   "slot": "head_top",
+   "fit": "cap",
+   "covers": [
+    "hair_top"
+   ]
+  },
+  "hat_crown": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Royal crown",
+   "file": "hat_crown.glb",
+   "bytes": 27008,
+   "gzip": 10886,
+   "sha256": "8c5d77b2fd6da77b4566183f80c3bd71912dcec7b63215a4ec2e8d6d0cd407fa",
+   "tris": [
+    846,
+    356,
+    120
+   ],
+   "verts": [
+    475,
+    212,
+    70
+   ],
+   "lo": [
+    -0.1482,
+    0.4038,
+    -0.1632
+   ],
+   "hi": [
+    0.1482,
+    0.612,
+    0.138
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_crown.py",
+   "source_hash": "5c4ea3156eb8c68d",
+   "slot": "head_top",
+   "fit": "perch"
+  },
+  "hat_santa": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Festive winter cap",
+   "file": "hat_santa.glb",
+   "bytes": 19884,
+   "gzip": 8852,
+   "sha256": "5d731b80b3d573ac5ae67df58b2e147049014475f5381ef2fc231c238c4a72db",
+   "tris": [
+    558,
+    246,
+    105
+   ],
+   "verts": [
+    316,
+    138,
+    66
+   ],
+   "lo": [
+    -0.3847,
+    0.0561,
+    -0.3262
+   ],
+   "hi": [
+    0.3034,
+    0.67,
+    0.2778
+   ],
+   "sockets": [
+    "tip",
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_santa.py",
+   "source_hash": "ecd2fbfecbb86342",
+   "slot": "head_top",
+   "fit": "cap",
+   "covers": [
+    "hair_top"
+   ]
+  },
+  "hat_trapper": {
+   "class": "hat",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Trapper hat",
+   "file": "hat_trapper.glb",
+   "bytes": 21264,
+   "gzip": 9517,
+   "sha256": "540d85044203662280d23cc2db9c47d9fc912b0148d0596182366445a2254a39",
+   "tris": [
+    620,
+    236,
+    96
+   ],
+   "verts": [
+    363,
+    147,
+    69
+   ],
+   "lo": [
+    -0.3089,
+    -0.126,
+    -0.3595
+   ],
+   "hi": [
+    0.3089,
+    0.5112,
+    0.3268
+   ],
+   "sockets": [
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/hats/hat_trapper.py",
+   "source_hash": "a2663d9ad992b4c2",
+   "slot": "head_top",
+   "fit": "band",
+   "covers": [
+    "hair_top"
+   ]
   },
   "hat_wool": {
    "class": "hat",
@@ -5499,6 +5790,43 @@
     "handR"
    ]
   },
+  "pack_rucksack": {
+   "class": "pack",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Winter rucksack",
+   "file": "pack_rucksack.glb",
+   "bytes": 23684,
+   "gzip": 10591,
+   "sha256": "a871f09ad3c57cedf131f9923f608e1bcda2eec96047fcb74e15800832820a2d",
+   "tris": [
+    690,
+    322,
+    104
+   ],
+   "verts": [
+    399,
+    187,
+    66
+   ],
+   "lo": [
+    -0.1891,
+    -0.22,
+    -0.384
+   ],
+   "hi": [
+    0.1891,
+    0.236,
+    0.1707
+   ],
+   "sockets": [
+    "charm"
+   ],
+   "shapes": [],
+   "source": "art/packs/pack_rucksack.py",
+   "source_hash": "ab4657990cd38a41",
+   "slot": "back"
+  },
   "prop_lantern": {
    "class": "prop_small",
    "version": 3,
@@ -6376,10 +6704,10 @@
   }
  },
  "totals": {
-  "files": 69,
-  "bytes": 3389196,
-  "gzip": 1449101,
-  "tris_lod0": 83570,
+  "files": 77,
+  "bytes": 3633376,
+  "gzip": 1548340,
+  "tris_lod0": 90444,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656

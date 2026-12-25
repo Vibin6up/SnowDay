@@ -88,7 +88,8 @@
     }
     var headId = headOption === null ? null : (headOption || "kid_head");
     var bodyIds = ["kid_body", w.torso, w.legs, w.feet, w.hands, w.neck].filter(Boolean);
-    var headIds = [headId, hairId, w.head_top, earId].filter(function (x) { return x && assets[x]; });
+    if (w.back && assets[w.back]) bodyIds.push(w.back);
+    var headIds = [headId, hairId, w.head_top, earId, w.eyes, w.ear_device, w.lower_face, w.face_fun].filter(function (x) { return x && assets[x]; });
     return {
       wear: w,
       hatFit: hatFit,
@@ -279,6 +280,7 @@
     var P0 = names.map(function (nm) { return g23[nm]; });
     var P1 = names.map(function (nm) { return tb[nm].pos; });
     var HEAD = names.indexOf("head"), hp = tb.head.pos;
+    var CHEST = names.indexOf("chest"), cm = tb.chest.m, cp = tb.chest.pos;
     var nv = 0, nt = 0, morphMap = {};
 
     parts.forEach(function (p) {
@@ -321,6 +323,14 @@
             var mm = d.morph[nm];
             if (mm) { mor[mi][o] = mm[i * 3]; mor[mi][o + 1] = mm[i * 3 + 1]; mor[mi][o + 2] = mm[i * 3 + 2]; }
           });
+        } else if (p.frame === "chest" && !d.ji) {
+          pos[o] = cm[0] * x + cm[1] * y + cm[2] * z + cp[0];
+          pos[o + 1] = cm[3] * x + cm[4] * y + cm[5] * z + cp[1];
+          pos[o + 2] = cm[6] * x + cm[7] * y + cm[8] * z + cp[2];
+          var cbx = nx / cm[0], cby = ny / cm[4], cbz = nz / cm[8];
+          var cln = Math.hypot(cbx, cby, cbz) || 1;
+          nor[o] = cbx / cln; nor[o + 1] = cby / cln; nor[o + 2] = cbz / cln;
+          ji[o4] = CHEST; jw[o4] = 255;
         } else {
           var ax = 0, ay = 0, az = 0, bx = 0, by = 0, bz = 0;
           for (k = 0; k < 4; k++) {
@@ -400,7 +410,9 @@
       if (!geos) {
         var drop = collectCoveredBones(bodyIds, A, names);
         var bp = assets.slice(0, bodyIds.length).map(function (a, i) {
-          return { d: Kit.decode(a, lod), frame: "root", drop: i === 0 ? drop : null };
+          var slotDef = a && a.entry && a.entry.slot && C.wear_slots && C.wear_slots[a.entry.slot];
+          var frm = (slotDef && slotDef.frame) || "root";
+          return { d: Kit.decode(a, lod), frame: frm, drop: i === 0 ? drop : null };
         });
         var hp = assets.slice(bodyIds.length).map(function (a) {
           return { d: Kit.decode(a, lod), frame: "head", bake: bake };
