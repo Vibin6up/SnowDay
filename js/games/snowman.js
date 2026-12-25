@@ -124,6 +124,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
 #smLayer .sm-opt.on::after{content:"✓";position:absolute;right:-9px;top:-9px;width:26px;height:26px;border-radius:50%;background:#2f9a5f;color:#fff;font:900 15px/20px sans-serif;text-align:center;border:3px solid #fff;box-shadow:0 2px 0 rgba(29,43,79,.35)}
 #smLayer .sm-row.locked .sm-opt{opacity:.38;filter:saturate(.4)}
 #smLayer .sm-opt.shake{animation:smShake .4s}
+#smLayer .sm-opt.pop{animation:smOptPop .34s cubic-bezier(.25,1.6,.4,1)}
 #smLayer .sm-flash{position:absolute;inset:0;background:#fff;opacity:0}
 #smLayer .sm-flash.go{animation:smFlash .8s ease-out}
 #smLayer .sm-photo{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,3vh,34px);background:radial-gradient(circle at 50% 45%,rgba(255,236,160,.28),rgba(29,43,79,.5) 75%);opacity:0;transition:opacity .35s}
@@ -139,8 +140,9 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
 @keyframes smPoke{0%,100%{transform:translateY(0)}50%{transform:translateY(14px)}}
 @keyframes smBump{0%{transform:scale(1.12)}100%{transform:scale(1)}}
 @keyframes smShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+@keyframes smOptPop{0%{transform:scale(.88)}55%{transform:scale(1.09)}100%{transform:scale(1)}}
 @keyframes smFlash{0%{opacity:0}6%{opacity:1}100%{opacity:0}}
-@media (prefers-reduced-motion: reduce){#smLayer .sm-hint span,#smLayer .sm-picks.bump,#smLayer .sm-opt.shake,#smLayer .sm-bonus{animation:none}#smLayer .sm-tray,#smLayer .sm-pol,#smLayer .sm-theme{transition:none}}
+@media (prefers-reduced-motion: reduce){#smLayer .sm-hint span,#smLayer .sm-picks.bump,#smLayer .sm-opt.shake,#smLayer .sm-opt.pop,#smLayer .sm-bonus{animation:none}#smLayer .sm-tray,#smLayer .sm-pol,#smLayer .sm-theme{transition:none}}
 `;
   function injectCss() {
     if (document.getElementById("smCss")) return;
@@ -308,7 +310,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
         return E.merge(P);
       }
     };
-    G.box = box; G.cyl = cyl;
+    G.box = box; G.cyl = cyl; G.orient = orient;
     return G;
   }
 
@@ -352,16 +354,266 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
       }
       live = n; aP.needsUpdate = aC.needsUpdate = aA.needsUpdate = aS.needsUpdate = true;
     }
-    return { pts, burst, update };
+    function dispose() {
+      geo.dispose(); mat.dispose();
+      if (pts.parent) pts.parent.remove(pts);
+    }
+    return { pts, burst, update, dispose };
+  }
+
+  /* ---------- plush snow-packing puff rings: one pooled InstancedMesh, 0 textures, 0 per-frame allocs ---------- */
+  function makePuffRings(THREE, E) {
+    const POOL = 12;
+    const geo = new THREE.PlaneGeometry(2, 2);
+    const lifeBuf = new Float32Array(POOL * 3);
+    const aLife = new THREE.InstancedBufferAttribute(lifeBuf, 3);
+    aLife.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute("aLife", aLife);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: "attribute vec3 aLife; varying vec2 vUv; varying vec3 vLife;\nvoid main(){ vUv = uv; vLife = aLife; vec4 mvPos = vec4(position, 1.0);\n#ifdef USE_INSTANCING\n mvPos = instanceMatrix * mvPos;\n#endif\n gl_Position = projectionMatrix * modelViewMatrix * mvPos; }",
+      fragmentShader: "varying vec2 vUv; varying vec3 vLife;\nvoid main(){ vec2 d = vUv - 0.5; float r = length(d) * 2.0; float t = clamp(vLife.x, 0.0, 1.0);\n float ang = atan(d.y, d.x); float scallop = 0.065 * sin(ang * 7.0 + vLife.z) + 0.032 * cos(ang * 11.0 - vLife.z * 1.4);\n float rr = r + scallop * (0.45 + 0.55 * t);\n float mid = mix(0.42, 0.78, t); float halfW = mix(0.26, 0.16, t);\n float ring = 1.0 - smoothstep(0.0, halfW, abs(rr - mid));\n float innerSoft = smoothstep(0.12, 0.34, rr); float outerCut = 1.0 - smoothstep(0.88, 1.0, r);\n float fadeIn = smoothstep(0.0, 0.14, t); float fadeOut = 1.0 - smoothstep(0.28, 1.0, t);\n float a = ring * innerSoft * outerCut * fadeIn * fadeOut * vLife.y;\n if (a < 0.015) discard;\n float shade = smoothstep(0.18, 0.85, rr) * 0.55 + 0.45;\n float sunRim = clamp(0.5 + 0.5 * (d.x * -0.55 + d.y * 0.83), 0.0, 1.0);\n vec3 cool = vec3(0.76, 0.87, 0.99); vec3 warm = vec3(1.0, 0.995, 0.97);\n vec3 col = mix(cool, warm, clamp(shade * 0.7 + sunRim * 0.35, 0.0, 1.0));\n gl_FragColor = vec4(col, a); }"
+    });
+    const mesh = new THREE.InstancedMesh(geo, mat, POOL);
+    mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 4;
+    const px = new Float32Array(POOL), py = new Float32Array(POOL), pz = new Float32Array(POOL);
+    const r0 = new Float32Array(POOL), r1 = new Float32Array(POOL), age = new Float32Array(POOL);
+    const dur = new Float32Array(POOL), amp = new Float32Array(POOL), ph = new Float32Array(POOL);
+    const m4 = new THREE.Matrix4(), vPos = new THREE.Vector3(), vScale = new THREE.Vector3();
+    const flatQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+    let seed = 0, alive = 0;
+    function emit(x, y, z, startR, endR, duration, alpha) {
+      let idx = -1, oldest = -1;
+      for (let i = 0; i < POOL; i++) {
+        if (dur[i] <= 0) { idx = i; break; }
+        const k = age[i] / dur[i];
+        if (k > oldest) { oldest = k; idx = i; }
+      }
+      if (idx < 0) return;
+      px[idx] = x; py[idx] = y; pz[idx] = z;
+      r0[idx] = startR; r1[idx] = endR; age[idx] = 0;
+      dur[idx] = Math.max(0.18, duration || 0.5);
+      amp[idx] = alpha == null ? 0.72 : alpha;
+      ph[idx] = (seed = (seed + 1.93) % 6.28318);
+      alive = 1;
+    }
+    function update(dt, calm, reduceMotion) {
+      if (!alive || !dt) return;
+      let w = 0;
+      const calmK = calm ? 0.65 : 1.0;
+      for (let i = 0; i < POOL; i++) {
+        if (dur[i] <= 0) continue;
+        age[i] += dt;
+        const k = age[i] / dur[i];
+        if (k >= 1) { dur[i] = 0; continue; }
+        const ease = reduceMotion ? 0.35 : (1 - (1 - k) * (1 - k));
+        const rad = r0[i] + (r1[i] - r0[i]) * ease;
+        vPos.set(px[i], py[i] + k * 0.04, pz[i]);
+        vScale.set(rad, rad, 1);
+        m4.compose(vPos, flatQ, vScale);
+        mesh.setMatrixAt(w, m4);
+        lifeBuf[w * 3] = k;
+        lifeBuf[w * 3 + 1] = amp[i] * calmK;
+        lifeBuf[w * 3 + 2] = ph[i];
+        w++;
+      }
+      mesh.count = w;
+      mesh.visible = w > 0;
+      alive = w;
+      if (w > 0) { mesh.instanceMatrix.needsUpdate = true; aLife.needsUpdate = true; }
+    }
+    function reset() {
+      for (let i = 0; i < POOL; i++) dur[i] = 0;
+      mesh.count = 0; mesh.visible = false; alive = 0;
+    }
+    function dispose() {
+      reset(); geo.dispose(); mat.dispose();
+      if (mesh.dispose) mesh.dispose();
+      if (mesh.parent) mesh.parent.remove(mesh);
+    }
+    return { mesh, emit, update, reset, dispose };
+  }
+
+  /* ---------- golden snow-glitter halo celebration: 1 additive shader billboard, 0 textures ---------- */
+  function makeGlitterHalo(THREE) {
+    const geo = new THREE.PlaneGeometry(1, 1);
+    const uniforms = { uTime: { value: 0 }, uAlpha: { value: 0 }, uMotion: { value: 1 } };
+    const mat = new THREE.ShaderMaterial({
+      uniforms, transparent: true, blending: THREE.AdditiveBlending,
+      depthWrite: false, depthTest: true, side: THREE.DoubleSide,
+      vertexShader: "varying vec2 vUv;\nvoid main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: "uniform float uTime; uniform float uAlpha; uniform float uMotion; varying vec2 vUv;\nvoid main(){ vec2 d = vUv - 0.5; float r = length(d) * 2.0; if (r > 1.0) discard;\n float ang = atan(d.y, d.x); float t = uTime * uMotion;\n float core = exp(-r * r * 4.2) * 0.62;\n float rays = (0.5 + 0.5 * sin(ang * 8.0 + t * 0.45)) * (0.65 + 0.35 * cos(ang * 4.0 - t * 0.25));\n float rayMask = smoothstep(0.18, 0.5, r) * (1.0 - smoothstep(0.45, 0.98, r));\n float rayGlow = rays * rayMask * 0.28;\n float ring = (1.0 - smoothstep(0.0, 0.14, abs(r - 0.62))) * 0.34;\n float s1 = sin(ang * 16.0 + t * 0.7) * cos(r * 26.0 - 16.1);\n float s2 = sin(ang * 23.0 - t * 0.95 + 1.7) * cos(r * 34.0 - 21.8);\n float tw1 = smoothstep(0.86, 0.985, s1) * (1.0 - smoothstep(0.0, 0.18, abs(r - 0.62)));\n float tw2 = smoothstep(0.88, 0.99, s2) * (1.0 - smoothstep(0.0, 0.2, abs(r - 0.76)));\n float sparkle = (tw1 + tw2 * 0.85) * 0.9;\n float edge = 1.0 - smoothstep(0.82, 1.0, r);\n float glow = (core + rayGlow + ring + sparkle) * edge * uAlpha;\n if (glow < 0.008) discard;\n vec3 gold = vec3(1.0, 0.84, 0.40); vec3 ivory = vec3(1.0, 0.97, 0.84);\n vec3 col = mix(gold, ivory, clamp(core * 0.9 + sparkle * 1.1, 0.0, 1.0));\n gl_FragColor = vec4(col, clamp(glow, 0.0, 1.0)); }"
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.visible = false; mesh.renderOrder = 2; mesh.frustumCulled = false;
+    const dir = new THREE.Vector3();
+    let target = 0, cur = 0, pulsePeak = 0, pulseAge = 0, pulseDur = 0;
+    function setIntensity(v) { target = Math.max(0, v); }
+    function triggerPulse(peak, dur) { pulsePeak = Math.max(pulsePeak, peak || 0.55); pulseAge = 0; pulseDur = Math.max(0.3, dur || 1.3); }
+    function update(dt, camPos, x, y, z, scale, backOffset, calm, reduceMotion) {
+      let pulse = 0;
+      if (pulseDur > 0) {
+        pulseAge += dt;
+        const k = pulseAge / pulseDur;
+        if (k >= 1) { pulseDur = 0; pulsePeak = 0; }
+        else pulse = pulsePeak * Math.sin(Math.PI * k);
+      }
+      const cap = (calm || reduceMotion) ? 0.44 : 0.88;
+      const goal = Math.min(cap, target + pulse);
+      cur += (goal - cur) * Math.min(1, dt * 4.5);
+      uniforms.uMotion.value = (calm || reduceMotion) ? 0.0 : 1.0;
+      if (!reduceMotion && !calm) uniforms.uTime.value += dt;
+      uniforms.uAlpha.value = cur;
+      mesh.visible = cur > 0.006;
+      if (!mesh.visible) return;
+      dir.set(x - camPos.x, 0, z - camPos.z);
+      const len = Math.hypot(dir.x, dir.z);
+      if (len > 0.001) { dir.x /= len; dir.z /= len; } else { dir.set(0, 0, -1); }
+      mesh.position.set(x + dir.x * backOffset, y, z + dir.z * backOffset);
+      const breath = (calm || reduceMotion) ? 1.0 : (1.0 + 0.03 * Math.sin(uniforms.uTime.value * 1.4));
+      mesh.scale.setScalar(scale * breath);
+      mesh.lookAt(camPos);
+    }
+    function dispose() {
+      mesh.visible = false; geo.dispose(); mat.dispose();
+      if (mesh.parent) mesh.parent.remove(mesh);
+    }
+    return { mesh, setIntensity, triggerPulse, update, dispose };
+  }
+
+  /* ---------- living snowman blink + warm rosy-cheek glow (assembled head) ---------- */
+  function makeLivingFace(THREE, E, G, U, sm, lidMat) {
+    let headRef = null, kH = 1, cheekGeo = null, cheekMat = null, cheekMesh = null, lidGeo = null, lidMesh = null, eyeOut = 1;
+    const eyeEl = 0.24;
+    let blinkNext = 2.6, blinkAge = -1, blinkDur = 0.17, doubleLeft = 0, blushCur = 0, blushTime = 0, forceOpen = false;
+    const cheekUniforms = { uBlush: { value: 0 } };
+    function buildCheekGeo(k) {
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(24), uv = new Float32Array(16), idx = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
+      const v = new THREE.Vector3(), hw = 0.22 * k, hh = 0.16 * k;
+      [-1, 1].forEach((side, qi) => {
+        const m = G.orient(0, 1, side * (0.56 + 0.04 * k), 0.015, 1.045);
+        const corners = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
+        const uvs = [[0, 0], [1, 0], [1, 1], [0, 1]];
+        corners.forEach(([cx, cy], ci) => {
+          v.set(cx, cy, 0).applyMatrix4(m);
+          const o = (qi * 4 + ci) * 3, uo = (qi * 4 + ci) * 2;
+          pos[o] = v.x; pos[o + 1] = v.y; pos[o + 2] = v.z;
+          uv[uo] = uvs[ci][0]; uv[uo + 1] = uvs[ci][1];
+        });
+      });
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(idx);
+      return geo;
+    }
+    function buildLidGeo(k) {
+      const r = 0.165 * k, azBase = 0.33 + 0.05 * k;
+      eyeOut = 1 - r * 0.25;
+      const eyeY = Math.sin(eyeEl) * eyeOut;
+      const P = [];
+      [-1, 1].forEach((s) => {
+        const az = s * azBase;
+        const m = G.orient(0, 1, az, eyeEl, eyeOut + r * 0.22, [1.16, 1.10, 0.88]);
+        m.elements[13] -= eyeY;
+        P.push({ g: new THREE.SphereGeometry(r, 10, 6), c: 0xf4f8fe, c2: 0xe6effb, m });
+        // Cute smiling lash crescent along lower front rim of each eyelid
+        for (let i = 0; i < 5; i++) {
+          const t = (i - 2) / 2;
+          const lm = G.orient(0, 1, az, eyeEl, eyeOut + r * 0.98);
+          lm.elements[13] -= eyeY;
+          const off = new THREE.Matrix4().makeTranslation(t * r * 0.72, (-0.16 + t * t * 0.22) * r, r * 0.12);
+          lm.multiply(off);
+          P.push({ g: new THREE.SphereGeometry(r * 0.17, 6, 4), c: 0x262b3b, m: lm });
+        }
+      });
+      return E.merge(P);
+    }
+    function dispose() {
+      if (cheekMesh && cheekMesh.parent) cheekMesh.parent.remove(cheekMesh);
+      if (lidMesh && lidMesh.parent) lidMesh.parent.remove(lidMesh);
+      if (cheekGeo) { cheekGeo.dispose(); cheekGeo = null; }
+      if (cheekMat) { cheekMat.dispose(); cheekMat = null; }
+      if (lidGeo) { lidGeo.dispose(); lidGeo = null; }
+      cheekMesh = null; lidMesh = null; headRef = null;
+    }
+    function ensure(head, k) {
+      if (!head) return;
+      if (headRef === head && Math.abs(k - kH) < 0.001 && cheekMesh && lidMesh) return;
+      dispose();
+      headRef = head; kH = k;
+      cheekGeo = buildCheekGeo(k);
+      cheekMat = new THREE.ShaderMaterial({
+        uniforms: cheekUniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        vertexShader: "varying vec2 vUv;\nvoid main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader: "uniform float uBlush; varying vec2 vUv;\nvoid main(){ vec2 d = (vUv - 0.5) * 2.0; float r2 = d.x * d.x + d.y * d.y; if (r2 >= 1.0) discard;\n float soft = exp(-r2 * 3.8) * (1.0 - smoothstep(0.65, 1.0, r2)); float a = soft * uBlush;\n if (a < 0.01) discard; vec3 pink = vec3(1.0, 0.49, 0.56); vec3 peach = vec3(1.0, 0.72, 0.68);\n vec3 col = mix(pink, peach, 1.0 - clamp(r2, 0.0, 1.0)); gl_FragColor = vec4(col, a); }"
+      });
+      cheekMesh = new THREE.Mesh(cheekGeo, cheekMat);
+      cheekMesh.renderOrder = 3; cheekMesh.visible = false;
+      sm.add(cheekMesh);
+      lidGeo = buildLidGeo(k);
+      lidMesh = new THREE.Mesh(lidGeo, lidMat);
+      lidMesh.visible = false;
+      sm.add(lidMesh);
+    }
+    function triggerBlink(isDouble) {
+      if (forceOpen) return;
+      blinkAge = 0; blinkDur = 0.19; doubleLeft = isDouble ? 1 : 0;
+    }
+    function setForceOpen(on) {
+      forceOpen = !!on;
+      if (forceOpen) { blinkAge = -1; doubleLeft = 0; if (lidMesh) lidMesh.visible = false; }
+    }
+    function update(dt, head, headSy, headW, headDy, hasEyes, blushGoal, calm, reduceMotion) {
+      if (!head || !cheekMesh || !lidMesh) return;
+      blushTime += dt;
+      const pulse = (calm || reduceMotion) ? 0 : 0.06 * Math.sin(blushTime * 2.1);
+      const goal = blushGoal > 0 ? Math.max(0, blushGoal + pulse) : 0;
+      blushCur += (goal - blushCur) * Math.min(1, dt * 3.2);
+      cheekUniforms.uBlush.value = blushCur;
+      cheekMesh.visible = blushCur > 0.012;
+      if (cheekMesh.visible) {
+        cheekMesh.position.set(0, head.y + headDy, 0);
+        cheekMesh.scale.set(head.r * headW, head.r * headSy, head.r * headW);
+      }
+      if (!hasEyes || reduceMotion || forceOpen) {
+        lidMesh.visible = false;
+        return;
+      }
+      if (blinkAge >= 0) {
+        blinkAge += dt;
+        const k = blinkAge / blinkDur;
+        if (k >= 1) {
+          if (doubleLeft > 0) { doubleLeft--; blinkAge = 0; blinkDur = 0.16; }
+          else { blinkAge = -1; blinkNext = (calm ? 1.55 : 1.0) * U.rand(3.0, 5.4); }
+        }
+      } else if ((blinkNext -= dt) <= 0) {
+        blinkAge = 0; blinkDur = calm ? 0.22 : 0.17;
+        doubleLeft = (!calm && Math.random() < 0.22) ? 1 : 0;
+      }
+      const bk = blinkAge >= 0 ? Math.sin(Math.PI * Math.min(1, blinkAge / blinkDur)) : 0;
+      lidMesh.visible = bk > 0.06;
+      if (lidMesh.visible) {
+        lidMesh.position.set(0, head.y + headDy + head.r * Math.sin(eyeEl) * eyeOut, 0);
+        lidMesh.scale.set(head.r, head.r * Math.max(0.06, bk * 1.12), head.r);
+      }
+    }
+    return { ensure, triggerBlink, setForceOpen, update, dispose };
   }
 
   /* ---------- the game ---------- */
   async function run(ctx) {
     const E = ctx.E, THREE = ctx.THREE, U = ctx.U, A = ctx.A, S = ctx.Scenery, kid = ctx.kid, UI = ctx.UI;
     const T = window.SD_SNOWMAN_TEST || null;
-    const sfx = (n, ...args) => { try { (A.sfx[n] || A.sfx.tap)(...args); } catch (e) { /* audio is optional */ } };
-    const say = (t) => { try { if (A.say && t) A.say(t, true); } catch (e) { /* optional */ } };
-    const G = geoKit(THREE, E, U), fx = makeFx(THREE, E, U);
+    const isCalm = () => !!(SD.save && SD.save.settings && SD.save.settings.calmMode);
+    const sfxBank = () => (A && A.sfx) || (SD.A && SD.A.sfx) || null;
+    const sfx = (n, ...args) => { try { const b = sfxBank(), fn = b && (b[n] || b.tap); if (typeof fn === "function") fn.apply(b, args); } catch (e) { /* audio is optional */ } };
+    const sfxOpt = (n, ...args) => { try { const b = sfxBank(), fn = b && b[n]; if (typeof fn === "function") fn.apply(b, args); } catch (e) { /* audio is optional */ } };
+    const say = (t) => { try { if (A && A.say && t) A.say(t, true); } catch (e) { /* optional */ } };
+    const G = geoKit(THREE, E, U), fx = makeFx(THREE, E, U), puffRings = makePuffRings(THREE, E), halo = makeGlitterHalo(THREE);
+    const disposables = [];
+    const own = (r) => { if (r) disposables.push(r); return r; };
+    let livingFace = null;
     const themePool = THEMES.filter((t) => t.id !== lastThemeId);
     const theme = (T && T.theme && THEMES.find((t) => t.id === T.theme)) || U.pick(themePool.length ? themePool : THEMES);
     lastThemeId = theme.id;
@@ -377,7 +629,14 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     document.body.appendChild(layer);
     const hintEl = layer.querySelector(".sm-hint"), themeEl = layer.querySelector(".sm-theme"), trayEl = layer.querySelector(".sm-tray"), flashEl = layer.querySelector(".sm-flash");
     const kidSpeed = kid.speed;
-    ctx.snowman = { cleanup() { clearTimeout(tipT); clearInterval(cheerT); layer.remove(); kid.speed = kidSpeed; kid.goal = null; kid.poseHook = null; E.camSpeed = 3; } };
+    ctx.snowman = { cleanup() {
+      clearTimeout(tipT); clearInterval(cheerT); layer.remove();
+      kid.speed = kidSpeed; kid.goal = null; kid.poseHook = null; E.camSpeed = 3;
+      if (livingFace) { livingFace.dispose(); livingFace = null; }
+      puffRings.dispose(); halo.dispose(); fx.dispose();
+      for (let i = 0; i < disposables.length; i++) { const d = disposables[i]; try { if (d && d.dispose) d.dispose(); } catch (e) { /* already freed */ } }
+      disposables.length = 0;
+    } };
 
     /* ----- world ----- */
     ctx.add(S.ground(80)); ctx.add(S.mountains());
@@ -400,16 +659,19 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     const snowPile = E.mesh(G.snowPile(), E.vmat({ sparkle: true })); snowPile.position.set(PILE.x, 0, PILE.z); snowPile.rotation.y = PILE.ry; ctx.add(snowPile);
     ctx.add(S.shadows([[STAND.x, STAND.z, STAND_R + 0.7], [WORKBENCH.x, WORKBENCH.z, 1.9, 1.1], [CRATE.x, CRATE.z, 1.35, 0.95], [PILE.x, PILE.z, 1.4, 1.0], [SLED.x, SLED.z, 1.0, 0.7]]));
     // drop zone ring (pulses while a ball is ready to stack)
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xffb21e, transparent: true, opacity: 0, depthWrite: false });
-    const ring = E.mesh(new THREE.RingGeometry(STAND_R + 0.35, STAND_R + 0.6, 48), ringMat, STAND.x, 0.03, STAND.z); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 2; ctx.add(ring);
+    const ringMat = own(new THREE.MeshBasicMaterial({ color: 0xffb21e, transparent: true, opacity: 0, depthWrite: false }));
+    const ringGeo = own(new THREE.RingGeometry(STAND_R + 0.35, STAND_R + 0.6, 48));
+    const ring = E.mesh(ringGeo, ringMat, STAND.x, 0.03, STAND.z); ring.rotation.x = -Math.PI / 2; ring.renderOrder = 2; ctx.add(ring);
     // the trampled track: a canvas texture we paint into. It reads as a carved groove: a light packed center
     // (drawn on top), darker walls and a thin white rim (drawn BEHIND what is already there, so a new stamp never
     // paints its dark edge across the groove it just left).
     const tcw = E.quality === "low" ? 640 : 1024, tch = Math.round(tcw * TRACK.d / TRACK.w);
     const trackCv = document.createElement("canvas"); trackCv.width = tcw; trackCv.height = tch;
     const tg = trackCv.getContext("2d");
-    const trackTex = new THREE.CanvasTexture(trackCv); trackTex.minFilter = THREE.LinearFilter; trackTex.generateMipmaps = false;
-    const track = E.mesh(new THREE.PlaneGeometry(TRACK.w, TRACK.d), new THREE.MeshBasicMaterial({ map: trackTex, transparent: true, depthWrite: false, opacity: 0.9 }), TRACK.x0 + TRACK.w / 2, 0.012, TRACK.z0 + TRACK.d / 2);
+    const trackTex = own(new THREE.CanvasTexture(trackCv)); trackTex.minFilter = THREE.LinearFilter; trackTex.generateMipmaps = false;
+    const trackGeo = own(new THREE.PlaneGeometry(TRACK.w, TRACK.d));
+    const trackMat = own(new THREE.MeshBasicMaterial({ map: trackTex, transparent: true, depthWrite: false, opacity: 0.9 }));
+    const track = E.mesh(trackGeo, trackMat, TRACK.x0 + TRACK.w / 2, 0.012, TRACK.z0 + TRACK.d / 2);
     track.rotation.x = -Math.PI / 2; track.renderOrder = 1; ctx.add(track);
     let trackDirty = false, trackT = 0;
     const TK = tcw / TRACK.w;
@@ -473,36 +735,60 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     // size meter: a flat ring around the rolling ball that fills up and turns green at "perfect size"
     // (also the sparkly "start here" ring before the first drag). One mesh, one draw call, no per-frame allocation.
     const meterU = { uFill: { value: 0 }, uCol: { value: new THREE.Color(0x6fb8ff) }, uA: { value: 0 } };
-    const meter = E.mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    const meterGeo = own(new THREE.PlaneGeometry(2, 2));
+    const meterMat = own(new THREE.ShaderMaterial({
       uniforms: meterU, transparent: true, depthWrite: false,
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: "uniform float uFill; uniform vec3 uCol; uniform float uA; varying vec2 vUv;\nvoid main(){ vec2 d = vUv - 0.5; float r = length(d) * 2.0; if (r < 0.70 || r > 1.0) discard;\n float a = atan(d.x, -d.y) / 6.2831853 + 0.5; float on = step(a, uFill);\n float line = 1.0 - smoothstep(0.73, 0.76, r) + smoothstep(0.94, 0.97, r);\n vec3 c = mix(mix(vec3(0.93, 0.96, 1.0), uCol, on), vec3(0.11, 0.17, 0.31), line);\n float al = mix(mix(0.55, 1.0, on), 0.85, line) * smoothstep(1.0, 0.985, r) * smoothstep(0.70, 0.715, r);\n gl_FragColor = vec4(c, al * uA); }"
-    }), 0, 0.035, 0);
+    }));
+    const meter = E.mesh(meterGeo, meterMat, 0, 0.035, 0);
     meter.rotation.x = -Math.PI / 2; meter.renderOrder = 3; meter.visible = false; ctx.add(meter);
     // dotted ring where the next ball will sit, drawn at the size that fits (turns green when the rolling ball does)
     const ringCv = document.createElement("canvas"); ringCv.width = ringCv.height = 256;
     { const c = ringCv.getContext("2d"); c.lineCap = "round"; c.setLineDash([20, 27.1]); c.strokeStyle = "#fff"; c.lineWidth = 11; c.beginPath(); c.arc(128, 128, 120, 0, Math.PI * 2); c.stroke(); }
-    const fitMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(ringCv), transparent: true, depthTest: false, depthWrite: false });
+    const fitTex = own(new THREE.CanvasTexture(ringCv));
+    const fitMat = own(new THREE.SpriteMaterial({ map: fitTex, transparent: true, depthTest: false, depthWrite: false }));
     const fitRing = new THREE.Sprite(fitMat); fitRing.renderOrder = 5; fitRing.visible = false; ctx.add(fitRing);
     // green glow around the rolling ball while it fits (its own mesh: the snow material is shared with the stack)
-    const glow = E.mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0x34cf68, transparent: true, opacity: 0.34, depthWrite: false })); glow.visible = false; ctx.add(glow);
+    const glowGeo = own(new THREE.SphereGeometry(1, 20, 14));
+    const glowMat = own(new THREE.MeshBasicMaterial({ color: 0x34cf68, transparent: true, opacity: 0.34, depthWrite: false }));
+    const glow = E.mesh(glowGeo, glowMat); glow.visible = false; ctx.add(glow);
     ctx.add(fx.pts);
+    ctx.add(puffRings.mesh);
+    ctx.add(halo.mesh);
     const sm = new THREE.Group(); sm.position.set(STAND.x, 0, STAND.z); ctx.add(sm);   // the snowman being built
 
-    /* ----- balls ----- */
+    /* ----- balls + joyful squash-stretch spring state (zero per-frame allocs) ----- */
     const ballGeo = G.ball(), ballMat = E.vmat({ sparkle: true });
-    const balls = [];       // stacked: { holder, mesh, r, y }
+    livingFace = makeLivingFace(THREE, E, G, U, sm, ballMat);
+    const balls = [];       // stacked: { holder, mesh, r, y, sqY, sqV }
+    const smWobble = { rx: 0, rxV: 0, rz: 0, rzV: 0, t: 0 };
+    function impulseStack(fromIdx, amp, vel, wx, wz) {
+      const k = (E.reduceMotion || isCalm()) ? 0.38 : 1.0;
+      const n = balls.length;
+      for (let i = 0; i < n; i++) {
+        const dist = fromIdx < 0 ? 0 : Math.abs(i - fromIdx);
+        const w = dist === 0 ? 1.0 : Math.max(0.22, 1.0 / (1.0 + dist * 0.72));
+        balls[i].sqY = Math.max(-0.34, Math.min(0.34, balls[i].sqY + amp * w * k));
+        balls[i].sqV += vel * w * k;
+      }
+      if (!E.reduceMotion) {
+        const wk = isCalm() ? 0.4 : 1.0;
+        if (wx) smWobble.rxV += wx * wk;
+        if (wz) smWobble.rzV += wz * wk;
+      }
+    }
     let cur = null;         // rolling: { holder, mesh, r, ... }
     const ballShadow = E.blobShadow(1); ctx.add(ballShadow); ballShadow.visible = false;
     const target = new THREE.Vector3(), dirS = new THREE.Vector3(0.72, 0, 0.69), axis = new THREE.Vector3(), q = new THREE.Quaternion(), tmpV = new THREE.Vector3();
     const kg = { x: 0, z: 0, r() {} };       // reused walk goal for the kid (no per-frame allocation)
-    let dragging = false, spawnI = 0;
+    let dragging = false, spawnI = 0, fitPop = 0;
     function newBall(x, z, r) {
       const holder = new THREE.Group(), mesh = E.mesh(ballGeo, ballMat); mesh.scale.setScalar(r); mesh.rotation.set(U.rand(0, 6), U.rand(0, 6), 0);
       holder.add(mesh); holder.position.set(x, r * 0.95, z); ctx.add(holder);
       return rolling(holder, mesh, r);
     }
-    function rolling(holder, mesh, r) { return { holder, mesh, r, r0: Math.min(r, R0), busy: false, crunch: 0, packAcc: 0, paintAcc: 0, sprayAcc: 0, lx: null, ly: 0, said: false, warned: false, stackOnArrive: false, moving: false }; }
+    function rolling(holder, mesh, r) { return { holder, mesh, r, r0: Math.min(r, R0), busy: false, crunch: 0, packAcc: 0, paintAcc: 0, sprayAcc: 0, ringAcc: 0, lx: null, ly: 0, said: false, warned: false, stackOnArrive: false, moving: false }; }
     const under = () => balls[balls.length - 1];
 
     /* ----- tiny tween system (driven by ctx.every, so it stops when the game ends) ----- */
@@ -569,7 +855,9 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
       cur.mesh.scale.setScalar(0.01);
       const b = cur; b.busy = true;
       tween(0.4, (k) => b.mesh.scale.setScalar(b.r * Math.max(0.01, easeBack(k)))).then(() => { b.busy = false; rollActions(); });
-      fx.burst(x, 0.3, z, 12, 0xffffff, "puff", 0.7); sfx("pop");
+      fx.burst(x, 0.3, z, 12, 0xffffff, "puff", 0.7);
+      puffRings.emit(x, 0.04, z, 0.22, 0.92, 0.48, 0.68);
+      sfx("pop"); sfxOpt("snowPack");
       ballShadow.visible = true; meter.visible = true; meterU.uA.value = 0;
     }
     function clampField(v) { v.x = U.clamp(v.x, FIELD.x0, FIELD.x1); v.z = U.clamp(v.z, FIELD.z0, FIELD.z1); return v; }
@@ -616,6 +904,14 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
       b.paintAcc += step; if (b.paintAcc > 0.07) { b.paintAcc = 0; paint(b); }
       // snow spray kicked off the back and sides of the rolling ball
       b.sprayAcc += step; if (b.sprayAcc > 0.16 && step > 0.02) { b.sprayAcc = 0; const ux = mx / step, uz = mz / step, side = (Math.random() - 0.5) * 1.6 * b.r; fx.burst(p.x - ux * b.r * 0.75 - uz * side, 0.08, p.z - uz * b.r * 0.75 + ux * side, 2, 0xffffff, "puff", 0.32 + b.r * 0.22); }
+      // plush snow-packing puff rings along the roll path (skipped in E.lite for speed)
+      b.ringAcc += step;
+      const ringGap = isCalm() ? 0.68 : 0.44;
+      if (!E.lite && b.ringAcc > ringGap && step > 0.015) {
+        b.ringAcc = 0;
+        const ux = mx / step, uz = mz / step;
+        puffRings.emit(p.x - ux * b.r * 0.48, 0.032, p.z - uz * b.r * 0.48, b.r * 0.48, b.r * 1.28, 0.52, isCalm() ? 0.38 : 0.52);
+      }
       b.crunch += step; if (b.crunch > 1.15) { b.crunch = 0; sfx("crunch"); }
       // the kid walks behind the ball, pushing it
       dirS.x += (mx / step - dirS.x) * Math.min(1, dt * 7); dirS.z += (mz / step - dirS.z) * Math.min(1, dt * 7); dirS.y = 0; dirS.normalize();
@@ -632,12 +928,17 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     }
     let startGlow = true;
     function perfect(b) {
-      const p = b.holder.position; fx.burst(p.x, 0.25, p.z, 14, 0x7dffa8, "spark", 0.8 + b.r * 0.4); sfx("chime");
+      const p = b.holder.position;
+      fx.burst(p.x, 0.25, p.z, 14, 0x7dffa8, "spark", 0.8 + b.r * 0.4);
+      puffRings.emit(p.x, 0.04, p.z, b.r * 0.65, b.r * 1.65, 0.55, 0.6);
+      fitPop = 1;
+      sfx("chime");
     }
     /** Change the rolling ball's size in place, with a squash so it reads as packing or squishing. */
     function resize(b, r1) {
       const r0 = b.r, p = b.holder.position;
       fx.burst(p.x, p.y, p.z, 18, 0xffffff, "puff", 0.9);
+      puffRings.emit(p.x, 0.04, p.z, r0 * 0.55, Math.max(r0, r1) * 1.58, 0.56, 0.78);
       return tween(0.5, (k) => { const r = r0 + (r1 - r0) * k, s = 1 - Math.sin(Math.PI * k) * 0.3, w = 1 / Math.sqrt(s); b.r = r; b.mesh.scale.setScalar(r); b.holder.scale.set(w, s, w); p.y = r * 0.95 * s; })
         .then(() => { b.holder.scale.set(1, 1, 1); });
     }
@@ -655,18 +956,15 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
       sfx("whoosh");
       await tween(0.6, (k) => { const e = k * k * (3 - 2 * k); p.set(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e + Math.sin(Math.PI * k) * lift, z0 + (z1 - z0) * e); b.mesh.rotation.x += 0.08; });
       sm.add(b.holder); b.holder.position.set(0, y1, 0); ballShadow.visible = false;
-      const ball = { holder: b.holder, mesh: b.mesh, r: b.r, y: y1 }; balls.push(ball); cur = null;
+      const ball = { holder: b.holder, mesh: b.mesh, r: b.r, y: y1, sqY: 0, sqV: 0 }; balls.push(ball); cur = null;
       sfx("bump"); sfx("snowPack"); sfx("combo", balls.length);
-      if (balls.length >= 3) tween(0.14, () => {}).then(() => { if (ctx.alive) sfx("sparkle"); });
+      if (balls.length >= 3) tween(0.14, () => {}).then(() => { if (ctx.alive) { sfxOpt("chime"); sfx("sparkle"); } });
       fx.burst(STAND.x, y1 - b.r * 0.85, STAND.z + 0.2, 16, 0xffffff, "puff", 0.6 + b.r * 0.5);
+      puffRings.emit(STAND.x, y1 - b.r * 0.78, STAND.z, b.r * 0.52, b.r * 1.92, 0.6, 0.84);
+      puffRings.emit(STAND.x, 0.04, STAND.z, STAND_R * 0.62, STAND_R * 1.52, 0.66, 0.58);
       kid.react(balls.length === 1 ? "cheer" : "hop");
       ballChip();
-      const others = balls.slice(0, -1);
-      tween(0.65, (k) => {
-        const s = 1 - 0.24 * Math.exp(-4.5 * k) * Math.cos(k * 13), w = 1 / Math.sqrt(s);
-        ball.holder.scale.set(w, s, w); ball.holder.position.y = ball.y - ball.r * (1 - s);
-        others.forEach((o, i) => { const s2 = 1 - 0.07 * (i + 1) / others.length * Math.exp(-4.5 * k) * Math.cos(k * 13), w2 = 1 / Math.sqrt(s2); o.holder.scale.set(w2, s2, w2); });
-      }).then(() => { balls.forEach((o) => { o.holder.scale.set(1, 1, 1); o.holder.position.y = o.y; }); });
+      impulseStack(balls.length - 1, -0.26, -1.35, 0.14, (balls.length % 2 ? 1 : -1) * 0.24);
       rollCam(false);
       const n = balls.length;
       if (n >= MAX_BALLS) { await ctx.wait(0.8); ctx.banner("Five snowballs! What a tall snowman!", 2600, true); await ctx.wait(1.2); endRoll(); return; }
@@ -681,8 +979,8 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
       const x1 = U.clamp(STAND.x + vx / vd * dd, FIELD.x0, FIELD.x1), z1 = U.clamp(STAND.z + vz / vd * dd, FIELD.z0, FIELD.z1);
       kid.goal = null; kid.speed = 6; kid.walkTo(STAND.x - 0.2, STAND.z + STAND_R + 1.25).then(() => { if (ctx.alive && cur === b) kid.faceTo(Math.atan2(p.x - kid.root.position.x, p.z - kid.root.position.z)); });
       axis.set(z1 - z0, 0, -(x1 - x0)).normalize(); const spin = Math.hypot(x1 - x0, z1 - z0) / b.r / 30;
-      await tween(0.75, (k) => { const e = 1 - (1 - k) * (1 - k); p.x = x0 + (x1 - x0) * e; p.z = z0 + (z1 - z0) * e; p.y = b.r * 0.95 + (k < 0.55 ? Math.sin(Math.PI * k / 0.55) * 0.55 : Math.sin(Math.PI * (k - 0.55) / 0.45) * 0.2); q.setFromAxisAngle(axis, spin * (1 - k)); b.mesh.quaternion.premultiply(q); if (k > 0.54 && k < 0.58) fx.burst(p.x, 0.1, p.z, 6, 0xffffff, "puff", 0.5); });
-      fx.burst(p.x, 0.1, p.z, 8, 0xffffff, "puff", 0.6); sfx("snowPack");
+      await tween(0.75, (k) => { const e = 1 - (1 - k) * (1 - k); p.x = x0 + (x1 - x0) * e; p.z = z0 + (z1 - z0) * e; p.y = b.r * 0.95 + (k < 0.55 ? Math.sin(Math.PI * k / 0.55) * 0.55 : Math.sin(Math.PI * (k - 0.55) / 0.45) * 0.2); q.setFromAxisAngle(axis, spin * (1 - k)); b.mesh.quaternion.premultiply(q); if (k > 0.54 && k < 0.58) { fx.burst(p.x, 0.1, p.z, 6, 0xffffff, "puff", 0.5); puffRings.emit(p.x, 0.04, p.z, b.r * 0.42, b.r * 1.18, 0.42, 0.58); } });
+      fx.burst(p.x, 0.1, p.z, 8, 0xffffff, "puff", 0.6); puffRings.emit(p.x, 0.04, p.z, b.r * 0.45, b.r * 1.35, 0.48, 0.68); sfx("snowPack");
       target.set(p.x, 0, p.z); b.lx = null; b.busy = false; kid.speed = 7.5; rollActions();
     }
     async function squish() {
@@ -696,13 +994,14 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     async function unstack() {
       const old = cur; if (!old || old.busy || phase !== "roll" || !balls.length) return;
       dragging = false; ctx.actions([]); sfx("whoosh");
-      const op = old.holder.position; fx.burst(op.x, op.y, op.z, 14, 0xffffff, "puff", 0.7); E.dispose(old.holder);
+      const op = old.holder.position; fx.burst(op.x, op.y, op.z, 14, 0xffffff, "puff", 0.7); puffRings.emit(op.x, 0.04, op.z, old.r * 0.45, old.r * 1.25, 0.45, 0.6); E.dispose(old.holder);
       const o = balls.pop(), b = rolling(o.holder, o.mesh, o.r); cur = b; b.busy = true; b.said = true;
       const p = b.holder.position, [x1, z1] = SPAWNS[0], y0 = o.y, y1 = b.r * 0.95;
       ctx.add(b.holder); b.holder.scale.set(1, 1, 1); p.set(STAND.x, y0, STAND.z); target.set(x1, 0, z1);
       ballChip(); ballShadow.visible = true; meter.visible = true; meterU.uA.value = 0;
+      if (balls.length) impulseStack(balls.length - 1, 0.14, 0.9, -0.08, 0);
       await tween(0.6, (k) => { const e = k * k * (3 - 2 * k); p.set(STAND.x + (x1 - STAND.x) * e, y0 + (y1 - y0) * e + Math.sin(Math.PI * k) * 1.4, STAND.z + (z1 - STAND.z) * e); b.mesh.rotation.x -= 0.08; });
-      b.busy = false; sfx("snowPack"); rollActions();
+      b.busy = false; sfx("snowPack"); puffRings.emit(x1, 0.04, z1, b.r * 0.45, b.r * 1.32, 0.48, 0.65); rollActions();
       ctx.banner("Took one off! Roll it, or tap the stand to put it back.", 3000, true);
     }
     function endRoll() {
@@ -728,12 +1027,93 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     }
 
     /* ----- per-frame ----- */
-    const scr = new THREE.Vector3(); let ringT = 0, glowT = 0, zoomT = 0, zoomBack = null;
+    const scr = new THREE.Vector3(); let ringT = 0, glowT = 0, zoomT = 0, zoomBack = null, celebSparkT = 0;
+    const placed = {}, meshes = {};
+    const DECO_KEYS = ["eyes", "nose", "mouth", "muffs", "hat", "scarf", "buttons", "arms"];
     ctx.every((dt) => {
+      const calm = isCalm(), rm = !!E.reduceMotion;
       for (let i = tweens.length - 1; i >= 0; i--) { const tw = tweens[i]; tw.t += dt; const k = Math.min(1, tw.t / tw.dur); tw.fn(k); if (k >= 1) { tweens.splice(i, 1); tw.res(); } }
       fx.update(dt);
+      puffRings.update(dt, calm, rm);
+      // update joyful squash-stretch springs on stacked snowballs (zero per-frame allocs)
+      if (balls.length) {
+        const dtC = Math.min(dt, 0.05);
+        smWobble.t += dtC;
+        const assembled = balls.length >= 2 && phase !== "roll";
+        const breathAmp = (assembled && !rm) ? (calm ? 0.008 : 0.015) : 0;
+        const stiff = 165, damp = 10.5;
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+          if (b.sqY !== 0 || b.sqV !== 0) {
+            const acc = -stiff * b.sqY - damp * b.sqV;
+            b.sqV += acc * dtC; b.sqY += b.sqV * dtC;
+            if (Math.abs(b.sqY) < 0.0008 && Math.abs(b.sqV) < 0.004) { b.sqY = 0; b.sqV = 0; }
+          }
+          const breath = breathAmp ? breathAmp * Math.sin(smWobble.t * 2.15 - i * 0.45) : 0;
+          const sy = Math.max(0.62, Math.min(1.42, 1 + b.sqY + breath));
+          const w = 1 / Math.sqrt(sy);
+          b.holder.scale.set(w, sy, w);
+          b.holder.position.y = b.y - b.r * (1 - sy);
+        }
+        if (smWobble.rx !== 0 || smWobble.rxV !== 0 || smWobble.rz !== 0 || smWobble.rzV !== 0) {
+          const ws = 95, wd = 7.8;
+          smWobble.rxV += (-ws * smWobble.rx - wd * smWobble.rxV) * dtC;
+          smWobble.rx += smWobble.rxV * dtC;
+          smWobble.rzV += (-ws * smWobble.rz - wd * smWobble.rzV) * dtC;
+          smWobble.rz += smWobble.rzV * dtC;
+          if (Math.abs(smWobble.rx) < 0.0005 && Math.abs(smWobble.rxV) < 0.003) { smWobble.rx = 0; smWobble.rxV = 0; }
+          if (Math.abs(smWobble.rz) < 0.0005 && Math.abs(smWobble.rzV) < 0.003) { smWobble.rz = 0; smWobble.rzV = 0; }
+          sm.rotation.x = rm ? 0 : Math.max(-0.075, Math.min(0.075, smWobble.rx));
+          sm.rotation.z = rm ? 0 : Math.max(-0.075, Math.min(0.075, smWobble.rz));
+        }
+        // accessories follow torso/head squash offset + spring snap-in
+        const headB = balls[balls.length - 1], bodyB = balls.length >= 2 ? balls[balls.length - 2] : headB;
+        const headDy = headB.holder.position.y - headB.y;
+        const bodyDy = bodyB.holder.position.y - bodyB.y;
+        for (let i = 0; i < DECO_KEYS.length; i++) {
+          const k = DECO_KEYS[i], d = meshes[k];
+          if (!d || d.removing) continue;
+          const fdy = (k === "buttons" || k === "arms") ? bodyDy : k === "scarf" ? (headDy + bodyDy) * 0.5 : headDy;
+          d.mesh.position.y = d.baseY + fdy;
+          if (d.popped && (d.sq !== 0 || d.sqV !== 0)) {
+            const acc = -215 * d.sq - 13.5 * d.sqV;
+            d.sqV += acc * dtC; d.sq += d.sqV * dtC;
+            if (Math.abs(d.sq) < 0.001 && Math.abs(d.sqV) < 0.005) { d.sq = 0; d.sqV = 0; }
+            const sy = Math.max(0.2, 1 + d.sq), w = 1 / Math.sqrt(sy);
+            d.mesh.scale.set(d.s0 * w, d.s0 * sy, d.s0 * w);
+          }
+        }
+        // living blink + warm rosy cheeks when assembled
+        if (assembled && livingFace) {
+          livingFace.ensure(headB, featK(headB.r, REF_HEAD));
+          const hasFace = !!(placed.eyes || placed.nose || placed.mouth);
+          const blushGoal = (phase === "photo" || phase === "done") ? 0.78 : phase === "decorate" ? (hasFace ? 0.6 : 0.36) : 0.24;
+          const headSy = headB.holder.scale.y, headW = headB.holder.scale.x;
+          livingFace.update(dtC, headB, headSy, headW, headDy, !!placed.eyes, blushGoal, calm, rm);
+        }
+        // golden snow-glitter halo behind the snowman
+        const hMid = (stackTop() + STAND_TOP) * 0.5;
+        const hScale = Math.max(4.4, (stackTop() - STAND_TOP) * 2.15 + 2.0);
+        halo.update(dt, E.camera.position, STAND.x, hMid, STAND.z, hScale, Math.max(0.55, maxR() * 0.7), calm, rm);
+        if ((phase === "photo" || phase === "done") && !E.lite && !rm && !calm) {
+          celebSparkT += dt;
+          if (celebSparkT > 0.65) {
+            celebSparkT = 0;
+            const a = Math.random() * 6.283, rr = maxR() * 1.15 + 0.45;
+            fx.burst(STAND.x + Math.cos(a) * rr, hMid + (Math.random() - 0.5) * 1.5, STAND.z + Math.sin(a) * 0.4, 2, 0xffdf7a, "spark", 0.55);
+          }
+        }
+      }
       if (phase === "roll" && cur) {
         if (!cur.busy) rollStep(dt);
+        if (fitPop > 0) {
+          fitPop = Math.max(0, fitPop - dt * 3.8);
+          if (!cur.busy && !rm) {
+            const p0 = Math.sin(Math.PI * fitPop) * 0.14;
+            const sy = 1 + p0, w = 1 / Math.sqrt(sy);
+            cur.holder.scale.set(w, sy, w);
+          }
+        }
         const p = cur.holder.position; ballShadow.position.set(p.x, 0.02, p.z); ballShadow.scale.setScalar(cur.r * 0.95);
         if (!cur.moving && !kid.goal && !cur.busy) { const kp = kid.root.position; kid.faceTo(Math.atan2(p.x - kp.x, p.z - kp.z)); }
         if (hintEl.classList.contains("show")) { scr.set(p.x, p.y + cur.r * 0.2, p.z).project(E.camera); hintEl.style.left = ((scr.x + 1) / 2 * window.innerWidth).toFixed(0) + "px"; hintEl.style.top = Math.min((1 - scr.y) / 2 * window.innerHeight, window.innerHeight - hintEl.offsetHeight * 1.08 - 6).toFixed(0) + "px"; }
@@ -764,7 +1144,6 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     });
 
     /* ----- test hook ----- */
-    const placed = {}, meshes = {};
     const isReqItem = (r) => (r.s === "*" ? !!placed[r.k] : placed[r.k] === r.s);
     const isThemeMatched = () => theme.req.every(isReqItem);
     const isReqOpt = (k, s) => theme.req.some((r) => r.k === k && (r.s === "*" || r.s === s));
@@ -852,10 +1231,10 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
       else if (k === "scarf") { geo = G.scarf(SCARF[s][0], H, B); pos = [0, H.y - H.r * 0.62, 0]; }
       const mesh = E.mesh(geo, mat, pos[0], pos[1], pos[2]); mesh.rotation.z = rotZ; mesh.scale.setScalar(0.001); sm.add(mesh);
       const wy = k === "hat" ? pos[1] + H.r * 0.5 : k === "buttons" || k === "arms" ? B.y + B.r * 0.3 : pos[1];
-      return { mesh, s0, wx: STAND.x, wy, wz: STAND.z + (k === "arms" ? 0 : (k === "buttons" ? B.r : H.r) * 0.9) };
+      return { mesh, s0, baseY: pos[1], sq: 0, sqV: 0, popped: false, removing: false, k, wx: STAND.x, wy, wz: STAND.z + (k === "arms" ? 0 : (k === "buttons" ? B.r : H.r) * 0.9) };
     }
     function removeDeco(k) {
-      const d = meshes[k]; if (!d) return; delete meshes[k];
+      const d = meshes[k]; if (!d) return; delete meshes[k]; d.removing = true;
       tween(0.22, (t) => d.mesh.scale.setScalar(Math.max(0.001, d.s0 * (1 - t)))).then(() => E.dispose(d.mesh));
     }
     /* decorate camera: the whole snowman (and the kid) right of the tray; a tap zooms to the part being dressed,
@@ -887,8 +1266,9 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     };
     function choose(k, s, btn) {
       const opt = CATS.find((c) => c.k === k).opts.find((o) => o.s === s);
+      if (btn) { btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop"); }
       if (placed[k] === s) {      // take it off, get the pick back
-        delete placed[k]; picksLeft++; removeDeco(k); sfx("whoosh"); renderTray(true); return;
+        delete placed[k]; picksLeft++; removeDeco(k); sfx("whoosh"); impulseStack(balls.length - 1, 0.08, 0.55, 0, 0); renderTray(true); return;
       }
       const wasMatched = isThemeMatched();
       if (!placed[k]) {
@@ -901,14 +1281,27 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
       zoomTo(k);
       tween(E.reduceMotion ? 0.01 : 0.25, () => {}).then(() => {     // pop in once the camera is on its way
         if (meshes[k] !== d || !ctx.alive) return;
-        tween(0.38, (t) => d.mesh.scale.setScalar(Math.max(0.001, d.s0 * easeBack(t))));
+        d.popped = true;
+        if (E.reduceMotion) { d.sq = 0; d.sqV = 0; d.mesh.scale.setScalar(d.s0); }
+        else { d.sq = -0.52; d.sqV = 6.8; d.mesh.scale.set(d.s0 * 1.44, d.s0 * 0.48, d.s0 * 1.44); }
+        // joyful squash-stretch reaction on torso/head when each accessory snaps in
+        const topI = balls.length - 1, bodyI = Math.max(0, topI - 1);
+        if (k === "hat") { impulseStack(topI, -0.22, -1.1, 0.08, (Math.random() - 0.5) * 0.24); puffRings.emit(STAND.x, head.y + head.r * 0.72, STAND.z, head.r * 0.35, head.r * 1.35, 0.48, 0.55); sfxOpt("chime"); if (livingFace) livingFace.triggerBlink(false); }
+        else if (k === "nose") { impulseStack(topI, -0.1, -0.6, -0.22, 0); if (livingFace) livingFace.triggerBlink(false); }
+        else if (k === "scarf") { impulseStack(bodyI, -0.14, -0.8, 0, 0.14); impulseStack(topI, 0.08, 0.4, 0, 0); sfxOpt("whoosh"); }
+        else if (k === "buttons") { impulseStack(bodyI, 0.12, 0.75, 0.1, 0); }
+        else if (k === "arms") { impulseStack(bodyI, -0.12, -0.7, 0, 0.18); sfxOpt("whoosh"); }
+        else { impulseStack(topI, -0.12, -0.65, 0, 0.1); if (livingFace && (k === "eyes" || k === "muffs")) livingFace.triggerBlink(false); }
         sfx("pop"); fx.burst(d.wx, d.wy, d.wz, 16, k === "hat" && s === "crown" ? 0xffd34a : 0xffe48a, "spark", 0.9);
         tween(0.12, () => {}).then(() => {
           if (!ctx.alive) return;
           sfx("combo", streak); sfx("sparkle");
           if (!wasMatched && nowMatched) {
             fx.burst(STAND.x, head.y + head.r * 0.4, STAND.z + 0.35, 22, 0xffcf4a, "spark", 1.15);
-            tween(0.16, () => {}).then(() => { if (ctx.alive) { sfx("combo", Math.min(11, streak + 3)); sfx("sparkle"); } });
+            halo.triggerPulse(0.72, 1.55);
+            impulseStack(topI, 0.16, 1.5, 0.14, 0.22);
+            if (livingFace) livingFace.triggerBlink(true);
+            tween(0.16, () => {}).then(() => { if (ctx.alive) { sfxOpt("chime"); sfx("combo", Math.min(11, streak + 3)); sfx("sparkle"); } });
           }
         });
       });
@@ -933,6 +1326,9 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     setPhase("photo"); ctx.actions([]); trayEl.classList.remove("open"); ctx.banner("Say cheese!", 2200, true);
     zoomT = 0; zoomBack = null; E.camSpeed = 3;
     const themeMatched = isThemeMatched();
+    halo.setIntensity(themeMatched ? 0.84 : 0.72);
+    halo.triggerPulse(0.35, 1.4);
+    impulseStack(balls.length - 1, 0.14, 1.2, 0.1, 0.16);
     const hatS = placed.hat || "none", name = themeMatched ? theme.name : U.pick(NAMES[hatS] || NAMES.none), KID_PX = STAND.x + STAND_R + 0.55, KID_PZ = STAND.z + 0.9;
     let atSpot = false, cheered = false;
     kid.speed = 3.4; kidTo(KID_PX, KID_PZ).then(() => { if (ctx.alive) { atSpot = true; kid.faceTo(0); } });
@@ -950,6 +1346,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     faceCam(); kid.react("cheer"); sfx("cheer");
     await ctx.wait(0.45);
     // snap: render once and copy the canvas right away (works without preserveDrawingBuffer)
+    if (livingFace) livingFace.setForceOpen(true);
     let photo = "";
     try {
       E.renderer.render(E.scene, E.camera);
@@ -957,7 +1354,10 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
       c2.getContext("2d").drawImage(src, Math.round((src.width - side) / 2), Math.round((src.height - side) / 2 - src.height * 0.02), side, side, 0, 0, 440, 440);
       photo = c2.toDataURL("image/jpeg", 0.86);
     } catch (e) { photo = ""; }
-    flashEl.classList.remove("go"); void flashEl.offsetWidth; flashEl.classList.add("go"); sfx("pop"); sfx("ding"); sfx("sparkle");
+    if (livingFace) { livingFace.setForceOpen(false); livingFace.triggerBlink(true); }
+    halo.triggerPulse(0.42, 1.1);
+    fx.burst(STAND.x, head.y + head.r * 0.4, STAND.z + 0.35, 22, 0xffdf7a, "spark", 1.1);
+    flashEl.classList.remove("go"); void flashEl.offsetWidth; flashEl.classList.add("go"); sfx("pop"); sfx("ding"); sfxOpt("chime"); sfx("sparkle");
     await ctx.wait(0.7);
     const pname = (ctx.player && ctx.player.name) || "you";
     const nDeco = used();
@@ -986,6 +1386,8 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     photoEl.remove();
     if (kidHidden) kid.root.visible = true;
     setPhase("done");
+    halo.setIntensity(themeMatched ? 0.86 : 0.68);
+    impulseStack(balls.length - 1, 0.12, 0.9, 0.05, 0.1);
     // results: the snowman stays the hero. Frame snowman + kid left of the results card (core keeps our camera).
     {
       const W = window.innerWidth, Hh = window.innerHeight, hatH = placed.hat ? head.r * (placed.hat === "beanie" ? 0.5 : 1.3) : 0.15;
