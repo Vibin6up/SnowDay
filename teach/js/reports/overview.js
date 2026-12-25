@@ -28,6 +28,14 @@ export function Overview({ a, o, safe, levels, showLevels, clear }) {
     const { b, was, none, change, tiles } = countTiles(d, daysIn(d.range));
     return html`<${About} a=${a} o=${o} data=${d} /><div class="rp-tiles">${tiles}<${Tile} label="Active students" none=${none} change=${b && change(d.students_active, b.students_active, (n) => than(n, "", was), true)} sub=${`on ${plural(d.days_active, "day")}`}>${d.students_active}<small> of ${d.students}</small></${Tile}></div>
       <${Days} a=${a} o=${o} safe=${safe} levels=${levels} clear=${clear} />
+      <section class="card rp-card rp-quicklinks" aria-label="Next steps for this class">
+        <div class="rp-title"><div><h2>Plan your next 2 minutes</h2><p class="small">Jump to grouped practice, individualized next steps, or family notes.</p></div></div>
+        <div class="row">
+          <a class="btn" href=${write({ ...a, view: "groups", sort: "" })}>Small groups</a>
+          <a class="btn" href=${write({ ...a, view: "diff", sort: "" })}>Differentiation</a>
+          <a class="btn" href=${write({ ...a, view: "digest", sort: "" })}>Family notes</a>
+        </div>
+      </section>
       <${Worst} a=${a} o=${o} q=${q} safe=${safe} levels=${levels} clear=${clear} />
       <div class="rp-two"><${Rates} title="By subject" rows=${d.by_subject.map((r) => ({ ...r, name: SUBJECT[r.subject] }))} />
         ${safe ? null : levels ? html`<${Rates} title="By question level" rows=${d.by_level.map((r) => ({ ...r, name: "Level " + r.level_name }))} students />`

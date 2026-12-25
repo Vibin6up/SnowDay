@@ -1,6 +1,6 @@
 /* The reports of one class: which view, the filter bar, printing and files. Fetched when "Reports" is opened for the first time. */
 import { useEffect, useMemo, useState } from "../vendor/hooks.js";
-import { S, oops, showNames, toast, useS } from "../state.js";
+import { S, api, didIt, oops, showNames, toast, useS } from "../state.js";
 import { isSample } from "../backend.js";
 import { Button, Icon, Menu, html, lazy } from "../ui.js";
 import { filtered, range, query, turn, useAddress, write, NO_FILTERS } from "./address.js";
@@ -8,7 +8,46 @@ import { Frame, codeOf, forget, full, saveFile, short, span, useReport } from ".
 import { FilterBar, inWords } from "./filters.js";
 
 const VIEWS = { class: ["Class overview", lazy(() => import("./overview.js").then((m) => m.Overview))], skills: ["Skills by day", lazy(() => import("./skills.js").then((m) => m.SkillsView))],
-  map: ["Mastery map", lazy(() => import("./map.js").then((m) => m.MapView))], students: ["Students", lazy(() => import("./students.js").then((m) => m.StudentsView))], student: ["Student report", lazy(() => import("./student.js").then((m) => m.StudentView))] };
+  map: ["Mastery map", lazy(() => import("./map.js").then((m) => m.MapView))], students: ["Students", lazy(() => import("./students.js").then((m) => m.StudentsView))],
+  groups: ["Small groups", lazy(() => import("./groups.js").then((m) => m.GroupsView))], diff: ["Differentiation", lazy(() => import("./differentiation.js").then((m) => m.DifferentiationView))],
+  digest: ["Family notes", lazy(() => import("./digest.js").then((m) => m.DigestTab))], student: ["Student report", lazy(() => import("./student.js").then((m) => m.StudentView))] };
+const TABS = ["class", "skills", "map", "students", "groups", "diff", "digest"];
+
+/** Builds the inverse PATCH body for one child or class settings snapshot so 1-tap changes have Undo. */
+function inverseBody(prev, body) {
+  const out = {};
+  if (body.skills) {
+    out.skills = {};
+    for (const k of Object.keys(body.skills)) out.skills[k] = (prev.skills && prev.skills[k]) || "auto";
+  }
+  if (body.extra) {
+    out.extra = {};
+    for (const k of Object.keys(body.extra)) out.extra[k] = (prev.extra && prev.extra[k]) != null ? prev.extra[k] : null;
+  }
+  if (body.set) {
+    out.set = {};
+    for (const k of Object.keys(body.set)) out.set[k] = (prev.settings && prev.settings[k]) ? prev.settings[k].value : null;
+  }
+  return out;
+}
+
+async function applyToStudents(cid, studentIds, body, said) {
+  const ids = [...new Set((studentIds || []).filter(Boolean))];
+  if (!ids.length) return false;
+  const before = await Promise.all(ids.map((sid) => api.child(cid, sid)));
+  await Promise.all(ids.map((sid) => api.changeChild(cid, sid, body)));
+  didIt(said, async () => {
+    await Promise.all(ids.map((sid, i) => api.changeChild(cid, sid, inverseBody(before[i], body))));
+  });
+  return true;
+}
+
+async function applyToClass(cid, body, said) {
+  const before = await api.classSettings(cid);
+  await api.setAll(cid, body);
+  didIt(said, async () => { await api.setAll(cid, inverseBody(before, body)); });
+  return true;
+}
 const FILES = [["class_skills", "Skills of the class"], ["class_days", "Days of the class"], ["students", "Every student"], ["student_skills", "Every student by skill"], ["student_days", "Every student by day"]];
 
 /* What the projector view takes out of the address: picked students, question levels, whose report was open. It comes back with the names. */
@@ -43,11 +82,32 @@ function Real({ room }) {
     if (one) more.students = a.sid;
     try { await saveFile(a.cid, query(a, o.today, { safe, one, more })); toast("The file is saved. It holds student records: keep it where only you can open it."); } catch (e) { oops(e); }
   };
+  const canEdit = room && room.my_role !== "viewer" && room.status === "active";
+  const onSetFocus = canEdit ? async (g, scope = "students") => {
+    const body = { skills: { [g.skill]: "focus" } };
+    try {
+      if (scope === "class") return await applyToClass(a.cid, body, `Set ${g.name} as Focus for the whole class.`);
+      const ids = Array.isArray(g.students) ? g.students.map((x) => x.id) : [];
+      if (!ids.length) return false;
+      return await applyToStudents(a.cid, ids, body, `Set ${g.name} as Focus for ${ids.length} ${ids.length === 1 ? "student" : "students"}.`);
+    } catch (e) { oops(e); return false; }
+  } : undefined;
+  const onDiffAction = canEdit ? async (payload) => {
+    if (!payload || !payload.body) return false;
+    try {
+      if (payload.scope === "child" || payload.scope === "students") {
+        const ids = payload.studentIds && payload.studentIds.length ? payload.studentIds : (payload.studentId ? [payload.studentId] : []);
+        if (!ids.length) return false;
+        return await applyToStudents(a.cid, ids, payload.body, `${payload.label} applied to ${ids.length} ${ids.length === 1 ? "student" : "students"}.`);
+      }
+      return false; // never silently apply a differentiation action to the whole class
+    } catch (e) { oops(e); return false; }
+  } : undefined;
   const files = FILES.filter(([id]) => (safe ? /^class/.test(id) : one ? /^student_/.test(id) : true));
   const closed = safe && a.view === "students";
   return html`<section class=${"reports" + (safe ? " safe" : "") + " v-" + a.view} aria-label="Reports">
     ${o && !closed && html`<header class="rp-paper"><h1>${one ? who || "Student report" : room.name}</h1><p><b>${VIEWS[a.view][0]}</b>${one ? ` · ${room.name}` : ""} · ${span(...range(a, o.today))}</p><p>${inWords(a, o, { safe, levels: one || levels })}</p><p>Snow Day · printed ${full(o.today)}${safe ? "" : " · student records, for school use only"}</p></header>`}
-    <div class="rp-head"><nav class="rp-views" aria-label="Reports">${["class", "skills", "map", "students"].map((v) => html`<a key=${v} href=${write({ ...a, view: v, sort: "" })} aria-current=${a.view === v || one && v === "students" ? "page" : null}>${VIEWS[v][0]}</a>`)}</nav>
+    <div class="rp-head"><nav class="rp-views" aria-label="Reports">${TABS.map((v) => html`<a key=${v} href=${write({ ...a, view: v, sort: "" })} aria-current=${a.view === v || one && v === "students" ? "page" : null}>${VIEWS[v][0]}</a>`)}</nav>
       <span class="grow"></span>
       ${!one && !safe && html`<${Button} kind="quiet" icon="lock" aria-pressed=${String(levels)} cls=${levels ? "on" : ""} onClick=${() => setLevels(!levels)}>${levels ? "Hide levels" : "Question levels"}</${Button}>`}
       ${(!one || a.big) && html`<${Button} kind="quiet" icon=${safe ? "eyeoff" : "big"} aria-pressed=${String(safe)} cls=${safe ? "on" : ""} disabled=${s.hide} title=${s.hide ? "On, because names are hidden" : "No names and no question levels"} onClick=${() => { setLevels(false); turn({ big: !a.big }); }}>Projector view</${Button}>`}
@@ -56,7 +116,7 @@ function Real({ room }) {
         <${Button} kind="main" onClick=${async () => { if (a.big) turn({ big: false }, true); if (S.hide) await showNames(); }}>${s.hide ? "Show names" : "Turn projector view off"}</${Button}></section>`
       : html`<${Frame} of=${options} tall=${520}>${() => html`<${FilterBar} a=${a} options=${o} safe=${safe} />
         ${safe && html`<p class="rp-safe"><${Icon} n="eyeoff" s="18" />Safe to project: no names, no question levels, and no line or total of fewer than ${o.rules.few_students} students.${put && (put.students.length || put.levels.length) ? " The filters for students and question levels rest meanwhile." : ""}</p>`}
-        <${View} key=${a.view + a.sid + safe} a=${a} o=${o} room=${room} safe=${safe} levels=${levels && !safe} showLevels=${() => setLevels(true)} clear=${clear} />`}</${Frame}>`}</section>`;
+        <${View} key=${a.view + a.sid + safe} a=${a} o=${o} room=${room} safe=${safe} levels=${levels && !safe} showLevels=${() => setLevels(true)} clear=${clear} onSetFocus=${onSetFocus} onAction=${onDiffAction} />`}</${Frame}>`}</section>`;
 }
 
 /** What the numbers are about, in one line, with whatever is not whole about them. */
