@@ -3154,6 +3154,42 @@
    "source_hash": "a6649e600299acb9",
    "slot": "eyes"
   },
+  "ear_phones": {
+   "class": "ear_item",
+   "version": 3,
+   "contract": "1.4.0",
+   "title": "Headphones",
+   "file": "ear_phones.glb",
+   "bytes": 21828,
+   "gzip": 9125,
+   "sha256": "520442ed1d58b8c54fea55478f3202703f3dbf5bdba0f144ab8ba6f8b4623fe8",
+   "tris": [
+    564,
+    240,
+    60
+   ],
+   "verts": [
+    394,
+    196,
+    48
+   ],
+   "lo": [
+    -0.2843,
+    -0.0006,
+    -0.0904
+   ],
+   "hi": [
+    0.2843,
+    0.463,
+    0.0558
+   ],
+   "sockets": [],
+   "shapes": [],
+   "source": "art/hats/ear_phones.py",
+   "source_hash": "86c9497d272382d7",
+   "slot": "ears",
+   "fit": "band"
+  },
   "ear_phones.cap": {
    "class": "ear_item",
    "version": 3,
@@ -3190,42 +3226,6 @@
    "slot": "ears",
    "fit": "band",
    "variant": "cap"
-  },
-  "ear_phones": {
-   "class": "ear_item",
-   "version": 3,
-   "contract": "1.4.0",
-   "title": "Headphones",
-   "file": "ear_phones.glb",
-   "bytes": 21828,
-   "gzip": 9125,
-   "sha256": "520442ed1d58b8c54fea55478f3202703f3dbf5bdba0f144ab8ba6f8b4623fe8",
-   "tris": [
-    564,
-    240,
-    60
-   ],
-   "verts": [
-    394,
-    196,
-    48
-   ],
-   "lo": [
-    -0.2843,
-    -0.0006,
-    -0.0904
-   ],
-   "hi": [
-    0.2843,
-    0.463,
-    0.0558
-   ],
-   "sockets": [],
-   "shapes": [],
-   "source": "art/hats/ear_phones.py",
-   "source_hash": "86c9497d272382d7",
-   "slot": "ears",
-   "fit": "band"
   },
   "hair_braids.band": {
    "class": "hair",
@@ -5827,32 +5827,226 @@
    "source_hash": "ab4657990cd38a41",
    "slot": "back"
   },
+  "pet_bear": {
+   "class": "pet",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Polar Cub companion pet",
+   "file": "pet_bear.glb",
+   "bytes": 68524,
+   "gzip": 34088,
+   "sha256": "c5c6163e0c6928411480775994bf2aff7f0b9808b59097f47630850674b94e9c",
+   "tris": [
+    2200,
+    918,
+    236
+   ],
+   "verts": [
+    1381,
+    649,
+    186
+   ],
+   "lo": [
+    -0.255,
+    0.0015,
+    -0.3472
+   ],
+   "hi": [
+    0.2552,
+    0.8408,
+    0.424
+   ],
+   "sockets": [
+    "back",
+    "collar",
+    "mouth",
+    "perch"
+   ],
+   "shapes": [],
+   "source": "art/pets/pet_bear.py",
+   "source_hash": "7ec2130821618b62"
+  },
+  "pet_bunny": {
+   "class": "pet",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Snow Bunny companion pet",
+   "file": "pet_bunny.glb",
+   "bytes": 67060,
+   "gzip": 34777,
+   "sha256": "4b3184004a70806f339cfc340881d63f04cd2447de1c8a9599715f9da90ca178",
+   "tris": [
+    2110,
+    954,
+    230
+   ],
+   "verts": [
+    1320,
+    658,
+    182
+   ],
+   "lo": [
+    -0.2157,
+    0.0019,
+    -0.3342
+   ],
+   "hi": [
+    0.2157,
+    1.0069,
+    0.314
+   ],
+   "sockets": [
+    "back",
+    "collar",
+    "mouth",
+    "perch"
+   ],
+   "shapes": [],
+   "source": "art/pets/pet_bunny.py",
+   "source_hash": "2007d83724d7719b"
+  },
+  "pet_cardinal": {
+   "class": "pet",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Winter Bird companion pet",
+   "file": "pet_cardinal.glb",
+   "bytes": 57640,
+   "gzip": 29889,
+   "sha256": "427a0a203de73c106dfae2c4aae7648e04f7d5a1072f9c2fb8a9c6f275a187a8",
+   "tris": [
+    1790,
+    778,
+    260
+   ],
+   "verts": [
+    1108,
+    527,
+    195
+   ],
+   "lo": [
+    -0.3925,
+    0.0,
+    -0.4456
+   ],
+   "hi": [
+    0.3917,
+    0.7424,
+    0.3297
+   ],
+   "sockets": [
+    "collar",
+    "mouth",
+    "perch"
+   ],
+   "shapes": [],
+   "source": "art/pets/pet_cardinal.py",
+   "source_hash": "d46100db5fda1e85"
+  },
+  "pet_cat": {
+   "class": "pet",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Snow Kitty companion pet",
+   "file": "pet_cat.glb",
+   "bytes": 63616,
+   "gzip": 33559,
+   "sha256": "4eac8f79ee31cc12d3c61e798739fceebfe04618f10f24ae4ce8838b6688d139",
+   "tris": [
+    2024,
+    894,
+    228
+   ],
+   "verts": [
+    1262,
+    602,
+    169
+   ],
+   "lo": [
+    -0.2412,
+    0.0012,
+    -0.3793
+   ],
+   "hi": [
+    0.241,
+    0.8272,
+    0.398
+   ],
+   "sockets": [
+    "back",
+    "collar",
+    "mouth",
+    "perch"
+   ],
+   "shapes": [],
+   "source": "art/pets/pet_cat.py",
+   "source_hash": "e6c549f12cba51f8"
+  },
+  "pet_dog": {
+   "class": "pet",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Cozy Puppy companion pet",
+   "file": "pet_dog.glb",
+   "bytes": 64584,
+   "gzip": 33485,
+   "sha256": "fe2727c2779351965c925919899c3c425b34b88dd263ec088167f17170945a3d",
+   "tris": [
+    2034,
+    906,
+    224
+   ],
+   "verts": [
+    1277,
+    625,
+    174
+   ],
+   "lo": [
+    -0.2786,
+    0.0012,
+    -0.4358
+   ],
+   "hi": [
+    0.2791,
+    0.7522,
+    0.446
+   ],
+   "sockets": [
+    "back",
+    "collar",
+    "mouth",
+    "perch"
+   ],
+   "shapes": [],
+   "source": "art/pets/pet_dog.py",
+   "source_hash": "ee914adf0b388bf9"
+  },
   "pet_fox": {
    "class": "pet",
    "version": 1,
    "contract": "1.4.0",
    "title": "Winter Fox companion pet",
    "file": "pet_fox.glb",
-   "bytes": 66892,
-   "gzip": 35301,
-   "sha256": "72db81e9a434db561e1f5c29df8e16f6921a24b8a70d299304725c613bf25f09",
+   "bytes": 66840,
+   "gzip": 34999,
+   "sha256": "16e9cb2a5631cd837484806b7548b01d9493da584f61e3d31d4802be99e9c84d",
    "tris": [
     2143,
-    952,
+    950,
     242
    ],
    "verts": [
-    1318,
-    640,
+    1317,
+    639,
     181
    ],
    "lo": [
     -0.2569,
-    0.0019,
-    -0.5982
+    0.0018,
+    -0.5981
    ],
    "hi": [
-    0.2558,
+    0.2573,
     0.9007,
     0.478
    ],
@@ -5864,7 +6058,7 @@
    ],
    "shapes": [],
    "source": "art/pets/pet_fox.py",
-   "source_hash": "fc3dc9a8096e8d1e"
+   "source_hash": "487b1233877c9bdf"
   },
   "pet_husky": {
    "class": "pet",
@@ -5980,6 +6174,122 @@
    "shapes": [],
    "source": "art/pets/pet_penguin.py",
    "source_hash": "96367dc61353a3c4"
+  },
+  "pet_reindeer": {
+   "class": "pet",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Mini Rudolph Reindeer companion pet",
+   "file": "pet_reindeer.glb",
+   "bytes": 70616,
+   "gzip": 36011,
+   "sha256": "3d712b472bbd9af67f62172d1cf6ca2c06554e88aabed3b16caa3114571ccf84",
+   "tris": [
+    2286,
+    984,
+    292
+   ],
+   "verts": [
+    1391,
+    661,
+    204
+   ],
+   "lo": [
+    -0.2691,
+    0.001,
+    -0.3426
+   ],
+   "hi": [
+    0.2707,
+    0.9851,
+    0.503
+   ],
+   "sockets": [
+    "back",
+    "collar",
+    "mouth",
+    "perch"
+   ],
+   "shapes": [],
+   "source": "art/pets/pet_reindeer.py",
+   "source_hash": "9a9df9ae07139630"
+  },
+  "pet_snowman": {
+   "class": "pet",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Mini Snowman companion pet",
+   "file": "pet_snowman.glb",
+   "bytes": 68904,
+   "gzip": 33408,
+   "sha256": "c68ecf70b13b961393790f3def40d2e8759983206688c043a5ad00a3e94bd489",
+   "tris": [
+    2095,
+    972,
+    280
+   ],
+   "verts": [
+    1331,
+    698,
+    209
+   ],
+   "lo": [
+    -0.4545,
+    0.0032,
+    -0.2493
+   ],
+   "hi": [
+    0.4534,
+    0.8761,
+    0.3668
+   ],
+   "sockets": [
+    "collar",
+    "mouth",
+    "perch"
+   ],
+   "shapes": [],
+   "source": "art/pets/pet_snowman.py",
+   "source_hash": "e14e2557d24621fc"
+  },
+  "pet_yeti": {
+   "class": "pet",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Baby Yeti companion pet",
+   "file": "pet_yeti.glb",
+   "bytes": 66100,
+   "gzip": 33421,
+   "sha256": "74c6663c35d58e6d4e37aea1c8ad8975a0b0a657456875de15cff2366e1355ed",
+   "tris": [
+    2086,
+    939,
+    248
+   ],
+   "verts": [
+    1298,
+    643,
+    178
+   ],
+   "lo": [
+    -0.4655,
+    0.0015,
+    -0.2613
+   ],
+   "hi": [
+    0.4655,
+    0.9269,
+    0.284
+   ],
+   "sockets": [
+    "back",
+    "collar",
+    "mouth",
+    "perch"
+   ],
+   "shapes": [],
+   "source": "art/pets/pet_yeti.py",
+   "source_hash": "17eddca05ca1c08f"
   },
   "prop_bench": {
    "class": "prop_small",
@@ -6967,10 +7277,10 @@
   }
  },
  "totals": {
-  "files": 84,
-  "bytes": 3961892,
-  "gzip": 1712127,
-  "tris_lod0": 100429,
+  "files": 92,
+  "bytes": 4488884,
+  "gzip": 1980463,
+  "tris_lod0": 117054,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656

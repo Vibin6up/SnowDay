@@ -1283,6 +1283,18 @@
       this.idlePulse = 0;
       this.allowChirp = opts.allowChirp !== false;
       this.nextChirpT = U.rand(10, 22);
+      this.life = null;
+      this.lifePose = null;
+      this._lifeAppliedOnBody = false;
+      this._lifeCtx = {
+        ownerX: 0,
+        ownerZ: 0,
+        ownerFacing: 0,
+        ownerSpeed: 0,
+        ownerMoving: false,
+        petX: 0,
+        petZ: 0
+      };
 
       this.setSpecies(species, opts.variant, this.gender);
       if (opts.parent !== null) (opts.parent || E.scene).add(this.root);
@@ -1299,6 +1311,7 @@
       this.reactAnim = null;
       this.extra = 0;
       this.nextChirpT = U.rand(10, 22);
+      if (this.life && typeof this.life.setSpecies === "function") this.life.setSpecies(sp);
       this.applyTransform(0, 1, 0, 0, 0, 0, 0, 0, 1);
 
       if (sp === "none") {
@@ -1405,6 +1418,11 @@
 
       const wantMove = moving ? U.clamp((isMoving ? spd : Math.max(velMag, dist * 3)) / 4.3, 0.25, 1.8) : 0;
       this.moveMix += (wantMove - this.moveMix) * Math.min(1, dt * 9);
+      this._lifeCtx.ownerX = targetX || 0;
+      this._lifeCtx.ownerZ = targetZ || 0;
+      this._lifeCtx.ownerFacing = tf;
+      this._lifeCtx.ownerSpeed = spd;
+      this._lifeCtx.ownerMoving = !!isMoving;
       this._tickChirp(dt);
       this._tick(dt, this.moveMix, Math.max(spd, velMag), true);
     }
@@ -1436,6 +1454,11 @@
         this.idleTimer -= dt;
         if (this.idleTimer <= 0) { this.idlePulse = 0.001; this.idleTimer = U.rand(2.4, 5.2); }
       }
+      this._lifeCtx.ownerX = this.root.position.x;
+      this._lifeCtx.ownerZ = this.root.position.z;
+      this._lifeCtx.ownerFacing = this.facing;
+      this._lifeCtx.ownerSpeed = 0;
+      this._lifeCtx.ownerMoving = false;
       this._tickChirp(dt);
       this._tick(dt, this.moveMix, 0, false);
     }
@@ -1472,7 +1495,67 @@
       }
       const rm = E.reduceMotion ? 0.25 : 1;
       SPECS[this.species].anim(this, dt, move, spd, following, rm);
+      this._lifeAppliedOnBody = false;
+      if (!this._noKit && SD.PetLife && typeof SD.PetLife.create === "function") {
+        if (!this.life) this.life = SD.PetLife.create({ species: this.species });
+        this._lifeCtx.petX = this.root.position.x;
+        this._lifeCtx.petZ = this.root.position.z;
+        this.lifePose = this.life.update(dt, this._lifeCtx);
+        if (this.lifePose && !this.act) {
+          this.applyLifePose(this.lifePose);
+        }
+      }
       if (!this._noKit && SD.KitWorld && SD.KitWorld.updatePet) SD.KitWorld.updatePet(this, dt);
+    }
+
+    /** Apply SD.PetLife pose & species-matched quirk channels onto the pet rig (zero allocations). */
+    applyLifePose(pose) {
+      if (!pose || this.species === "none") return;
+      const spec = SPECS[this.species];
+      if (!spec) return;
+      const rm = E.reduceMotion ? 0.25 : 1;
+      const isQuirk = pose.state === "quirk";
+      const isIdleAccent = isQuirk || pose.state === "peek" || pose.state === "rest" || pose.state === "curious" || pose.state === "greet_peer" || pose.state === "celebrate";
+      if (!isIdleAccent) return;
+
+      const bY = (typeof pose.bounceY === "number" && Number.isFinite(pose.bounceY)) ? pose.bounceY : 0;
+      const bPitch = (typeof pose.bodyPitch === "number" && Number.isFinite(pose.bodyPitch)) ? pose.bodyPitch : 0;
+      const hYaw = (typeof pose.headYaw === "number" && Number.isFinite(pose.headYaw)) ? pose.headYaw : 0;
+      const hPitch = (typeof pose.headPitch === "number" && Number.isFinite(pose.headPitch)) ? pose.headPitch : 0;
+      const tZ = (typeof pose.tiltZ === "number" && Number.isFinite(pose.tiltZ)) ? pose.tiltZ : 0;
+      const sY = (typeof pose.spinY === "number" && Number.isFinite(pose.spinY)) ? pose.spinY : 0;
+      const wFlap = (typeof pose.wingFlap === "number" && Number.isFinite(pose.wingFlap)) ? pose.wingFlap : 0;
+      const ePerk = (typeof pose.earPerk === "number" && Number.isFinite(pose.earPerk)) ? pose.earPerk : 0;
+      const pLift = (typeof pose.pawLift === "number" && Number.isFinite(pose.pawLift)) ? pose.pawLift : 0;
+      const tSweep = (typeof pose.tailSweep === "number" && Number.isFinite(pose.tailSweep)) ? pose.tailSweep : 0;
+      const scX = (typeof pose.scaleX === "number" && Number.isFinite(pose.scaleX)) ? pose.scaleX : 1;
+      const scY = (typeof pose.scaleY === "number" && Number.isFinite(pose.scaleY)) ? pose.scaleY : 1;
+
+      this.body.position.y += bY * rm;
+      this.body.rotation.x += (bPitch + hPitch * 0.35 - (spec.flying ? 0 : pLift * 0.08)) * rm;
+      this.body.rotation.y += (sY + hYaw * 0.55) * rm;
+      this.body.rotation.z += (tZ + ePerk * 0.05) * rm;
+
+      const sxMul = U.clamp(1 + (scX - 1) * rm, 0.75, 1.3);
+      const syMul = U.clamp(1 + (scY - 1) * rm + ePerk * 0.03 * rm, 0.75, 1.3);
+      this.body.scale.x *= sxMul;
+      this.body.scale.y *= syMul;
+      this.body.scale.z *= sxMul;
+
+      if (spec.flying || this.species === "penguin") {
+        const fl = U.clamp(1 - wFlap * 0.55 * rm, 0.25, 1.25);
+        this.partPivot.scale.y = U.clamp(this.partPivot.scale.y * fl, 0.14, 1.45);
+        this.partPivot.rotation.x += (wFlap * Math.sin(this.t * 16) * 0.35 - wFlap * 0.28) * rm;
+        this.partPivot.rotation.y += tSweep * 0.32 * rm;
+      } else if (this.species === "yeti" || this.species === "snowman") {
+        this.partPivot.rotation.x += (-pLift * 0.72) * rm;
+        this.partPivot.rotation.z += (Math.sin(this.t * 12) * pLift * 0.34 + tSweep * 0.25) * rm;
+      } else {
+        this.partPivot.rotation.y += tSweep * 0.68 * rm;
+        this.partPivot.rotation.z += (tSweep * 0.26 + ePerk * 0.12) * rm;
+        this.partPivot.rotation.x += (pLift * 0.24) * rm;
+      }
+      this._lifeAppliedOnBody = true;
     }
 
     applyTransform(y, sq, rx, ry, rz, prx, pry, prz, partSy) {
