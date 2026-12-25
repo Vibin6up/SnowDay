@@ -358,6 +358,16 @@
   var _openOpts = null;
   var _playingMelodyId = null;
   var _melodyStopTimer = null;
+  var _lastGameId = null;
+  var _resultObserver = null;
+  var _observedResultEl = null;
+
+  var RESULT_SHORTCUT_MAP = Object.freeze({
+    fishing: Object.freeze({ kind: "fish", icon: "🐟", label: "Fish Book" }),
+    snowman: Object.freeze({ kind: "creations", icon: "🎨", label: "My Creations" }),
+    bakery: Object.freeze({ kind: "creations", icon: "🎨", label: "My Creations" }),
+    studio: Object.freeze({ kind: "creations", icon: "🎨", label: "My Creations" })
+  });
 
   function escHtml(s) {
     if (SD.U && typeof SD.U.esc === "function") return SD.U.esc(s);
@@ -1440,6 +1450,9 @@
       ".kb-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:4px;}" +
       ".kb-foot-note{margin:0;font-size:.82rem;color:#415b8c;font-weight:700;}" +
       ".kb-done-btn{min-height:44px;min-width:118px;padding:10px 22px;border-radius:999px;border:2.5px solid #1d2b4f;background:#1f7a48;color:#fff;font:800 .95rem/1 var(--display,'Fredoka',system-ui,sans-serif);cursor:pointer;box-shadow:0 3px 0 #145230;}" +
+      ".kb-res-shortcut{min-height:44px;min-width:44px;margin:10px auto 0 !important;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 18px;border:2.5px solid #1d2b4f;box-shadow:0 3px 0 rgba(29,43,79,.22);}" +
+      ".kb-res-shortcut[hidden]{display:none !important;}" +
+      ".kb-res-shortcut:focus-visible{outline:3px solid #2b7de9;outline-offset:2px;}" +
       ".kb-reduce-motion .kb-tab,.kb-reduce-motion .kb-fish-card,.kb-reduce-motion .kb-prog-fill{transition:none;}" +
       "@media (max-width:700px){.kb-fish-top,.kb-fish-grid,.kb-creations-grid,.kb-empty-grid{grid-template-columns:1fr;}.kb-steps-row{grid-template-columns:1fr;}.kb-step-arrow{display:none;}}" +
       "@media (prefers-reduced-motion:reduce){.kb-tab,.kb-fish-card,.kb-prog-fill{transition:none;}}";
@@ -1787,7 +1800,15 @@
     if (opts && typeof opts.filter === "string") _creationsFilter = opts.filter;
     if (opts && typeof opts.fishId === "string" && FISH_BY_ID[opts.fishId]) _selectedFishId = opts.fishId;
 
-    if (SD.WinterPlaces && typeof SD.WinterPlaces.close === "function") SD.WinterPlaces.close();
+    if (SD.WinterPlaces && typeof SD.WinterPlaces.close === "function") {
+      try { SD.WinterPlaces.close(); } catch (e) {}
+    }
+    if (SD.SessionLoop && typeof SD.SessionLoop.close === "function") {
+      try { SD.SessionLoop.close(); } catch (e) {}
+    }
+    if (SD.ComfortPanel && typeof SD.ComfortPanel.close === "function") {
+      try { SD.ComfortPanel.close(); } catch (e) {}
+    }
     if (SD.AAAUI) {
       if (typeof SD.AAAUI.closeEmotes === "function") SD.AAAUI.closeEmotes();
       if (typeof SD.AAAUI.closeJournal === "function") SD.AAAUI.closeJournal();
@@ -1868,17 +1889,167 @@
     return _activeTab;
   };
 
+  /* =========================================================================
+   * 9) Non-Invasive Post-Game Keepsake Shortcut (#results / #resultCard)
+   *    Shows ONLY when results screen is visible after fishing/snowman/bakery/studio;
+   *    NEVER during gameplay, NEVER mutates #hud, cleans up immediately on hide/next game.
+   * ========================================================================= */
+  function findResultScreen() {
+    if (!doc || typeof doc.getElementById !== "function") return null;
+    return doc.getElementById("results") || doc.getElementById("resultCard") || null;
+  }
+
+  function findResultHost(screen) {
+    if (!screen) return null;
+    var goBtn = doc && typeof doc.getElementById === "function" ? doc.getElementById("resGo") : null;
+    if (goBtn && goBtn.parentNode) return goBtn.parentNode;
+    if (typeof screen.querySelector === "function") {
+      var card = screen.querySelector(".results-card");
+      if (card) return card;
+    }
+    return screen;
+  }
+
+  function isResultVisible(screen) {
+    if (!screen || screen.hidden) return false;
+    if (screen.style && screen.style.display === "none") return false;
+    if (screen.classList && typeof screen.classList.contains === "function" && screen.classList.contains("hidden")) {
+      return false;
+    }
+    return true;
+  }
+
+  function isGameplayActive() {
+    return !!(SD.Games && typeof SD.Games.running === "function" && SD.Games.running());
+  }
+
+  function hideResultShortcut() {
+    if (!doc || typeof doc.getElementById !== "function") return false;
+    var btn = doc.getElementById("kbResultShortcutBtn");
+    if (!btn) return false;
+    btn.hidden = true;
+    if (btn.parentNode && typeof btn.parentNode.removeChild === "function") {
+      btn.parentNode.removeChild(btn);
+    } else if (typeof btn.remove === "function") {
+      btn.remove();
+    }
+    return true;
+  }
+
+  function syncResultShortcut(gameId) {
+    if (typeof gameId === "string" && gameId) _lastGameId = gameId;
+    var screen = findResultScreen();
+    if (!screen || !isResultVisible(screen) || isGameplayActive()) {
+      hideResultShortcut();
+      return false;
+    }
+    var activeId = (typeof gameId === "string" && gameId) ? gameId : _lastGameId;
+    var spec = activeId && Object.prototype.hasOwnProperty.call(RESULT_SHORTCUT_MAP, activeId)
+      ? RESULT_SHORTCUT_MAP[activeId]
+      : null;
+    if (!spec) {
+      hideResultShortcut();
+      return false;
+    }
+    var host = findResultHost(screen);
+    if (!host || !doc || typeof doc.createElement !== "function") return false;
+
+    ensureStyles();
+    var btn = doc.getElementById("kbResultShortcutBtn");
+    if (!btn) {
+      btn = doc.createElement("button");
+      btn.type = "button";
+      btn.id = "kbResultShortcutBtn";
+      btn.className = "btn white small kb-res-shortcut";
+    }
+    btn.hidden = false;
+    btn.setAttribute("data-game", activeId);
+    btn.setAttribute("data-keepsake-shortcut", spec.kind);
+    btn.setAttribute("aria-label", "Open " + spec.label);
+    btn.innerHTML = '<span aria-hidden="true">' + spec.icon + '</span><span>' + escHtml(spec.label) + '</span>';
+    btn.onclick = function () {
+      playTap();
+      if (spec.kind === "fish") {
+        KB.openFishBook({ trigger: btn });
+      } else {
+        KB.openCreations({ filter: "all", trigger: btn });
+      }
+    };
+    if (btn.parentNode !== host && typeof host.appendChild === "function") {
+      host.appendChild(btn);
+    }
+    return true;
+  }
+
+  function wrapShowResultsMethod(methodName) {
+    if (!SD.UI || typeof SD.UI[methodName] !== "function" || SD.UI[methodName]._keepsakeBooksWrapped) return;
+    var orig = SD.UI[methodName];
+    var wrapped = function (r) {
+      var res = orig.apply(this, arguments);
+      var gid = (r && typeof r.gameId === "string" && r.gameId) ? r.gameId : _lastGameId;
+      syncResultShortcut(gid);
+      if (res && typeof res.then === "function") {
+        res.then(hideResultShortcut, hideResultShortcut);
+      }
+      return res;
+    };
+    wrapped._keepsakeBooksWrapped = true;
+    SD.UI[methodName] = wrapped;
+  }
+
+  function wireResultShortcut() {
+    if (SD.Games && typeof SD.Games.start === "function" && !SD.Games.start._keepsakeBooksWrapped) {
+      var origStart = SD.Games.start;
+      var wrappedStart = function (id) {
+        _lastGameId = typeof id === "string" ? id : null;
+        hideResultShortcut();
+        return origStart.apply(this, arguments);
+      };
+      wrappedStart._keepsakeBooksWrapped = true;
+      SD.Games.start = wrappedStart;
+    }
+
+    wrapShowResultsMethod("showResults");
+    wrapShowResultsMethod("showResult");
+
+    var screen = findResultScreen();
+    if (screen && typeof global.MutationObserver === "function" && _observedResultEl !== screen) {
+      if (_resultObserver && typeof _resultObserver.disconnect === "function") {
+        try { _resultObserver.disconnect(); } catch (e) {}
+      }
+      _observedResultEl = screen;
+      try {
+        _resultObserver = new global.MutationObserver(function () {
+          if (!isResultVisible(screen) || isGameplayActive()) {
+            hideResultShortcut();
+          } else if (_lastGameId && Object.prototype.hasOwnProperty.call(RESULT_SHORTCUT_MAP, _lastGameId)) {
+            syncResultShortcut(_lastGameId);
+          }
+        });
+        _resultObserver.observe(screen, { attributes: true, attributeFilter: ["hidden", "class", "style"] });
+      } catch (e) {
+        _resultObserver = null;
+      }
+    }
+  }
+
+  KB.syncResultShortcut = syncResultShortcut;
+  KB.hideResultShortcut = hideResultShortcut;
+  KB.wireResultShortcut = wireResultShortcut;
+
   /* Non-invasive UI.hideAll wrap (zero edits to ui.js) so screen switches close the book cleanly */
   function wireHideAll() {
     if (SD.UI && typeof SD.UI.hideAll === "function" && !SD.UI.hideAll._keepsakeBooksWrapped) {
       var origHideAll = SD.UI.hideAll;
       var wrappedHideAll = function () {
         KB.close();
+        hideResultShortcut();
         return origHideAll.apply(this, arguments);
       };
       wrappedHideAll._keepsakeBooksWrapped = true;
       SD.UI.hideAll = wrappedHideAll;
     }
+    wireResultShortcut();
   }
 
   if (doc) {

@@ -642,6 +642,10 @@
       }
     }
 
+    if (SD.Captions && typeof SD.Captions.show === "function") {
+      try { SD.Captions.show("star", "✨ Star bonus claimed!"); } catch (e) {}
+    }
+
     if (_modalOpen) {
       playCheer();
       renderModal();
@@ -753,6 +757,10 @@
       if (coinsPaid > 0 && SD.UI && typeof SD.UI.setCoins === "function" && p) {
         try { SD.UI.setCoins(p.coins, true); } catch (e) {}
       }
+    }
+
+    if (SD.Captions && typeof SD.Captions.show === "function") {
+      try { SD.Captions.show("star", "✨ Star bonus claimed!"); } catch (e) {}
     }
 
     if (_modalOpen) {
@@ -923,8 +931,10 @@
       ".sl-metric-ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:21px;background:#eef6ff;border:2px solid rgba(29,43,79,.14);flex:none;}" +
       ".sl-metric-val{margin:0;font:800 1.28rem/1.08 var(--display,'Fredoka',system-ui,sans-serif);color:#1d2b4f;}" +
       ".sl-metric-lbl{margin:1px 0 0;font-size:.8rem;font-weight:700;color:#3b5482;}" +
-      ".sl-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}" +
-      ".sl-panel{padding:10px 12px;border-radius:16px;background:#fff;border:2.5px solid rgba(29,43,79,.18);box-shadow:0 3px 0 rgba(29,43,79,.1);display:flex;flex-direction:column;gap:5px;}" +
+      ".sl-grid,.sl-bonus-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;}" +
+      ".sl-panel{padding:10px 12px;border-radius:16px;background:#fff;border:2.5px solid rgba(29,43,79,.18);box-shadow:0 3px 0 rgba(29,43,79,.1);display:flex;flex-direction:column;gap:5px;box-sizing:border-box;}" +
+      ".sl-bonus-grid>.sl-panel{display:flex;flex-direction:column;height:100%;}" +
+      ".sl-panel>.sl-btn-row{margin-top:auto;padding-top:4px;}" +
       ".sl-panel-wide{grid-column:1 / -1;}" +
       ".sl-panel-warm{background:linear-gradient(135deg,#fffcf0 0%,#fef3c7 100%);border-color:#c27803;}" +
       ".sl-panel-ready{background:linear-gradient(135deg,#ecfdf5 0%,#fef9c3 100%);border-color:#1f7a48;}" +
@@ -1133,7 +1143,7 @@
       '    </div>' +
       '  </div>' +
       '</div>' +
-      '<div class="sl-grid">' +
+      '<div class="sl-grid sl-bonus-grid">' +
       '  <section class="sl-panel' + (db.claimed || db.ready ? ' sl-panel-warm' : '') + '" aria-label="Daily First-Game Bonus">' +
       '    <h3><span>✨ ' + escHtml(db.headline) + '</span>' + dailyPill + '</h3>' +
       '    <p class="sl-note">' + escHtml(db.detail) + '</p>' +
@@ -1316,6 +1326,12 @@
 
     if (SD.WinterPlaces && typeof SD.WinterPlaces.close === "function") {
       try { SD.WinterPlaces.close(); } catch (e) {}
+    }
+    if (SD.KeepsakeBooks && typeof SD.KeepsakeBooks.close === "function") {
+      try { SD.KeepsakeBooks.close(); } catch (e) {}
+    }
+    if (SD.ComfortPanel && typeof SD.ComfortPanel.close === "function") {
+      try { SD.ComfortPanel.close(); } catch (e) {}
     }
     if (SD.AAAUI) {
       if (typeof SD.AAAUI.closeEmotes === "function") SD.AAAUI.closeEmotes();
