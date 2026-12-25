@@ -363,3 +363,139 @@ test("setReduceMotion and setCalm flatten flicker, embers, steam bursts, and wav
 
   cozy.dispose();
 });
+
+test("enriched hearth glow channels & applyHearth stay bounded, zero-alloc, and steady in reduceMotion/calm", () => {
+  const LC = loadLodgeCozy();
+  const cozy = LC.create();
+
+  const s0 = cozy.sampleFire(0);
+  const glowVals = [];
+  const emberVals = [];
+  for (let i = 0; i <= 120; i++) {
+    const s = cozy.sampleFire(i * 0.15);
+    assert.equal(s, s0, "sampleFire must keep reusing the same object");
+    assert.ok(Number.isFinite(s.hearthGlow) && s.hearthGlow >= 0.28 && s.hearthGlow <= 0.46);
+    assert.ok(Number.isFinite(s.emberGlow) && s.emberGlow >= 0.36 && s.emberGlow <= 0.58);
+    assert.ok(Number.isFinite(s.sparkEnergy) && s.sparkEnergy >= 0 && s.sparkEnergy <= 1);
+    glowVals.push(s.hearthGlow);
+    emberVals.push(s.emberGlow);
+  }
+  assert.ok(Math.max(...glowVals) - Math.min(...glowVals) > 0.04, "hearthGlow should breathe gently");
+  assert.ok(Math.max(...emberVals) - Math.min(...emberVals) > 0.06, "emberGlow should breathe gently");
+
+  // applyHearth updates light intensity, warm amber RGB, and halo opacities without allocations.
+  let rgb = null;
+  const targets = {
+    fireLight: { intensity: 0, color: { setRGB(r, g, b) { rgb = [r, g, b]; } } },
+    hearthHalo: { material: { opacity: 0 } },
+    flickerHalos: { material: { opacity: 0 } }
+  };
+  const s = cozy.sampleFire(2.2);
+  assert.equal(cozy.applyHearth(targets, s), true);
+  assert.equal(targets.fireLight.intensity, s.intensity);
+  assert.equal(targets.hearthHalo.material.opacity, s.hearthGlow);
+  assert.equal(targets.flickerHalos.material.opacity, s.emberGlow);
+  assert.ok(rgb && rgb[0] === 1.0 && rgb[1] >= 0.44 && rgb[1] <= 0.66 && rgb[2] >= 0.14 && rgb[2] <= 0.30);
+
+  // Under reduceMotion and calm, hearthGlow/emberGlow hold steady and sparkEnergy flattens to 0.
+  for (const mode of ["reduceMotion", "calm"]) {
+    cozy.setReduceMotion(mode === "reduceMotion");
+    cozy.setCalm(mode === "calm");
+    const st0 = cozy.sampleFire(0);
+    const hg0 = st0.hearthGlow;
+    const eg0 = st0.emberGlow;
+    assert.equal(st0.sparkEnergy, 0);
+    for (let t = 0.5; t <= 8; t += 0.75) {
+      const stN = cozy.sampleFire(t);
+      assert.equal(stN.hearthGlow, hg0);
+      assert.equal(stN.emberGlow, eg0);
+      assert.equal(stN.sparkEnergy, 0);
+    }
+  }
+});
+
+test("rising fireplace spark ring buffer wraps cleanly, reuses pool/stats, and respects reduceMotion/calm", () => {
+  const LC = loadLodgeCozy();
+  const cozy = LC.create({ sparkCapacity: 5, sparkEmitInterval: 10 });
+  const sparks = cozy.getSparks();
+  assert.equal(sparks.length, 5);
+
+  const st0 = cozy.getSparkStats();
+  assert.equal(st0.capacity, 5);
+  assert.equal(st0.head, 0);
+  assert.equal(st0.wrapCount, 0);
+
+  for (let i = 0; i < 7; i++) {
+    assert.equal(cozy.emitSpark(), true);
+  }
+  const st1 = cozy.getSparkStats();
+  assert.equal(st1, st0, "getSparkStats must reuse the exact same object");
+  assert.equal(cozy.getSparks(), sparks, "getSparks must reuse the pool array");
+  assert.equal(st1.emittedCount, 7);
+  assert.equal(st1.wrapCount, 2);
+  assert.equal(st1.activeCount, 5);
+
+  // Track a single spark rising, glowing, and fading cleanly.
+  cozy.reset();
+  assert.equal(cozy.emitSpark(), true);
+  const sp = cozy.getSparks()[0];
+  const y0 = sp.baseY;
+  cozy.step(sp.life * 0.25);
+  assert.ok(sp.y > y0, "spark must rise upward");
+  assert.ok(sp.alpha > 0.4, "spark should glow brightly early in life");
+  assert.ok(sp.heat > 0.5 && sp.heat <= 1);
+
+  cozy.step(sp.life * 0.85);
+  assert.equal(sp.active, false);
+  assert.equal(sp.alpha, 0);
+
+  // Suppressed immediately in reduceMotion & calm.
+  cozy.emitSpark();
+  cozy.step(0.1);
+  assert.equal(cozy.getSparkStats().activeCount, 1);
+
+  cozy.setReduceMotion(true);
+  assert.equal(cozy.getSparkStats().activeCount, 0);
+  assert.equal(cozy.getSparkStats().suppressed, true);
+  assert.equal(cozy.emitSpark(), false);
+
+  cozy.setReduceMotion(false);
+  cozy.setCalm(true);
+  assert.equal(cozy.getSparkStats().suppressed, true);
+  assert.equal(cozy.emitSpark(), false);
+
+  cozy.setCalm(false);
+  assert.equal(cozy.emitSpark(), true);
+  cozy.dispose();
+});
+
+test("lodge.js wires all 12 parlor pets to staggered SD.PetLife controllers and gates Pixar rides behind ?kit=1", () => {
+  const lodgeSrc = fs.readFileSync(path.join(ROOT, "js/core/lodge.js"), "utf8");
+  assert.match(lodgeSrc, /SD\.PetLife\.create\(\{\s*species:\s*slot\.id,\s*seed:\s*seed\s*\}\)/);
+  assert.match(lodgeSrc, /SD\.KitWorld\.applyPetPose/);
+  assert.match(lodgeSrc, /SD\.Kit\s*&&\s*SD\.Kit\.enabled\s*&&\s*SD\.KitLandmarks\s*&&\s*typeof\s+SD\.KitLandmarks\.buildRide\s*===\s*"function"/);
+  assert.match(lodgeSrc, /SD\.KitLandmarks\.buildRide\(kind,\s*opts\)/);
+  assert.match(lodgeSrc, /SD\.KitLandmarks\.releaseObject\(holder\)/);
+  assert.match(lodgeSrc, /SD\.LodgeCozy\.applyHearth/);
+
+  // Verify 12 Pet Parlor spots and independent staggered seeds across all 12 species.
+  const petLifeSrc = fs.readFileSync(path.join(ROOT, "js/core/pet_life.js"), "utf8");
+  const win = { SD: {} };
+  win.window = win;
+  vm.createContext(win);
+  vm.runInContext(petLifeSrc, win);
+  const PL = win.SD.PetLife;
+  const species = Object.keys(PL.SPECIES_QUIRKS);
+  assert.equal(species.length, 12);
+
+  const ctrls = species.map((sp, idx) => PL.create({ species: sp, seed: (idx + 1) * 2.399963229728653 }));
+  const seenQuirks = new Set();
+  const ctx = { ownerX: 14, ownerZ: 0, ownerFacing: 0, ownerSpeed: 0, ownerMoving: false, petX: 14, petZ: 0 };
+  for (let step = 0; step < 360; step++) {
+    for (let i = 0; i < ctrls.length; i++) {
+      const p = ctrls[i].update(0.05, ctx);
+      if (p.state === PL.STATES.QUIRK && p.quirkName) seenQuirks.add(species[i] + ":" + p.quirkName);
+    }
+  }
+  assert.ok(seenQuirks.size >= 12, `expected all 12 species to perform quirks, got ${seenQuirks.size}`);
+});

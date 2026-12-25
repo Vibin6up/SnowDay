@@ -6,18 +6,25 @@ window.SD = window.SD || {};
   "use strict";
 
   const DEFAULT_CAPACITY = 24;
+  const DEFAULT_SPARK_CAPACITY = 16;
   const DEFAULT_BASE_INTENSITY = 3.1;
   const DEFAULT_INTENSITY_AMP = 0.42;
   const DEFAULT_STEADY_WARMTH = 0.86;
   const DEFAULT_STEADY_EMBER = 0.35;
+  const DEFAULT_STEADY_HEARTH_GLOW = 0.36;
+  const DEFAULT_STEADY_EMBER_GLOW = 0.45;
   const DEFAULT_EMIT_INTERVAL = 0.28;
-  const DEFAULT_MAX_ALPHA = 0.34;
+  const DEFAULT_SPARK_INTERVAL = 0.24;
+  const DEFAULT_MAX_ALPHA = 0.36;
   const DEFAULT_PROX_RADIUS = 4.2;
   const DEFAULT_ENTRY_COOLDOWN = 45;
   const DEFAULT_PROX_COOLDOWN = 24;
   const DEFAULT_GLOBAL_COOLDOWN = 8;
   const DEFAULT_WAVE_DURATION = 2.0;
   const DEFAULT_SEED = 0x5a7f31c9;
+
+  // Default fireplace firebox center aligned with lodge.js stone hearth.
+  const DEFAULT_HEARTH = Object.freeze({ x: -5.2, y: 0.72, z: -9.48 });
 
   // Anchors aligned with lodge.js side-table and mantel cocoa mugs (overridable via opts.mugs).
   const DEFAULT_MUGS = Object.freeze([
@@ -88,6 +95,56 @@ window.SD = window.SD || {};
     };
   }
 
+  function makeSpark(index) {
+    return {
+      active: false,
+      index: index,
+      age: 0,
+      life: 1,
+      x: 0,
+      y: 0,
+      z: 0,
+      baseX: 0,
+      baseY: 0,
+      baseZ: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      swirlPhase: 0,
+      swirlAmp: 0,
+      size: 0,
+      heat: 0,
+      alpha: 0
+    };
+  }
+
+  function applyHearthSample(targets, sample) {
+    if (!targets || typeof targets !== "object" || !sample || typeof sample !== "object") return false;
+    const intensity = finiteOr(sample.intensity, DEFAULT_BASE_INTENSITY);
+    const hueShift = finiteOr(sample.hueShift, 0);
+    const hearthGlow = finiteOr(sample.hearthGlow, DEFAULT_STEADY_HEARTH_GLOW);
+    const emberGlow = finiteOr(sample.emberGlow, DEFAULT_STEADY_EMBER_GLOW);
+
+    const light = targets.fireLight;
+    if (light) {
+      light.intensity = intensity;
+      if (light.color && typeof light.color.setRGB === "function") {
+        // Warm amber-orange fire tint modulated subtly by hueShift (zero allocations).
+        const r = 1.0;
+        const g = clamp(0.54 + hueShift * 1.65, 0.44, 0.66);
+        const b = clamp(0.21 + hueShift * 0.95, 0.14, 0.30);
+        light.color.setRGB(r, g, b);
+      }
+    }
+    if (targets.hearthHalo && targets.hearthHalo.material) {
+      targets.hearthHalo.material.opacity = hearthGlow;
+    }
+    if (targets.flickerHalos && targets.flickerHalos.material) {
+      targets.flickerHalos.material.opacity = emberGlow;
+    }
+    return true;
+  }
+
   function create(opts) {
     const cfg = opts && typeof opts === "object" ? opts : {};
 
@@ -99,9 +156,14 @@ window.SD = window.SD || {};
     const steadyEmberPulse = clamp(finiteOr(cfg.steadyEmberPulse, DEFAULT_STEADY_EMBER), 0, 1);
 
     const capacity = clamp(Math.floor(finiteOr(cfg.capacity, DEFAULT_CAPACITY)), 1, 128);
+    const sparkCapacity = clamp(Math.floor(finiteOr(cfg.sparkCapacity, DEFAULT_SPARK_CAPACITY)), 1, 64);
     const emitInterval = Math.max(0.05, finiteOr(cfg.emitInterval, DEFAULT_EMIT_INTERVAL));
+    const sparkEmitInterval = Math.max(0.05, finiteOr(cfg.sparkEmitInterval, DEFAULT_SPARK_INTERVAL));
     const maxAlpha = clamp(finiteOr(cfg.maxAlpha, DEFAULT_MAX_ALPHA), 0.01, 1);
     const mugs = sanitizeMugs(cfg.mugs);
+    const hearthX = finiteOr(cfg.hearthPos && cfg.hearthPos.x, DEFAULT_HEARTH.x);
+    const hearthY = finiteOr(cfg.hearthPos && cfg.hearthPos.y, DEFAULT_HEARTH.y);
+    const hearthZ = finiteOr(cfg.hearthPos && cfg.hearthPos.z, DEFAULT_HEARTH.z);
 
     const keeperX = finiteOr(cfg.keeperPos && cfg.keeperPos.x, 0.4);
     const keeperZ = finiteOr(cfg.keeperPos && cfg.keeperPos.z, -3.2);
@@ -128,11 +190,23 @@ window.SD = window.SD || {};
       intensity: baseIntensity,
       hueShift: 0,
       warmth: steadyWarmth,
-      emberPulse: steadyEmberPulse
+      emberPulse: steadyEmberPulse,
+      hearthGlow: DEFAULT_STEADY_HEARTH_GLOW,
+      emberGlow: DEFAULT_STEADY_EMBER_GLOW,
+      sparkEnergy: 0
     };
 
     const steamStats = {
       capacity: capacity,
+      head: 0,
+      activeCount: 0,
+      emittedCount: 0,
+      wrapCount: 0,
+      suppressed: reduceMotion || calm
+    };
+
+    const sparkStats = {
+      capacity: sparkCapacity,
       head: 0,
       activeCount: 0,
       emittedCount: 0,
@@ -156,12 +230,21 @@ window.SD = window.SD || {};
     const puffs = new Array(capacity);
     for (let i = 0; i < capacity; i++) puffs[i] = makePuff(i);
 
+    // Fixed-capacity ring buffer for rising fireplace hearth sparks.
+    const sparks = new Array(sparkCapacity);
+    for (let i = 0; i < sparkCapacity; i++) sparks[i] = makeSpark(i);
+
     let head = 0;
     let activeCount = 0;
     let emittedCount = 0;
     let wrapCount = 0;
     let emitAccum = 0;
     let nextMugIdx = 0;
+    let sparkHead = 0;
+    let sparkActiveCount = 0;
+    let sparkEmittedCount = 0;
+    let sparkWrapCount = 0;
+    let sparkEmitAccum = 0;
     let rngState = initialSeed;
 
     // Keeper greeting/wave scheduler state.
@@ -202,6 +285,19 @@ window.SD = window.SD || {};
       }
       activeCount = 0;
       emitAccum = 0;
+    }
+
+    function clearSparks() {
+      for (let i = 0; i < sparkCapacity; i++) {
+        const sp = sparks[i];
+        sp.active = false;
+        sp.age = 0;
+        sp.alpha = 0;
+        sp.size = 0;
+        sp.heat = 0;
+      }
+      sparkActiveCount = 0;
+      sparkEmitAccum = 0;
     }
 
     function writeMatrix(i, x, y, z, s) {
@@ -247,27 +343,74 @@ window.SD = window.SD || {};
       return steamStats;
     }
 
+    function fillSparkStats() {
+      sparkStats.capacity = sparkCapacity;
+      sparkStats.head = sparkHead;
+      sparkStats.activeCount = sparkActiveCount;
+      sparkStats.emittedCount = sparkEmittedCount;
+      sparkStats.wrapCount = sparkWrapCount;
+      sparkStats.suppressed = isSteady();
+      return sparkStats;
+    }
+
     function sampleFire(t) {
       if (disposed || isSteady()) {
         fireSample.intensity = baseIntensity;
         fireSample.hueShift = 0;
         fireSample.warmth = steadyWarmth;
         fireSample.emberPulse = steadyEmberPulse;
+        fireSample.hearthGlow = DEFAULT_STEADY_HEARTH_GLOW;
+        fireSample.emberGlow = DEFAULT_STEADY_EMBER_GLOW;
+        fireSample.sparkEnergy = 0;
         return fireSample;
       }
       const time = finiteOr(t, 0);
       // Gentle multi-harmonic amber hearth curve (non-strobing, cozy frequencies).
+      const breath = Math.sin(time * 0.85 + 0.4);
       const waveA = Math.sin(time * 2.15 + 0.3);
       const waveB = Math.sin(time * 4.85 + 1.4);
       const waveC = Math.cos(time * 7.6 + 0.7);
       const emberWave = 0.5 + 0.5 * Math.sin(time * 1.4 + 0.6 * Math.sin(time * 0.62));
-      const combined = 0.52 * waveA + 0.30 * waveB + 0.18 * waveC;
+      const combined = 0.48 * waveA + 0.28 * waveB + 0.16 * waveC + 0.08 * breath;
 
       fireSample.intensity = clamp(baseIntensity + intensityAmp * combined, minIntensity, maxIntensity);
-      fireSample.hueShift = clamp(0.032 * (0.6 * waveA + 0.4 * waveC), -0.045, 0.045);
-      fireSample.warmth = clamp(0.84 + 0.10 * (0.65 * waveA + 0.35 * waveB), 0.72, 0.98);
-      fireSample.emberPulse = clamp(0.28 + 0.60 * emberWave + 0.12 * (0.5 + 0.5 * waveB), 0, 1);
+      fireSample.hueShift = clamp(0.032 * (0.55 * waveA + 0.35 * waveC + 0.10 * breath), -0.045, 0.045);
+      fireSample.warmth = clamp(0.85 + 0.095 * (0.55 * waveA + 0.30 * waveB + 0.15 * breath), 0.72, 0.98);
+      fireSample.emberPulse = clamp(0.28 + 0.58 * emberWave + 0.14 * (0.5 + 0.5 * waveB), 0, 1);
+      fireSample.hearthGlow = clamp(0.355 + 0.052 * (0.60 * waveA + 0.25 * waveB + 0.15 * breath) + 0.025 * fireSample.emberPulse, 0.28, 0.46);
+      fireSample.emberGlow = clamp(0.43 + 0.075 * fireSample.emberPulse + 0.045 * waveA, 0.36, 0.58);
+      fireSample.sparkEnergy = clamp(0.55 + 0.35 * fireSample.emberPulse + 0.10 * (0.5 + 0.5 * waveC), 0, 1);
       return fireSample;
+    }
+
+    function emitSpark() {
+      if (disposed || isSteady()) return false;
+      const slot = sparks[sparkHead];
+      const wasActive = slot.active;
+      if (sparkEmittedCount >= sparkCapacity) sparkWrapCount++;
+
+      slot.active = true;
+      slot.age = 0;
+      slot.life = 1.45 + nextRand() * 1.15;
+      slot.baseX = hearthX + (nextRand() - 0.5) * 0.68;
+      slot.baseY = hearthY + nextRand() * 0.22;
+      slot.baseZ = hearthZ + (nextRand() - 0.5) * 0.24;
+      slot.x = slot.baseX;
+      slot.y = slot.baseY;
+      slot.z = slot.baseZ;
+      slot.vx = (nextRand() - 0.5) * 0.14;
+      slot.vy = 0.75 + nextRand() * 0.55;
+      slot.vz = (nextRand() - 0.5) * 0.08;
+      slot.swirlPhase = nextRand() * Math.PI * 2;
+      slot.swirlAmp = 0.06 + nextRand() * 0.08;
+      slot.size = 0.028 + nextRand() * 0.026;
+      slot.heat = 0.75 + nextRand() * 0.25;
+      slot.alpha = 0;
+
+      if (!wasActive) sparkActiveCount++;
+      sparkEmittedCount++;
+      sparkHead = (sparkHead + 1) % sparkCapacity;
+      return true;
     }
 
     function emitSteam(mugIndex) {
@@ -285,20 +428,20 @@ window.SD = window.SD || {};
 
       slot.active = true;
       slot.age = 0;
-      slot.life = 1.85 + nextRand() * 0.85;
-      slot.baseX = mug.x + (nextRand() - 0.5) * 0.045;
-      slot.baseY = mug.y + nextRand() * 0.02;
-      slot.baseZ = mug.z + (nextRand() - 0.5) * 0.045;
+      slot.life = 2.0 + nextRand() * 0.9;
+      slot.baseX = mug.x + (nextRand() - 0.5) * 0.048;
+      slot.baseY = mug.y + nextRand() * 0.022;
+      slot.baseZ = mug.z + (nextRand() - 0.5) * 0.048;
       slot.x = slot.baseX;
       slot.y = slot.baseY;
       slot.z = slot.baseZ;
-      slot.vx = (nextRand() - 0.5) * 0.035;
-      slot.vy = 0.24 + nextRand() * 0.10;
-      slot.vz = (nextRand() - 0.5) * 0.035;
+      slot.vx = (nextRand() - 0.5) * 0.036;
+      slot.vy = 0.25 + nextRand() * 0.11;
+      slot.vz = (nextRand() - 0.5) * 0.036;
       slot.driftPhase = nextRand() * Math.PI * 2;
-      slot.driftAmp = 0.035 + nextRand() * 0.03;
-      slot.startScale = 0.032 + nextRand() * 0.014;
-      slot.endScale = 0.12 + nextRand() * 0.045;
+      slot.driftAmp = 0.04 + nextRand() * 0.034;
+      slot.startScale = 0.034 + nextRand() * 0.015;
+      slot.endScale = 0.128 + nextRand() * 0.048;
       slot.scale = slot.startScale;
       slot.alpha = 0;
       slot.mugIndex = idx;
@@ -312,8 +455,9 @@ window.SD = window.SD || {};
     function step(dt) {
       if (disposed) return fillSteamStats();
       if (isSteady()) {
-        if (activeCount > 0 || emitAccum > 0) {
+        if (activeCount > 0 || emitAccum > 0 || sparkActiveCount > 0 || sparkEmitAccum > 0) {
           clearPuffs();
+          clearSparks();
           syncMesh();
         }
         return fillSteamStats();
@@ -321,7 +465,7 @@ window.SD = window.SD || {};
 
       const delta = clamp(finiteOr(dt, 0), 0, 10);
 
-      // Update active puffs in place (zero alloc).
+      // Update active steam puffs in place (zero alloc).
       let alive = 0;
       for (let i = 0; i < capacity; i++) {
         const p = puffs[i];
@@ -347,7 +491,7 @@ window.SD = window.SD || {};
       }
       activeCount = alive;
 
-      // Spawn periodic gentle puffs (capped per step to prevent burst spikes on large dt).
+      // Spawn periodic gentle cocoa steam puffs (capped per step to prevent burst spikes on large dt).
       emitAccum += delta;
       let spawned = 0;
       while (emitAccum >= emitInterval && spawned < capacity) {
@@ -357,6 +501,40 @@ window.SD = window.SD || {};
       }
       if (emitAccum >= emitInterval) emitAccum = emitAccum % emitInterval;
 
+      // Update rising fireplace sparks in place (zero alloc).
+      let sparksAlive = 0;
+      for (let i = 0; i < sparkCapacity; i++) {
+        const sp = sparks[i];
+        if (!sp.active) continue;
+        sp.age += delta;
+        if (sp.age >= sp.life) {
+          sp.active = false;
+          sp.alpha = 0;
+          sp.size = 0;
+          sp.heat = 0;
+          continue;
+        }
+        const u = sp.age / sp.life;
+        sp.x = sp.baseX + sp.vx * sp.age + Math.sin(u * 6.8 + sp.swirlPhase) * sp.swirlAmp * (0.35 + u);
+        sp.y = sp.baseY + sp.vy * sp.age;
+        sp.z = sp.baseZ + sp.vz * sp.age + Math.cos(u * 5.6 + sp.swirlPhase) * sp.swirlAmp * 0.6 * (0.35 + u);
+        sp.heat = clamp(1 - u * 0.72, 0.15, 1);
+        const fadeIn = u < 0.12 ? u / 0.12 : 1;
+        const fadeOut = 1 - u;
+        sp.alpha = clamp(fadeIn * fadeOut * 0.88, 0, 1);
+        sparksAlive++;
+      }
+      sparkActiveCount = sparksAlive;
+
+      sparkEmitAccum += delta;
+      let sparksSpawned = 0;
+      while (sparkEmitAccum >= sparkEmitInterval && sparksSpawned < sparkCapacity) {
+        sparkEmitAccum -= sparkEmitInterval;
+        emitSpark();
+        sparksSpawned++;
+      }
+      if (sparkEmitAccum >= sparkEmitInterval) sparkEmitAccum = sparkEmitAccum % sparkEmitInterval;
+
       syncMesh();
       return fillSteamStats();
     }
@@ -364,6 +542,7 @@ window.SD = window.SD || {};
     function applySteadyChange() {
       if (isSteady()) {
         clearPuffs();
+        clearSparks();
         waveEndsAt = -Infinity;
         syncMesh();
       }
@@ -497,7 +676,7 @@ window.SD = window.SD || {};
 
       geometry = new T3.SphereGeometry(1, 6, 5);
       material = new T3.MeshBasicMaterial({
-        color: 0xfff7ee,
+        color: 0xfff6e8,
         transparent: true,
         opacity: maxAlpha,
         depthWrite: false
@@ -529,15 +708,20 @@ window.SD = window.SD || {};
       disposed = true;
       releaseMesh();
       clearPuffs();
+      clearSparks();
       waveEndsAt = -Infinity;
     }
 
     function reset() {
       clearPuffs();
+      clearSparks();
       head = 0;
       emittedCount = 0;
       wrapCount = 0;
       nextMugIdx = 0;
+      sparkHead = 0;
+      sparkEmittedCount = 0;
+      sparkWrapCount = 0;
       rngState = initialSeed;
       lastGlobalAt = -Infinity;
       lastEntryAt = -Infinity;
@@ -549,13 +733,21 @@ window.SD = window.SD || {};
       syncMesh();
     }
 
+    function applyHearth(targets, sample) {
+      return applyHearthSample(targets, sample || fireSample);
+    }
+
     return {
       sampleFire: sampleFire,
+      applyHearth: applyHearth,
       emitSteam: emitSteam,
+      emitSpark: emitSpark,
       step: step,
       syncMesh: syncMesh,
       getSteamPuffs: function () { return puffs; },
       getSteamStats: fillSteamStats,
+      getSparks: function () { return sparks; },
+      getSparkStats: fillSparkStats,
       tryGreet: tryGreet,
       updateKeeper: updateKeeper,
       setReduceMotion: setReduceMotion,
@@ -576,16 +768,22 @@ window.SD = window.SD || {};
 
   SD.LodgeCozy = {
     DEFAULT_CAPACITY: DEFAULT_CAPACITY,
+    DEFAULT_SPARK_CAPACITY: DEFAULT_SPARK_CAPACITY,
     DEFAULT_BASE_INTENSITY: DEFAULT_BASE_INTENSITY,
     DEFAULT_MUGS: DEFAULT_MUGS,
+    DEFAULT_HEARTH: DEFAULT_HEARTH,
     GREETINGS: GREETINGS,
     create: create,
     sampleFire: defaultCtrl.sampleFire,
+    applyHearth: applyHearthSample,
     emitSteam: defaultCtrl.emitSteam,
+    emitSpark: defaultCtrl.emitSpark,
     step: defaultCtrl.step,
     syncMesh: defaultCtrl.syncMesh,
     getSteamPuffs: defaultCtrl.getSteamPuffs,
     getSteamStats: defaultCtrl.getSteamStats,
+    getSparks: defaultCtrl.getSparks,
+    getSparkStats: defaultCtrl.getSparkStats,
     tryGreet: defaultCtrl.tryGreet,
     updateKeeper: defaultCtrl.updateKeeper,
     setReduceMotion: defaultCtrl.setReduceMotion,
