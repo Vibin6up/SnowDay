@@ -2938,6 +2938,51 @@
   ]
  },
  "assets": {
+  "arch_snowball": {
+   "class": "building",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Snowball Arena timber archway",
+   "file": "arch_snowball.glb",
+   "bytes": 32528,
+   "gzip": 13093,
+   "sha256": "1f367e20e9409e2fe8f4a2e007a526c7636f9dd22a2abff10898aa0ddcf96006",
+   "tris": [
+    916,
+    352,
+    178
+   ],
+   "verts": [
+    577,
+    258,
+    135
+   ],
+   "lo": [
+    -2.9779,
+    0.0,
+    -0.6656
+   ],
+   "hi": [
+    3.0098,
+    4.4588,
+    0.6408
+   ],
+   "sockets": [
+    "door",
+    "landRoof",
+    "landYard",
+    "lanternL",
+    "lanternR",
+    "mat",
+    "ramp",
+    "roof",
+    "sign",
+    "wreath"
+   ],
+   "shapes": [],
+   "source": "art/buildings/arch_snowball.py",
+   "source_hash": "a50fac4f073bb558"
+  },
   "boots_snow": {
    "class": "legwear",
    "version": 2,
@@ -5572,6 +5617,53 @@
     }
    }
   },
+  "hut_fishing": {
+   "class": "building",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Lakeside Ice Fishing hut",
+   "file": "hut_fishing.glb",
+   "bytes": 31964,
+   "gzip": 12024,
+   "sha256": "47f2a2f6495739ffbe7e696d7415ab5704cbcba0156ebe9e82b194886382a988",
+   "tris": [
+    670,
+    385,
+    197
+   ],
+   "verts": [
+    511,
+    316,
+    167
+   ],
+   "lo": [
+    -2.5399,
+    0.0,
+    -1.9553
+   ],
+   "hi": [
+    2.5006,
+    4.4126,
+    2.2025
+   ],
+   "sockets": [
+    "chimney",
+    "door",
+    "landRoof",
+    "landYard",
+    "lanternL",
+    "lanternR",
+    "mat",
+    "ramp",
+    "roof",
+    "smoke",
+    "window_0",
+    "wreath"
+   ],
+   "shapes": [],
+   "source": "art/buildings/hut_fishing.py",
+   "source_hash": "c46061a9a98beced"
+  },
   "kid_body": {
    "class": "kid_body",
    "version": 2,
@@ -5747,6 +5839,54 @@
     "shinL",
     "shinR"
    ]
+  },
+  "lodge_exterior": {
+   "class": "building",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Winter Lodge exterior",
+   "file": "lodge_exterior.glb",
+   "bytes": 70340,
+   "gzip": 28904,
+   "sha256": "8ca575ff07a838dd6d15e90cd79a7c898109d485c9fe7c3afca853a6de72aefb",
+   "tris": [
+    1969,
+    774,
+    262
+   ],
+   "verts": [
+    1503,
+    643,
+    237
+   ],
+   "lo": [
+    -6.8222,
+    0.0,
+    -4.7853
+   ],
+   "hi": [
+    6.8393,
+    9.5141,
+    6.0832
+   ],
+   "sockets": [
+    "chimney",
+    "door",
+    "landRoof",
+    "landYard",
+    "lanternL",
+    "lanternR",
+    "mat",
+    "ramp",
+    "roof",
+    "smoke",
+    "window_0",
+    "window_1",
+    "wreath"
+   ],
+   "shapes": [],
+   "source": "art/buildings/lodge_exterior.py",
+   "source_hash": "910a462ab871b241"
   },
   "mitts_wool": {
    "class": "legwear",
@@ -6128,6 +6268,43 @@
    "source": "art/props/prop_signpost.py",
    "source_hash": "4e92bada4a2f1275"
   },
+  "prop_sleigh": {
+   "class": "prop_small",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Santa's ornate curved-runner sleigh",
+   "file": "prop_sleigh.glb",
+   "bytes": 22652,
+   "gzip": 7973,
+   "sha256": "408b45c2fbb92312c8f36e0f37db9c69ba39481b906210e90398a58b227e0bdd",
+   "tris": [
+    566,
+    256,
+    78
+   ],
+   "verts": [
+    401,
+    212,
+    51
+   ],
+   "lo": [
+    -0.598,
+    0.0,
+    -1.0616
+   ],
+   "hi": [
+    0.598,
+    1.053,
+    1.2148
+   ],
+   "sockets": [
+    "light",
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/props/prop_sleigh.py",
+   "source_hash": "8a26033ae67108ec"
+  },
   "prop_snowman": {
    "class": "prop_small",
    "version": 2,
@@ -6164,6 +6341,171 @@
    "source": "art/props/prop_snowman.py",
    "source_hash": "3cfa4d14b4fa1ab2"
   },
+  "ride_skis": {
+   "class": "ride",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Pixar clay winter skis",
+   "file": "ride_skis.glb",
+   "bytes": 23864,
+   "gzip": 7716,
+   "sha256": "ab71bb9bede0596acef0682f60473ad22a4e64bf8fc8dad94a841afe0dd56d87",
+   "tris": [
+    696,
+    272,
+    88
+   ],
+   "verts": [
+    416,
+    184,
+    68
+   ],
+   "lo": [
+    -0.2875,
+    0.0,
+    -0.91
+   ],
+   "hi": [
+    0.2875,
+    0.2609,
+    1.3712
+   ],
+   "sockets": [
+    "footL",
+    "footR",
+    "gripL",
+    "gripR",
+    "petSeat",
+    "seat"
+   ],
+   "shapes": [],
+   "source": "art/rides/ride_skis.py",
+   "source_hash": "27bfaa75a6d0dc30"
+  },
+  "ride_sled": {
+   "class": "ride",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Pixar clay winter sled",
+   "file": "ride_sled.glb",
+   "bytes": 22576,
+   "gzip": 8576,
+   "sha256": "1bb66725ab1e1b82c6e2b6d73b3031f59353dab8d90352ac4c223898204a07c4",
+   "tris": [
+    668,
+    296,
+    76
+   ],
+   "verts": [
+    380,
+    180,
+    48
+   ],
+   "lo": [
+    -0.4581,
+    0.0,
+    -0.9392
+   ],
+   "hi": [
+    0.4581,
+    0.494,
+    1.0719
+   ],
+   "sockets": [
+    "footL",
+    "footR",
+    "gripL",
+    "gripR",
+    "petSeat",
+    "seat"
+   ],
+   "shapes": [],
+   "source": "art/rides/ride_sled.py",
+   "source_hash": "0a8f732f8d75d24a"
+  },
+  "ride_snowboard": {
+   "class": "ride",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Pixar clay freestyle snowboard",
+   "file": "ride_snowboard.glb",
+   "bytes": 22108,
+   "gzip": 7422,
+   "sha256": "31f405623b2c4f3d9846428510ac33a71b00afc37d670311cc35ca749841bd8d",
+   "tris": [
+    628,
+    276,
+    88
+   ],
+   "verts": [
+    362,
+    174,
+    62
+   ],
+   "lo": [
+    -0.3344,
+    0.0,
+    -1.0864
+   ],
+   "hi": [
+    0.3344,
+    0.3208,
+    1.0864
+   ],
+   "sockets": [
+    "footL",
+    "footR",
+    "gripL",
+    "gripR",
+    "petSeat",
+    "seat"
+   ],
+   "shapes": [],
+   "source": "art/rides/ride_snowboard.py",
+   "source_hash": "5ab48a5eb7913e44"
+  },
+  "ride_snowmobile": {
+   "class": "ride",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Pixar clay winter snowmobile",
+   "file": "ride_snowmobile.glb",
+   "bytes": 43432,
+   "gzip": 15855,
+   "sha256": "567a274c0eb128c5b845566735460284e6128cdee5ac6842ed346f51c0239741",
+   "tris": [
+    1208,
+    696,
+    240
+   ],
+   "verts": [
+    710,
+    441,
+    164
+   ],
+   "lo": [
+    -0.785,
+    0.0,
+    -1.31
+   ],
+   "hi": [
+    0.785,
+    0.92,
+    1.5
+   ],
+   "sockets": [
+    "footL",
+    "footR",
+    "gripL",
+    "gripR",
+    "lamp",
+    "petSeat",
+    "seat"
+   ],
+   "shapes": [],
+   "source": "art/rides/ride_snowmobile.py",
+   "source_hash": "8a4ea44af4e38506"
+  },
   "scarf_knit": {
    "class": "legwear",
    "version": 2,
@@ -6198,6 +6540,99 @@
    "source": "art/clothes/scarf_knit.py",
    "source_hash": "0c3d9572db719bdb",
    "slot": "neck"
+  },
+  "stall_bakery": {
+   "class": "building",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Cookie Bakery storefront",
+   "file": "stall_bakery.glb",
+   "bytes": 50172,
+   "gzip": 20244,
+   "sha256": "d3afc910329571904c98f694115d47933a561f5dcdd350b804276a238e78f909",
+   "tris": [
+    1420,
+    554,
+    230
+   ],
+   "verts": [
+    989,
+    434,
+    195
+   ],
+   "lo": [
+    -3.2801,
+    0.0,
+    -2.845
+   ],
+   "hi": [
+    3.3121,
+    5.7521,
+    2.7785
+   ],
+   "sockets": [
+    "chimney",
+    "door",
+    "landRoof",
+    "landYard",
+    "lanternL",
+    "lanternR",
+    "mat",
+    "ramp",
+    "roof",
+    "smoke",
+    "window_0",
+    "wreath"
+   ],
+   "shapes": [],
+   "source": "art/buildings/stall_bakery.py",
+   "source_hash": "9ca9282d221074b8"
+  },
+  "stall_cocoa": {
+   "class": "building",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Hot Cocoa booth",
+   "file": "stall_cocoa.glb",
+   "bytes": 63652,
+   "gzip": 25445,
+   "sha256": "5bc2986661955b3bfbd7ae91673b0ff537c296d39d73fa28409da4b4ca4bee5e",
+   "tris": [
+    1752,
+    873,
+    385
+   ],
+   "verts": [
+    1159,
+    613,
+    282
+   ],
+   "lo": [
+    -3.3145,
+    0.0,
+    -1.6297
+   ],
+   "hi": [
+    3.369,
+    5.2566,
+    1.9702
+   ],
+   "sockets": [
+    "door",
+    "landRoof",
+    "landYard",
+    "lanternL",
+    "lanternR",
+    "mat",
+    "ramp",
+    "roof",
+    "sign",
+    "smoke",
+    "wreath"
+   ],
+   "shapes": [],
+   "source": "art/buildings/stall_cocoa.py",
+   "source_hash": "8bdebe8d2966d63b"
   },
   "theme_aquarium": {
    "class": "building",
@@ -6967,10 +7402,10 @@
   }
  },
  "totals": {
-  "files": 84,
-  "bytes": 3961892,
-  "gzip": 1712127,
-  "tris_lod0": 100429,
+  "files": 94,
+  "bytes": 4345180,
+  "gzip": 1859379,
+  "tris_lod0": 110922,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656

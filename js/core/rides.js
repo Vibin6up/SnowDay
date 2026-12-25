@@ -415,6 +415,11 @@
   /** Fresh meshes of a ride for one kid (the geometry is shared). See the file header. */
   Rides.build = function (id, opts) {
     const M = (g, m) => new T3.Mesh(g, m || mat());
+    if (SD.Kit && SD.Kit.enabled && SD.KitLandmarks && typeof SD.KitLandmarks.buildRide === "function") {
+      const kitOpts = Object.assign({}, opts || {}, id === "skis" ? { makePoles: () => M(geo("poles", poleParts), mat({ spec: 1.1 })) } : null);
+      const kitRide = SD.KitLandmarks.buildRide(id, kitOpts);
+      if (kitRide) return kitRide;
+    }
     if (id === "skates") return { foot: () => M(geo("skateKid2", () => skateParts(-0.585, false)), mat({ spec: 1.1 })), h: 0.165, shadow: [1, 1.3] };
     if (id === "skis") return { root: [M(geo("skis", skiParts), mat({ spec: 1.1 }))], poles: M(geo("poles", poleParts), mat({ spec: 1.1 })), h: 0.07, shadow: [1.15, 2.5] };
     if (id === "snowboard") return { root: [M(geo("board", boardParts), mat({ spec: 1.1 })), M(deckGeo(), deckMat())], h: BT + 0.047, shadow: [1.3, 2.5] };

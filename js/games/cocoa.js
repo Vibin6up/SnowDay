@@ -83,28 +83,62 @@
     };
   }
 
-  function buildStatic(ctx, vmat) {
+  function buildStatic(ctx, vmat, kitOn) {
     const THREE = ctx.THREE, U = ctx.U, C = ctx.Scenery.C;
     const B = merger(THREE), M = B.M;
+    const SSEG = kitOn ? 7 : 12, SRNG = kitOn ? 5 : 8, CSEG = kitOn ? 8 : 16, DSEG = kitOn ? 10 : 20;
     const box = (w, h, d, col, x, y, z, rx, ry, rz, base) => B.add(new THREE.BoxGeometry(w, h, d), col, M(x, y, z, rx, ry, rz), base);
-    const cyl = (rt, rb, h, seg, col, x, y, z, rx, ry, rz, base) => B.add(new THREE.CylinderGeometry(rt, rb, h, seg), col, M(x, y, z, rx, ry, rz), base);
-    const blob = (r, col, x, y, z, sx, sy, sz, base) => B.add(new THREE.SphereGeometry(r, 12, 8), col, M(x, y, z, 0, 0, 0, sx, sy, sz), base);
-    const disc = (r, col, x, z, sx, sz) => B.add(new THREE.CircleGeometry(r, 20), col, M(x, 0.012, z, -Math.PI / 2, 0, 0, sx, sz, 1), null, false);
+    const cyl = (rt, rb, h, seg, col, x, y, z, rx, ry, rz, base) => B.add(new THREE.CylinderGeometry(rt, rb, h, kitOn ? Math.min(seg, CSEG) : seg), col, M(x, y, z, rx, ry, rz), base);
+    const blob = (r, col, x, y, z, sx, sy, sz, base) => B.add(new THREE.SphereGeometry(r, SSEG, SRNG), col, M(x, y, z, 0, 0, 0, sx, sy, sz), base);
+    const disc = (r, col, x, z, sx, sz) => B.add(new THREE.CircleGeometry(r, DSEG), col, M(x, 0.012, z, -Math.PI / 2, 0, 0, sx, sz, 1), null, false);
     const W = { light: 0xe9b77f, mid: 0xc98a55, dark: 0x8a5a35, top: 0xf3dcb6, cream: 0xfff3e0, red: 0xd93a48, white: 0xfff8f0 };
+
+    if (kitOn) {
+      // Lean merged snowy floor + distant misty alpine mountains + flanking split-rail fences + light cord + jar rim
+      // Keeps ?kit=1 Cocoa Stand well under <= 20 draw calls & < 40,000 tris with crisp Storybook Clay silhouettes
+      B.add(new THREE.CircleGeometry(82, 24), C.snow, M(0, 0, 0, -Math.PI / 2, 0, 0), null, false);
+      const peaks = [
+        [-48, -56, 26, 22], [-22, -62, 30, 27], [6, -64, 32, 29], [34, -58, 28, 24], [58, -50, 24, 20],
+        [-35, -52, 18, 15], [-8, -54, 20, 17], [20, -53, 22, 18], [46, -48, 18, 14]
+      ];
+      peaks.forEach(([px, pz, pr, ph], idx) => {
+        B.add(new THREE.ConeGeometry(pr, ph, 7), idx < 5 ? 0x9ab4de : 0xb4c8e8, M(px, ph * 0.48 - 1.2, pz, 0, idx * 0.7, 0), null, false);
+        B.add(new THREE.ConeGeometry(pr * 0.44, ph * 0.42, 7), 0xeef5ff, M(px, ph * 0.78 - 1.2, pz, 0, idx * 0.7, 0), null, false);
+      });
+      [[-8.4, -4.1, 6.2, 0.08], [8.7, -3.6, 7.5, -0.1]].forEach(([fx, fz, len, fry]) => {
+        const fb = M(fx, 0, fz, 0, fry, 0), posts = Math.max(3, Math.round(len / 2.2) + 1);
+        for (let i = 0; i < posts; i++) {
+          const px = -len / 2 + (i / (posts - 1)) * len;
+          box(0.14, 1.05, 0.14, W.dark, px, 0.52, 0, 0, 0, 0, fb);
+        }
+        box(len, 0.10, 0.08, W.mid, 0, 0.78, 0, 0, 0, 0, fb);
+        box(len, 0.10, 0.08, W.mid, 0, 0.42, 0, 0, 0, 0, fb);
+      });
+      // String-light swag wire + tip jar rim folded into static mesh (saves 2 draw calls)
+      const swagY0 = (x) => { const seg = (x + 3.1) / 2.07, f = seg - Math.floor(seg); return 3.68 - Math.sin(f * Math.PI) * 0.14; };
+      for (let i = 0; i < 18; i++) {
+        const xa = -3.1 + (i / 18) * 6.2, xb = -3.1 + ((i + 1) / 18) * 6.2;
+        const ya = swagY0(xa), yb = swagY0(xb), dx = xb - xa, dy = yb - ya;
+        box(Math.hypot(dx, dy) + 0.01, 0.025, 0.025, 0x2a3550, (xa + xb) / 2, (ya + yb) / 2, 1.33, 0, 0, Math.atan2(dy, dx));
+      }
+      B.add(new THREE.TorusGeometry(0.25, 0.028, 5, 12), 0xfffaf3, M(JAR[0], COUNTER_Y + 0.59, JAR[1], Math.PI / 2), null, false);
+      B.add(new THREE.CylinderGeometry(0.245, 0.245, 0.55, 12), 0xb8dcf5, M(JAR[0], COUNTER_Y + 0.305, JAR[1]), null, false);
+    }
 
     // shovelled path to the counter: packed blue-grey snow with banks thrown up on both sides (R5 #6: the stand floated on
     // white). The ground + mountains are the shared S.ground / S.mountains, added beside this mesh.
     const PATH = 0xb4c6e3, P0 = SPOT.counter, P1 = [SPOT.spawn[0] - 2, SPOT.spawn[1] - 1];
     const pdx = P1[0] - P0[0], pdz = P1[1] - P0[1], plen = Math.hypot(pdx, pdz), pux = pdx / plen, puz = pdz / plen, pry = -Math.atan2(pdz, pdx);
-    for (let i = 0; i <= 8; i++) { const k = i / 8; disc(0.9, PATH, U.lerp(P0[0], P1[0], k), U.lerp(P0[1], P1[1], k), 1.2, 0.85); }
-    for (let i = 0; i < 7; i++) {
-      const k = (i + 0.6) / 7.2, cx = U.lerp(P0[0], P1[0], k), cz = U.lerp(P0[1], P1[1], k);
-      [-1, 1].forEach((s) => B.add(new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2), C.snow, M(cx - puz * s * 1.2, 0, cz + pux * s * 1.2, 0, pry + (i % 2) * 0.15, 0, 0.62, 0.2 + (i % 3) * 0.04, 0.3), null, false));
+    const pathSteps = kitOn ? 5 : 8;
+    for (let i = 0; i <= pathSteps; i++) { const k = i / pathSteps; disc(0.9, PATH, U.lerp(P0[0], P1[0], k), U.lerp(P0[1], P1[1], k), 1.2, 0.85); }
+    for (let i = 0; i < (kitOn ? 5 : 7); i++) {
+      const k = (i + 0.6) / (kitOn ? 5.2 : 7.2), cx = U.lerp(P0[0], P1[0], k), cz = U.lerp(P0[1], P1[1], k);
+      [-1, 1].forEach((s) => B.add(new THREE.SphereGeometry(1, kitOn ? 6 : 10, kitOn ? 3 : 4, 0, Math.PI * 2, 0, Math.PI / 2), C.snow, M(cx - puz * s * 1.2, 0, cz + pux * s * 1.2, 0, pry + (i % 2) * 0.15, 0, 0.62, 0.2 + (i % 3) * 0.04, 0.3), null, false));
     }
     disc(1.4, PATH, 0.2, 1.75, 3.3, 0.75);
     // snowbanks (the pines are the shared S.forest, added beside this mesh)
     [[-6.5, -3.5, 2.2, 0.7, 1.3], [7.8, -5.5, 2.6, 0.8, 1.4], [-4.5, -6.5, 1.6, 0.5, 1], [9.5, 1.5, 1.8, 0.55, 1.1], [-8, 1.5, 1.4, 0.5, 1]].forEach(([x, z, w, h, d]) =>
-      B.add(new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), C.snow, M(x, 0, z, 0, 0, 0, w, h, d), null, false));
+      B.add(new THREE.SphereGeometry(1, kitOn ? 8 : 14, kitOn ? 4 : 6, 0, Math.PI * 2, 0, Math.PI / 2), C.snow, M(x, 0, z, 0, 0, 0, w, h, d), null, false));
 
     // platform the kid stands on, back wall with shelves
     box(5.9, KID_Y, 1.35, W.dark, -0.2, KID_Y / 2, -1.2);
@@ -540,8 +574,11 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
 
     const isCalm = () => !!(E.reduceMotion || (SD.save && SD.save.settings && SD.save.settings.calmMode));
     const isLite = () => !!E.lite;
-    const ownedRes = [], timers = [];
+    const kitOn = !!(SD.Kit && SD.Kit.enabled);
+    const ownedRes = [], kitMats = [], timers = [];
     let customerPool = null;
+    let kitTreesAlive = true;
+    const kidShadow0 = kid && kid.shadow ? kid.shadow.visible : true;
     const own = (r) => { if (r) ownedRes.push(r); return r; };
     const later = (fn, ms) => { const id = setTimeout(() => { const k = timers.indexOf(id); if (k >= 0) timers.splice(k, 1); fn(); }, ms); timers.push(id); return id; };
     injectCss();
@@ -552,6 +589,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     const flyers = [];
     ctx.cocoa = {
       cleanup() {
+        kitTreesAlive = false;
         layer.remove(); document.body.classList.remove("co-on");
         flyers.forEach((f) => f.remove()); flyers.length = 0;
         for (let i = 0; i < timers.length; i++) clearTimeout(timers[i]); timers.length = 0;
@@ -566,9 +604,14 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
           if (r && !(r.userData && r.userData.shared) && typeof r.dispose === "function") r.dispose();
         }
         ownedRes.length = 0;
+        for (let i = 0; i < kitMats.length; i++) {
+          if (SD.Kit && typeof SD.Kit.releaseMaterial === "function") SD.Kit.releaseMaterial(kitMats[i]);
+        }
+        kitMats.length = 0;
         if (A.hush) A.hush();
         if (SD.Whiteboard) { if (SD.Whiteboard.close) SD.Whiteboard.close(); if (SD.Whiteboard.setQuestion) SD.Whiteboard.setQuestion(null); }
         if (SD.MathTools && SD.MathTools.onQuestionShow) SD.MathTools.onQuestionShow(null);
+        if (kid && kid.shadow) kid.shadow.visible = kidShadow0;
         kid.root.position.y = 0; kid.speed = kidSpeed0; if (kid.pose) kid.pose(null);
       }
     };
@@ -583,17 +626,51 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
 
     /* ----- world ----- */
     // the shared look (FX-LOOK); mountains hazed toward a cool blue so their shade reads against the pale sky (R5 #6)
-    ctx.add(buildStatic(ctx, vmat)); ctx.add(ctx.Scenery.ground(80)); ctx.add(ctx.Scenery.mountains({ haze: 0xa8bfe6 }));
-    // a dark tree line behind the stand and split-rail fences either side: the stand no longer floats on white (R5 #6)
-    {
+    ctx.add(buildStatic(ctx, vmat, kitOn));
+    if (!kitOn) {
+      ctx.add(ctx.Scenery.ground(80));
+      ctx.add(ctx.Scenery.mountains({ haze: 0xa8bfe6 }));
+      // a dark tree line behind the stand and split-rail fences either side: the stand no longer floats on white (R5 #6)
       const row = [];
       for (let i = 0; i < 11; i++) { const x = -17 + i * 3.3 + Math.sin(i * 2.3) * 0.6; row.push([x, -8.2 - (i % 3) * 0.9 + Math.cos(i * 1.7) * 0.4, 1.65 + (i % 4) * 0.14]); }
       ctx.add(ctx.Scenery.forest(row));
       if (ctx.Scenery.fence) [[-8.4, -4.1, 6.2, 0.08], [8.7, -3.6, 7.5, -0.1]].forEach(([x, z, len, ry]) => { const f = ctx.Scenery.fence(len); f.position.set(x, 0, z); f.rotation.y = ry; ctx.add(f); });
+      ctx.add(ctx.Scenery.forest([[-9, -6, 1.3, 0], [-12.5, -2, 1.1, 1], [-7.5, -11, 1.5, 2], [-15, -8, 1.3, 0], [9.5, -8.5, 1.4, 1], [14, -4.5, 1.2, 0], [6.5, -13, 1.6, 2], [17, -10, 1.3, 1], [-10, 4, 1.0, 2], [-18, 2, 1.4, 0]]));
+      ctx.add(ctx.Scenery.shadows([[-0.05, -0.55, 3.5, 1.5], [MENU[0], MENU[1] - 0.2, 0.95, 0.5], [SNOWMAN[0], SNOWMAN[1], 0.7], [4.55, 0, 0.22], [6.1, 0.75, 0.22], [7.6, 1.6, 0.22]]));
+    } else if (SD.Kit && typeof SD.Kit.asset === "function") {
+      // ?kit=1: replace 21 high-poly procedural forest trees (72k tris / 4 draws) with ONE sculpted Pixar tree_pine InstancedMesh (LOD 1: ~7.7k tris / 1 draw!)
+      const kitTreeSpots = [
+        [-16.5, -8.2, 1.42], [-12.5, -9.2, 1.55], [-8.6, -8.6, 1.48], [-4.8, -9.4, 1.60], [-1.0, -8.8, 1.52],
+        [2.8, -9.5, 1.58], [6.6, -8.6, 1.46], [10.4, -9.2, 1.55], [14.2, -8.4, 1.44],
+        [-11.8, -3.2, 1.12], [-9.2, -5.8, 1.28], [13.5, -4.5, 1.22], [16.5, -9.6, 1.35], [-10.0, 3.8, 1.04]
+      ];
+      const readyP = (SD.KitBridge && SD.KitBridge.ensureReady) ? SD.KitBridge.ensureReady() : Promise.resolve(!!(SD.Kit.manifest && SD.Kit.palette));
+      readyP.then((ok) => {
+        if (!ok || !kitTreesAlive || !ctx.alive || !SD.Kit.manifest || !SD.Kit.manifest.assets || !SD.Kit.manifest.assets.tree_pine) return;
+        return SD.Kit.asset("tree_pine").then((asset) => {
+          if (!kitTreesAlive || !ctx.alive || !asset || !asset.lods || !asset.lods.length) return;
+          const L = asset.lods[Math.min(1, asset.lods.length - 1)];
+          const tMat = SD.Kit.material({}, false, false);
+          if (!tMat) return;
+          kitMats.push(tMat);
+          const im = own(new THREE.InstancedMesh(L.geometry, tMat, kitTreeSpots.length));
+          im.name = "sd_kit_cocoa_trees";
+          const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), eu = new THREE.Euler(), v3 = new THREE.Vector3(), sc3 = new THREE.Vector3();
+          const mLod = new THREE.Matrix4().compose(L.position, new THREE.Quaternion(), L.scale);
+          for (let i = 0; i < kitTreeSpots.length; i++) {
+            const tr = kitTreeSpots[i], sc = tr[2] * 1.05;
+            m4.compose(v3.set(tr[0], 0, tr[1]), q4.setFromEuler(eu.set(0, (i * 2.4) % 6.283, 0)), sc3.set(sc, sc, sc));
+            m4.multiply(mLod);
+            im.setMatrixAt(i, m4);
+          }
+          im.instanceMatrix.needsUpdate = true;
+          im.frustumCulled = false;
+          ctx.add(im);
+        });
+      }).catch(() => {});
     }
-    ctx.add(ctx.Scenery.forest([[-9, -6, 1.3, 0], [-12.5, -2, 1.1, 1], [-7.5, -11, 1.5, 2], [-15, -8, 1.3, 0], [9.5, -8.5, 1.4, 1], [14, -4.5, 1.2, 0], [6.5, -13, 1.6, 2], [17, -10, 1.3, 1], [-10, 4, 1.0, 2], [-18, 2, 1.4, 0]]));
-    ctx.add(ctx.Scenery.shadows([[-0.05, -0.55, 3.5, 1.5], [MENU[0], MENU[1] - 0.2, 0.95, 0.5], [SNOWMAN[0], SNOWMAN[1], 0.7], [4.55, 0, 0.22], [6.1, 0.75, 0.22], [7.6, 1.6, 0.22]]));
     // warm light: soft pools on the back wall, the counter and the snow, halos round the lanterns (ONE mesh, one texture)
+    // Under ?kit=1, ground shadows share this same soft-dot mesh (0 extra draw calls)
     let glowMat = null;
     {
       const P = [], UV = [], CL = [];
@@ -601,6 +678,11 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
         const a = flat ? [[-1, 0, 1], [1, 0, 1], [1, 0, -1], [-1, 0, -1]] : [[-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]], uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
         [0, 1, 2, 0, 2, 3].forEach((i) => { P.push(cx + a[i][0] * w / 2, cy + a[i][1] * h / 2, cz + a[i][2] * h / 2); UV.push(uv[i][0], uv[i][1]); CL.push(r, g, b); });
       };
+      if (kitOn) {
+        [[-0.05, -0.55, 7.0, 3.0], [MENU[0], MENU[1] - 0.2, 1.9, 1.0], [SNOWMAN[0], SNOWMAN[1], 1.4, 1.4], [4.55, 0, 0.44, 0.44], [6.1, 0.75, 0.44, 0.44], [7.6, 1.6, 0.44, 0.44]].forEach(([sx, sz, sw, sh]) => {
+          quad(sx, 0.022, sz, sw, sh, true, 0.36, 0.46, 0.66);
+        });
+      }
       quad(-0.3, 2.15, -1.84, 6.4, 4.2, false, 1, 0.86, 0.5);                // back wall, behind the kid
       quad(-0.05, COUNTER_Y + 0.006, 0.08, 6.6, 1.5, true, 1, 0.9, 0.6);       // counter top
       quad(0.4, 0.035, 2.5, 11, 5, true, 1, 0.8, 0.5);                         // snow in front of the stand
@@ -612,19 +694,74 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       const glow = new THREE.Mesh(gg, glowMat);
       glow.renderOrder = 1; ctx.add(glow);
     }
-    const sign = ctx.Scenery.sign("☕", "Hot Cocoa", 0xffe2b8, 2.4, 1.5); sign.position.set(-0.05, 4.7, -0.58); ctx.add(sign);
-    const menuTex = own(E.canvasTex(256, 320, drawMenu)); menuTex.minFilter = THREE.LinearFilter;
-    const menu = new THREE.Mesh(own(new THREE.PlaneGeometry(1.44, 1.7)), own(new THREE.MeshBasicMaterial({ map: menuTex })));
-    { const g = new THREE.Group(); g.position.set(MENU[0], 0, MENU[1]); g.rotation.y = MENU[2]; menu.position.set(0, 1.28, 0.1); menu.rotation.x = -0.17; g.add(menu); ctx.add(g); }
+    let menu = null, menuTex = null;
+    if (kitOn) {
+      // Combine top "Hot Cocoa" sign + A-frame chalkboard menu into ONE atlas mesh (saves 1 draw call always)
+      const signMenuDraw = (g, isClosed) => {
+        g.clearRect(0, 0, 512, 512);
+        // Top half (y 0..256): "Hot Cocoa" sign
+        g.save();
+        rr(g, 8, 8, 496, 240, 42); g.fillStyle = "#1d2b4f"; g.fill();
+        rr(g, 18, 18, 476, 220, 34); g.fillStyle = "#ffe2b8"; g.fill();
+        g.fillStyle = "#ffffff"; g.fillRect(18, 18, 476, 36);
+        g.textAlign = "center"; g.textBaseline = "middle";
+        g.font = "86px 'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif"; g.fillText("☕", 256, 108);
+        g.font = `800 54px ${FONT}`; g.fillStyle = "#1d2b4f"; g.fillText("Hot Cocoa", 256, 188, 440);
+        g.restore();
+        // Bottom half (y 256..512): A-frame chalkboard menu (scaled 256x320 -> 256x256 in left half)
+        g.save(); g.translate(0, 256); g.scale(1, 256 / 320);
+        drawMenu(g, 256, 320, isClosed);
+        g.restore();
+        // Bottom-right (x 256..512, y 256..512): "TIPS" jar badge
+        g.save(); g.translate(256, 256);
+        rr(g, 16, 48, 224, 160, 28); g.fillStyle = "#1d2b4f"; g.fill();
+        rr(g, 28, 60, 200, 136, 20); g.fillStyle = "#fff6d6"; g.fill();
+        g.fillStyle = "#1d2b4f"; g.font = `800 68px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("TIPS", 128, 132, 180);
+        g.restore();
+      };
+      menuTex = own(E.canvasTex(512, 512, (g) => signMenuDraw(g, false)));
+      menuTex.minFilter = THREE.LinearFilter;
+      menuTex.sdDrawClosed = (c) => { signMenuDraw(menuTex.sdCanvas.getContext("2d"), c); menuTex.needsUpdate = true; };
+      const smGeo = own(new THREE.BufferGeometry());
+      const smPos = [], smUv = [];
+      const pushQuad = (pts, u0, v0, u1, v1) => {
+        const uv = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+        [0, 1, 2, 0, 2, 3].forEach((k) => { smPos.push(pts[k][0], pts[k][1], pts[k][2]); smUv.push(uv[k][0], uv[k][1]); });
+      };
+      // Sign quad at (-0.05, 4.7, -0.58), size 2.4 x 1.5
+      pushQuad([[-1.25, 3.95, -0.58], [1.15, 3.95, -0.58], [1.15, 5.45, -0.58], [-1.25, 5.45, -0.58]], 0, 0.5, 1, 1);
+      // Menu quad transformed by MENU [x, z, ry] + local (0, 1.28, 0.1) rotX(-0.17), size 1.44 x 1.7
+      const mqM = new THREE.Matrix4().compose(new THREE.Vector3(MENU[0], 0, MENU[1]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, MENU[2], 0)), new THREE.Vector3(1, 1, 1));
+      const mqL = new THREE.Matrix4().compose(new THREE.Vector3(0, 1.28, 0.1), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.17, 0, 0)), new THREE.Vector3(1, 1, 1));
+      mqM.multiply(mqL);
+      const mv = [[-0.72, -0.85, 0], [0.72, -0.85, 0], [0.72, 0.85, 0], [-0.72, 0.85, 0]].map((p) => {
+        const v3 = new THREE.Vector3(p[0], p[1], p[2]).applyMatrix4(mqM);
+        return [v3.x, v3.y, v3.z];
+      });
+      pushQuad(mv, 0, 0, 0.5, 0.5);
+      // Tip jar "TIPS" front badge quad at (JAR[0], COUNTER_Y + 0.28, JAR[1] + 0.265)
+      pushQuad([[JAR[0] - 0.22, COUNTER_Y + 0.15, JAR[1] + 0.265], [JAR[0] + 0.22, COUNTER_Y + 0.15, JAR[1] + 0.265], [JAR[0] + 0.22, COUNTER_Y + 0.41, JAR[1] + 0.265], [JAR[0] - 0.22, COUNTER_Y + 0.41, JAR[1] + 0.265]], 0.5, 0, 1, 0.5);
+      smGeo.setAttribute("position", new THREE.Float32BufferAttribute(smPos, 3));
+      smGeo.setAttribute("uv", new THREE.Float32BufferAttribute(smUv, 2));
+      menu = new THREE.Mesh(smGeo, own(new THREE.MeshBasicMaterial({ map: menuTex, transparent: true, alphaTest: 0.05 })));
+      ctx.add(menu);
+    } else {
+      const sign = ctx.Scenery.sign("☕", "Hot Cocoa", 0xffe2b8, 2.4, 1.5); sign.position.set(-0.05, 4.7, -0.58); ctx.add(sign);
+      menuTex = own(E.canvasTex(256, 320, drawMenu)); menuTex.minFilter = THREE.LinearFilter;
+      menu = new THREE.Mesh(own(new THREE.PlaneGeometry(1.44, 1.7)), own(new THREE.MeshBasicMaterial({ map: menuTex })));
+      { const g = new THREE.Group(); g.position.set(MENU[0], 0, MENU[1]); g.rotation.y = MENU[2]; menu.position.set(0, 1.28, 0.1); menu.rotation.x = -0.17; g.add(menu); ctx.add(g); }
+    }
 
-    // string lights along the valance band, above the player's head: one Line + one Points (warm fairy-light star halo)
+    // string lights along the valance band, above the player's head: one Line (merged into buildStatic under ?kit=1) + one Points (warm fairy-light star halo)
     const BULBS = 21, bulbPos = new Float32Array(BULBS * 3), bulbCol = new Float32Array(BULBS * 3), bulbBase = new Float32Array(BULBS * 3), bulbPh = new Float32Array(BULBS);
     const swagY = (x) => { const seg = (x + 3.1) / 2.07, f = seg - Math.floor(seg); return 3.68 - Math.sin(f * Math.PI) * 0.14; };
-    const linePts = [];
-    for (let i = 0; i <= 60; i++) { const x = -3.1 + i / 60 * 6.2; linePts.push(x, swagY(x), 1.33); }
-    const lineGeo = own(new THREE.BufferGeometry()); lineGeo.setAttribute("position", new THREE.Float32BufferAttribute(linePts, 3));
-    const lineMat = own(new THREE.LineBasicMaterial({ color: 0x2a3550 }));
-    ctx.add(new THREE.Line(lineGeo, lineMat));
+    if (!kitOn) {
+      const linePts = [];
+      for (let i = 0; i <= 60; i++) { const x = -3.1 + i / 60 * 6.2; linePts.push(x, swagY(x), 1.33); }
+      const lineGeo = own(new THREE.BufferGeometry()); lineGeo.setAttribute("position", new THREE.Float32BufferAttribute(linePts, 3));
+      const lineMat = own(new THREE.LineBasicMaterial({ color: 0x2a3550 }));
+      ctx.add(new THREE.Line(lineGeo, lineMat));
+    }
     const bulbHex = [0xff6a52, 0xffd24a, 0x62d982, 0x68b4ff, 0xff9bd2];
     for (let i = 0; i < BULBS; i++) {
       const x = -3.0 + i / (BULBS - 1) * 6.0;
@@ -722,15 +859,29 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     const hits = [0, 1, 2, 3].map((i) => { const h = new THREE.Mesh(hitGeo, hitMat); h.visible = false; h.userData.slot = i; ctx.add(h); return h; });
 
     // mug pool (6: four on the counter while a leaving customer still holds one) + ceramic gloss
+    // Under ?kit=1, mugs share ONE InstancedMesh (1 draw call instead of 4-6!) while Group proxies keep animations/hand-attach intact
     const mugs = [];
-    for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(mugGeo(ctx, MUG_COLORS[i]), ceramicMat); m.visible = false; m.userData = { free: true, handScale: 0.85, kind: "mug", idx: i, top: null, straw: null, hasStraw: false }; ctx.add(m); mugs.push(m); }
+    const mugInstColor = new THREE.Color();
+    const mugInst = kitOn ? own(new THREE.InstancedMesh(mugGeo(ctx, 0xffffff), ceramicMat, 6)) : null;
+    if (mugInst) {
+      for (let ci = 0; ci < 6; ci++) if (mugInst.setColorAt) mugInst.setColorAt(ci, mugInstColor.setHex(MUG_COLORS[ci]));
+      if (mugInst.instanceColor) mugInst.instanceColor.needsUpdate = true;
+      mugInst.frustumCulled = false; mugInst.count = 0; mugInst.visible = false; ctx.add(mugInst);
+    }
+    for (let i = 0; i < 6; i++) {
+      const m = kitOn ? new THREE.Group() : new THREE.Mesh(mugGeo(ctx, MUG_COLORS[i]), ceramicMat);
+      m.visible = false;
+      m.userData = { free: true, handScale: 0.85, kind: "mug", idx: i, color: MUG_COLORS[i], top: null, straw: null, hasStraw: false };
+      ctx.add(m);
+      mugs.push(m);
+    }
     // big cups with marshmallow heaps (2 for the same reason)
     const SPOTS = mallowSpots(), mallowGeo = E.geo("co.mallow2", () => new THREE.BoxGeometry(0.145, 0.12, 0.145));
     const tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), te = new THREE.Euler(), tv = new THREE.Vector3(), ts = new THREE.Vector3(1, 1, 1);
     const tmpM1 = new THREE.Matrix4(), tmpM2 = new THREE.Matrix4(), tmpV1 = new THREE.Vector3(), tmpQ1 = new THREE.Quaternion(), tmpS1 = new THREE.Vector3(1, 1, 1);
     const cups = [0, 1].map((i) => {
       const g = new THREE.Group(); g.add(new THREE.Mesh(cupGeo(ctx), ceramicMat));
-      const inst = own(new THREE.InstancedMesh(mallowGeo, mallowMat, MAX_BUILD)); inst.frustumCulled = false; inst.count = 0;
+      const inst = own(new THREE.InstancedMesh(mallowGeo, mallowMat, MAX_BUILD)); inst.frustumCulled = false; inst.count = 0; inst.visible = false;
       SPOTS.forEach((s, j) => { te.set(0.25 * (j % 3 - 1), s[3], 0.2); tq.setFromEuler(te); tv.set(s[0], s[1], s[2]); tm.compose(tv, tq, ts); inst.setMatrixAt(j, tm); });
       g.add(inst); g.visible = false; g.userData = { free: true, handScale: 0.55, kind: "cup", idx: i, inst, top: null, straw: null, hasStraw: false }; ctx.add(g); return g;
     });
@@ -768,10 +919,15 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     // Whipped Cream + Candy Cane toppers (shared merged geometry + creamy glossy whipMat, pooled)
     const pickTops = [0, 1, 2].map(() => { const m = new THREE.Mesh(pickTopGeo(ctx), whipMat); m.visible = false; m.userData = { free: true }; ctx.add(m); return m; });
     const cupTops = [0, 1].map(() => { const m = new THREE.Mesh(cupTopGeo(ctx), whipMat); m.visible = false; m.userData = { free: true }; ctx.add(m); return m; });
-    // Striped peppermint straws (pooled, attached to ~45% of mugs/cups)
+    // Striped peppermint straws (pooled, attached to ~45% of mugs/cups; instanced under ?kit=1 for 0-1 draw call)
     const sGeo = strawGeo(ctx);
-    const straws = [0, 1, 2, 3, 4, 5].map(() => { const m = new THREE.Mesh(sGeo, vmat); m.visible = false; m.userData = { free: true }; ctx.add(m); return m; });
+    const strawInst = null;
+    const straws = kitOn ? [] : [0, 1, 2, 3, 4, 5].map(() => { const m = new THREE.Mesh(sGeo, vmat); m.visible = false; m.userData = { free: true }; ctx.add(m); return m; });
     function setStraw(o, has) {
+      if (kitOn) {
+        o.userData.hasStraw = !!has;
+        return null;
+      }
       if (o.userData.straw) {
         const old = o.userData.straw; E.world.add(old); old.visible = false; old.scale.setScalar(1); old.userData.free = true; o.userData.straw = null;
       }
@@ -868,13 +1024,15 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
 
     // tip jar: glass, a stack of coins that grows with every tip, a "TIPS" tag; two coins that hop in
     const jar = new THREE.Group(); jar.position.set(JAR[0], COUNTER_Y + 0.03, JAR[1]); ctx.add(jar);
-    const goldMat = new THREE.MeshLambertMaterial({ color: 0xf6b921, emissive: 0x5a3a00 });
+    const goldMat = own(new THREE.MeshLambertMaterial({ color: 0xf6b921, emissive: 0x5a3a00 }));
     const jarCoins = new THREE.Mesh(E.geo("co.jarcoins", () => { const g = new THREE.CylinderGeometry(0.215, 0.215, 1, 14); g.translate(0, 0.5, 0); return g; }), goldMat); jarCoins.visible = false; jar.add(jarCoins);
-    const jarTag = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.26), new THREE.MeshBasicMaterial({ map: E.canvasTex(128, 76, (g) => { rr(g, 3, 3, 122, 70, 16); g.fillStyle = "#1d2b4f"; g.fill(); rr(g, 9, 9, 110, 58, 11); g.fillStyle = "#fff6d6"; g.fill(); g.fillStyle = "#1d2b4f"; g.font = `800 40px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("TIPS", 64, 40, 100); }), transparent: true }));
-    jarTag.position.set(0, 0.25, 0.275); jar.add(jarTag);
-    const jarGlass = new THREE.Mesh(E.geo("co.jarglass", () => { const g = new THREE.CylinderGeometry(0.25, 0.25, 0.56, 16, 1, true); g.translate(0, 0.28, 0); return g; }), new THREE.MeshBasicMaterial({ color: 0xbfe2ff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
-    jarGlass.renderOrder = 2; jar.add(jarGlass);
-    { const rim = new THREE.Mesh(E.geo("co.jarrim", () => { const g = new THREE.TorusGeometry(0.25, 0.028, 6, 18); g.rotateX(Math.PI / 2); g.translate(0, 0.56, 0); return g; }), mallowMat); jar.add(rim); }
+    if (!kitOn) {
+      const jarTag = new THREE.Mesh(own(new THREE.PlaneGeometry(0.44, 0.26)), own(new THREE.MeshBasicMaterial({ map: own(E.canvasTex(128, 76, (g) => { rr(g, 3, 3, 122, 70, 16); g.fillStyle = "#1d2b4f"; g.fill(); rr(g, 9, 9, 110, 58, 11); g.fillStyle = "#fff6d6"; g.fill(); g.fillStyle = "#1d2b4f"; g.font = `800 40px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("TIPS", 64, 40, 100); })), transparent: true })));
+      jarTag.position.set(0, 0.25, 0.275); jar.add(jarTag);
+      const jarGlass = new THREE.Mesh(E.geo("co.jarglass", () => { const g = new THREE.CylinderGeometry(0.25, 0.25, 0.56, 16, 1, true); g.translate(0, 0.28, 0); return g; }), own(new THREE.MeshBasicMaterial({ color: 0xbfe2ff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide })));
+      jarGlass.renderOrder = 2; jar.add(jarGlass);
+      { const rim = new THREE.Mesh(E.geo("co.jarrim", () => { const g = new THREE.TorusGeometry(0.25, 0.028, 6, 18); g.rotateX(Math.PI / 2); g.translate(0, 0.56, 0); return g; }), mallowMat); jar.add(rim); }
+    }
     const coinGeo = E.geo("co.coin", () => { const g = new THREE.CylinderGeometry(0.1, 0.1, 0.03, 12); g.rotateX(Math.PI / 2); return g; });
     const tipCoins = [0, 1, 2, 3, 4, 5, 6].map(() => { const m = new THREE.Mesh(coinGeo, goldMat); m.visible = false; ctx.add(m); return m; });
     const jarFill = () => { const k = Math.min(1, tips / (SHIFT * 4 + 6)); jarCoins.visible = tips > 0; jarCoins.scale.y = 0.07 + 0.42 * k; };
@@ -925,9 +1083,17 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     }
     // full-detail customers: {lod:1} was tried (Q1, 12-04) and looks faceted at this close camera (beanies, jackets) for
     // only ~2k fewer triangles per kid; the scene stays under budget (~72 calls / ~41k triangles with 4 customers)
-    // G-56: on the Fastest level (E.lite) the four customers were half of the scene's triangles, so there they take the lighter cut
-    const CUST_LOD = E.lite ? 1 : 0;
-    const pool = [0, 1, 2, 3].map(() => { const k = new SD.Kid.Kid(customerLook(false), { parent: E.world, lod: CUST_LOD }); k.root.visible = false; k.speed = 2.8 * TS; return { kid: k, busy: false, held: null, drink: 0, reach: 0, name: "", vip: false, fid: 2, origMouth: null, sipState: 0, sipT: 0 }; });
+    // G-56: on Fastest (E.lite) or ?kit=1 sculpted Pixar kids, customers use LOD 1 (~3.6k tris vs ~8.5k tris at LOD 0)
+    // and hide redundant per-kid ground shadow quads under ?kit=1 (covered by the scene's combined shadow/glow mesh)
+    const CUST_LOD = (E.lite || kitOn) ? 1 : 0;
+    const pool = [0, 1, 2, 3].map(() => {
+      const k = new SD.Kid.Kid(customerLook(false), { parent: E.world, lod: CUST_LOD });
+      k.root.visible = false;
+      if (kitOn && k.shadow) k.shadow.visible = false;
+      k.speed = 2.8 * TS;
+      return { kid: k, busy: false, held: null, drink: 0, reach: 0, name: "", vip: false, fid: 2, origMouth: null, sipState: 0, sipT: 0 };
+    });
+    if (kitOn && kid && kid.shadow) kid.shadow.visible = false;
     customerPool = pool;
     const line = [];
     let spawned = 0;
@@ -1133,8 +1299,8 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       // slot 0: stove pot
       tmpV1.set(-2.5, 1.628, -1.5); tmpQ1.identity(); tmpS1.set(0.335, 1, 0.335);
       tmpM1.compose(tmpV1, tmpQ1, tmpS1); swirlInst.setMatrixAt(0, tmpM1);
-      // slots 1..6: mugs
-      let mInstCount = 0;
+      // slots 1..6: mugs (+ instanced mugs & straws under ?kit=1)
+      let mInstCount = 0, mugDrawCount = 0, strawDrawCount = 0;
       const sk = calm ? 95 : 145, sd = calm ? 18 : 10.5;
       for (let i = 0; i < 6; i++) {
         const m = mugs[i];
@@ -1144,6 +1310,17 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
           continue;
         }
         m.updateWorldMatrix(true, false);
+        if (mugInst) {
+          mugInst.setMatrixAt(mugDrawCount, m.matrixWorld);
+          if (mugInst.setColorAt) mugInst.setColorAt(mugDrawCount, mugInstColor.setHex(m.userData.color || MUG_COLORS[i]));
+          mugDrawCount++;
+        }
+        if (strawInst && m.userData.hasStraw) {
+          tmpV1.set(0.09, 0.44, 0.04); tmpQ1.identity(); tmpS1.set(1, 1, 1);
+          tmpM2.compose(tmpV1, tmpQ1, tmpS1);
+          tmpM1.multiplyMatrices(m.matrixWorld, tmpM2);
+          strawInst.setMatrixAt(strawDrawCount++, tmpM1);
+        }
         tmpV1.set(0, 0.493, 0); tmpQ1.identity(); tmpS1.set(0.222, 1, 0.222);
         tmpM2.compose(tmpV1, tmpQ1, tmpS1);
         tmpM1.multiplyMatrices(m.matrixWorld, tmpM2);
@@ -1193,10 +1370,29 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
           continue;
         }
         cup.updateWorldMatrix(true, false);
+        if (strawInst && cup.userData.hasStraw) {
+          tmpV1.set(0.14, 0.62, 0.06); tmpQ1.identity(); tmpS1.set(1.35, 1.35, 1.35);
+          tmpM2.compose(tmpV1, tmpQ1, tmpS1);
+          tmpM1.multiplyMatrices(cup.matrixWorld, tmpM2);
+          strawInst.setMatrixAt(strawDrawCount++, tmpM1);
+        }
         tmpV1.set(0, 0.673, 0); tmpQ1.identity(); tmpS1.set(0.402, 1, 0.402);
         tmpM2.compose(tmpV1, tmpQ1, tmpS1);
         tmpM1.multiplyMatrices(cup.matrixWorld, tmpM2);
         swirlInst.setMatrixAt(7 + i, tmpM1);
+      }
+      if (mugInst) {
+        mugInst.count = mugDrawCount;
+        mugInst.visible = mugDrawCount > 0;
+        if (mugDrawCount > 0) {
+          mugInst.instanceMatrix.needsUpdate = true;
+          if (mugInst.instanceColor) mugInst.instanceColor.needsUpdate = true;
+        }
+      }
+      if (strawInst) {
+        strawInst.count = strawDrawCount;
+        strawInst.visible = strawDrawCount > 0;
+        if (strawDrawCount > 0) strawInst.instanceMatrix.needsUpdate = true;
       }
       swirlInst.instanceMatrix.needsUpdate = true;
       // bouncy spring physics for cocoaBuild cup marshmallows (works seamlessly with ten-frame tray!)
@@ -1390,7 +1586,9 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       cur.list = list; cur.colors = colors; cur.n = n; cur.hits = hits.slice(0, n); cur.mugs = [];
       for (let i = 0; i < n; i++) {
         const m = mugs.find((x) => x.userData.free); m.userData.free = false; m.userData.moving = false;
-        m.geometry = mugGeo(ctx, colors[i]); m.position.set(slotX(i, n), COUNTER_Y, MUG_Z); m.rotation.set(0, -0.3, 0); m.scale.setScalar(0.01); m.visible = true;
+        m.userData.color = colors[i];
+        if (!kitOn) m.geometry = mugGeo(ctx, colors[i]);
+        m.position.set(slotX(i, n), COUNTER_Y, MUG_Z); m.rotation.set(0, -0.3, 0); m.scale.setScalar(0.01); m.visible = true;
         setStraw(m, Math.random() < 0.45);
         dropMugMallows(m.userData.idx, true);
         cur.mugs.push(m);
@@ -1401,7 +1599,10 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     /** One plain mug, for an order that was answered on the card. */
     function setupCardMug() {
       const m = mugs.find((x) => x.userData.free); m.userData.free = false; m.userData.moving = false;
-      m.geometry = mugGeo(ctx, U.pick(MUG_COLORS)); m.position.set(slotX(0, 1), COUNTER_Y, MUG_Z); m.rotation.set(0, -0.3, 0); m.scale.setScalar(0.01); m.visible = true;
+      const col = U.pick(MUG_COLORS);
+      m.userData.color = col;
+      if (!kitOn) m.geometry = mugGeo(ctx, col);
+      m.position.set(slotX(0, 1), COUNTER_Y, MUG_Z); m.rotation.set(0, -0.3, 0); m.scale.setScalar(0.01); m.visible = true;
       setStraw(m, Math.random() < 0.45);
       dropMugMallows(m.userData.idx, true);
       cur.cup = m; cur.mugs = [m]; sfx("pop");
@@ -1422,7 +1623,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
       } else if (o.userData.kind === "cup" && o.userData.idx != null) {
         splashArr[7 + o.userData.idx] = 0;
       }
-      if (o.userData.inst) o.userData.inst.count = 0;
+      if (o.userData.inst) { o.userData.inst.count = 0; o.userData.inst.visible = false; }
     }
     function clearCounter(keep) {
       (cur.mugs || []).forEach((m) => {
@@ -1447,12 +1648,12 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     function setupBuild() {
       const cup = cups.find((x) => x.userData.free); cup.userData.free = false; cup.userData.moving = false;
       cup.position.set(CUP_X, COUNTER_Y, MUG_Z); cup.rotation.set(0, -0.4, 0); cup.scale.setScalar(0.01); cup.visible = true;
-      snapCupMallows(cup); cup.userData.inst.count = 0; setStraw(cup, Math.random() < 0.45); cur.cup = cup; cur.count = 0; cur.mugs = [];
+      snapCupMallows(cup); cup.userData.inst.count = 0; cup.userData.inst.visible = false; setStraw(cup, Math.random() < 0.45); cur.cup = cup; cur.count = 0; cur.mugs = [];
       triggerSplash(7 + cup.userData.idx);
       tween(0.36, (k) => applyPopSettle(cup, k, 1.18)); sfx("pop");
       bowl.visible = true; bowl.scale.setScalar(1);
       flyQ.length = 0; for (let i = 0; i < MAX_BUILD; i++) { trayPop[i] = 0; placeCell(i); }
-      trayInst.count = 0; trayInst.instanceMatrix.needsUpdate = true; trayInst.visible = true; tray.visible = true;
+      trayInst.count = 0; trayInst.instanceMatrix.needsUpdate = true; trayInst.visible = false; tray.visible = true;
       tray.scale.set(1, 0.01, 1); tween(0.3, (k) => tray.scale.set(1, Math.max(0.01, ease(k)), 1));
       countN.textContent = "0"; countEl.className = "co-count show"; hintEl.classList.add("show"); last.cx = last.hx = -1;
       ctx.actions([
@@ -1466,7 +1667,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     function setCount(n) {
       snapFlies();
       const prev = cur.count;
-      cur.count = n; cur.cup.userData.inst.count = n; trayInst.count = n; countN.textContent = String(n);
+      cur.count = n; cur.cup.userData.inst.count = n; cur.cup.userData.inst.visible = n > 0; trayInst.count = n; trayInst.visible = n > 0; countN.textContent = String(n);
       for (let i = n; i < MAX_BUILD; i++) { cupMY[i] = 0; cupMV[i] = 0; cupMSq[i] = 0; cupMSqV[i] = 0; cupMSplashed[i] = 1; }
       if (n > prev && n - prev === 1) {
         const idx = n - 1;
@@ -1776,7 +1977,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     ctx.camera(CAM_POS, CAM_LOOK, true);
     chips();
     if (document.fonts && document.fonts.ready) {
-      const redraw = () => { if (!ctx.alive) return; const g = menuTex.sdCanvas.getContext("2d"); drawMenu(g, 256, 320, closed); menuTex.needsUpdate = true; if (cur && cur.list && tags.visible && !cur.answered) drawTags(-1, -1); };
+      const redraw = () => { if (!ctx.alive) return; if (menuTex.sdDrawClosed) menuTex.sdDrawClosed(closed); else { const g = menuTex.sdCanvas.getContext("2d"); drawMenu(g, 256, 320, closed); menuTex.needsUpdate = true; } if (cur && cur.list && tags.visible && !cur.answered) drawTags(-1, -1); };
       document.fonts.ready.then(redraw);
       if (document.fonts.load) document.fonts.load("700 64px Andika").then(redraw, () => {});
     }
@@ -1791,7 +1992,7 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     await wait(0.4); kid.react("wave");
     spawn();
     wait(1.4).then(() => spawn());
-    wait(3.0).then(() => spawn());
+    if (!kitOn) wait(3.0).then(() => spawn());
     const lingerers = [];
     for (let i = 0; i < SHIFT; i++) {
       if (!line.length && !spawn()) { await wait(0.5); i--; continue; }
@@ -1813,8 +2014,8 @@ body.co-on #actions{width:max-content;max-width:calc(100vw - 24px)}
     }
     bubble(null);
     // closing time: the board flips to "Sold out!", the kid cheers, the jar's tips fly up to the coin counter
-    closed = true; drawMenu(menuTex.sdCanvas.getContext("2d"), 256, 320, true); menuTex.needsUpdate = true;
-    tween(0.4, (k) => { menu.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.12); });
+    closed = true; if (menuTex.sdDrawClosed) menuTex.sdDrawClosed(true); else { drawMenu(menuTex.sdCanvas.getContext("2d"), 256, 320, true); menuTex.needsUpdate = true; }
+    if (!kitOn) tween(0.4, (k) => { menu.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.12); });
     kid.faceTo(KID_FACE); kid.react("cheer", { hold: true }); sfx("cheer"); heartBurst(KID_X, KID_Y + 2.15, KID_Z, true);
     (async () => { for (let n = 0; n < 6 && ctx.alive; n++) { await wait(1.3); if (ctx.alive) kid.react("cheer", { hold: true }); } })();
     // the customers still in the yard finish their cocoa and clap
