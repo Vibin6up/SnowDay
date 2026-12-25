@@ -166,25 +166,32 @@ def step(ph, duty, stride, lift, strike=-14.0, toe=28.0, kick=6.0):
 def walk_pose(ph, stride=WALK, amount=1.0):
     """The walk at phase 0..1 (0 = left heel down). `amount` fades the swing of the body in and out for start and stop."""
     c, s = math.cos(2 * math.pi * ph), math.sin(2 * math.pi * ph)
+    c2 = math.cos(2 * math.pi * (ph - 0.045))                         # the chest answers the hips a moment later
+    s2 = math.sin(2 * math.pi * (ph - 0.045))
+    c3 = math.cos(2 * math.pi * (ph - 0.085))                         # head & neck overlap behind chest
+    s3 = math.sin(2 * math.pi * (ph - 0.085))
+    bounce = math.cos(4 * math.pi * (ph - 0.055))
     P = stand()
-    zl, yl, pl, al, bl = step(ph, 0.60, stride, 0.085, toe=32.0, kick=9.0)
-    zr, yr, pr, ar, br = step(ph + 0.5, 0.60, stride, 0.085, toe=32.0, kick=9.0)
+    zl, yl, pl, al, bl = step(ph, 0.60, stride, 0.105, strike=-16.0, toe=34.0, kick=13.0)
+    zr, yr, pr, ar, br = step(ph + 0.5, 0.60, stride, 0.105, strike=-16.0, toe=34.0, kick=13.0)
     P["footL"], P["footR"] = (0.012, yl, zl, pl, 7.0, al, bl), (-0.012, yr, zr, pr, -7.0, ar, br)        # the same width and toe-out as standing: a foot never shuffles between the two
-    P["hips"] = (0.016 * math.sin(2 * math.pi * (ph - 0.02)) * amount, -0.030 - 0.016 * math.cos(4 * math.pi * (ph - 0.045)) * amount, 0.0)
-    P["hips_r"] = (3.0 * amount, -8.0 * c * amount, 3.5 * math.sin(2 * math.pi * (ph - 0.03)) * amount)
-    c2 = math.cos(2 * math.pi * (ph - 0.035))                         # the chest answers the hips a moment later
-    P["spine"] = (1.0 * amount, 6.0 * c2 * amount, -1.8 * s * amount)
-    P["chest"] = (2.0 * amount, 8.0 * c2 * amount, -1.6 * s * amount)
-    c3 = math.cos(2 * math.pi * (ph - 0.06))
-    P["neck"] = (-1.5 * amount, -2.5 * c3 * amount, 0.0)
-    P["head"] = (-3.5 * amount + 2.0 * math.cos(4 * math.pi * (ph - 0.11)) * amount - 1.0, -3.5 * c3 * amount, 1.2 * s * amount)
-    for sd, o in (("L", 0.0), ("R", 0.5)):
+    # Joyful buoyant bounce + livelier lateral hip weight-shift & figure-8 roll
+    P["hips"] = (0.025 * math.sin(2 * math.pi * (ph - 0.02)) * amount, -0.040 - 0.026 * bounce * amount, 0.008 * math.cos(4 * math.pi * (ph - 0.03)) * amount)
+    P["hips_r"] = ((4.5 + 1.8 * bounce) * amount, -10.5 * c * amount, 5.5 * math.sin(2 * math.pi * (ph - 0.035)) * amount)
+    P["spine"] = ((1.2 - 1.5 * bounce) * amount, 7.5 * c2 * amount, -2.8 * s2 * amount)
+    P["chest"] = ((2.2 - 2.6 * math.cos(4 * math.pi * (ph - 0.09))) * amount, 11.0 * c2 * amount, -2.6 * s2 * amount)
+    P["neck"] = (-2.0 * amount + 1.4 * math.cos(4 * math.pi * (ph - 0.11)) * amount, -3.5 * c3 * amount, 0.8 * s3 * amount)
+    P["head"] = (-4.0 * amount + 3.2 * math.cos(4 * math.pi * (ph - 0.14)) * amount - 1.0, -5.0 * c3 * amount, 2.2 * s3 * amount)
+    for sd, o, sg in (("L", 0.0, 1.0), ("R", 0.5, -1.0)):
         q = ph + o
         sw = -math.cos(2 * math.pi * (q - 0.04))                      # this arm is forward when the other leg is
-        el = -math.cos(2 * math.pi * (q - 0.10))                      # the elbow follows the shoulder, the hand follows the elbow
-        ha = -math.cos(2 * math.pi * (q - 0.17))
-        P["arm" + sd] = arm(side=-13.0 + 2.0 * amount * max(0.0, -sw), fwd=3.0 + (3.0 + 36.0 * sw) * amount, bend=14.0 + (14.0 + 18.0 * el) * amount, hand=(10.0 * ha * amount, 0.0, 0.0))
-        P["shoulder" + sd] = (0.0, 6.0 * sw * amount)
+        el = -math.cos(2 * math.pi * (q - 0.115))                     # soft elbow follow-through behind shoulder
+        ha = -math.cos(2 * math.pi * (q - 0.195))                     # playful wrist lag behind elbow
+        side_flare = 3.2 * max(0.0, -sw) + 1.6 * (0.5 - 0.5 * bounce)
+        P["arm" + sd] = arm(side=-10.5 + side_flare * amount, fwd=3.0 + (4.0 + 44.0 * sw) * amount, twist=-6.0 * sw * amount,
+                            bend=14.0 + (18.0 + 23.0 * el) * amount, hand=(16.0 * ha * amount, 4.0 * sg * el * amount, 0.0))
+        P["shoulder" + sd] = ((1.5 + 2.2 * math.cos(4 * math.pi * (q - 0.09))) * amount, 8.5 * sw * amount)
+    P["shapes"] = faces(("neutral", 1.0 - 0.45 * amount), ("smile", 0.55 * amount))
     return P
 
 
@@ -195,25 +202,30 @@ def walk(t):
 
 def run_pose(ph, stride=1.34):
     c, s = math.cos(2 * math.pi * ph), math.sin(2 * math.pi * ph)
+    c2, s2 = math.cos(2 * math.pi * (ph - 0.045)), math.sin(2 * math.pi * (ph - 0.045))
+    c3, s3 = math.cos(2 * math.pi * (ph - 0.09)), math.sin(2 * math.pi * (ph - 0.09))
     duty = 0.34
+    bounce = math.cos(4 * math.pi * (ph - duty / 2))
     P = stand()
-    zl, yl, pl, al, bl = step(ph, duty, stride, 0.20, strike=-5.0, toe=40.0, kick=22.0)
-    zr, yr, pr, ar, br = step(ph + 0.5, duty, stride, 0.20, strike=-5.0, toe=40.0, kick=22.0)
+    zl, yl, pl, al, bl = step(ph, duty, stride, 0.235, strike=-6.0, toe=42.0, kick=27.0)
+    zr, yr, pr, ar, br = step(ph + 0.5, duty, stride, 0.235, strike=-6.0, toe=42.0, kick=27.0)
     P["footL"], P["footR"] = (0.0, yl, zl + 0.02, pl, 2.0, al, bl), (0.0, yr, zr + 0.02, pr, -2.0, ar, br)
-    P["hips"] = (0.010 * math.sin(2 * math.pi * (ph - 0.05)), -0.070 - 0.030 * math.cos(4 * math.pi * (ph - duty / 2)), 0.0)      # lowest with the weight on one foot, highest in the air
-    P["hips_r"] = (9.0, -9.0 * c, 2.5 * s)
-    c2 = math.cos(2 * math.pi * (ph - 0.04))
-    P["spine"] = (3.0, 7.0 * c2, -1.5 * s)
-    P["chest"] = (3.0, 9.0 * c2, -1.5 * s)
-    P["neck"] = (-5.0, -3.0 * c2, 0.0)
-    P["head"] = (-8.0 + 1.5 * math.cos(4 * math.pi * (ph - 0.12)), -4.0 * c2, 0.0)
-    for sd, o in (("L", 0.0), ("R", 0.5)):
+    # Buoyant joyful flight arc + lively lateral weight shift & snappy forward lean
+    P["hips"] = (0.018 * math.sin(2 * math.pi * (ph - 0.05)), -0.072 - 0.044 * bounce, 0.012 * math.cos(4 * math.pi * (ph - 0.06)))
+    P["hips_r"] = (10.5 + 2.5 * bounce, -12.0 * c, 4.2 * s)
+    P["spine"] = (3.5 - 2.0 * bounce, 9.0 * c2, -2.5 * s2)
+    P["chest"] = (4.5 - 3.8 * math.cos(4 * math.pi * (ph - 0.10)), 12.5 * c2, -2.4 * s2)
+    P["neck"] = (-6.0 + 1.8 * math.cos(4 * math.pi * (ph - 0.12)), -4.0 * c3, 0.8 * s3)
+    P["head"] = (-10.0 + 3.2 * math.cos(4 * math.pi * (ph - 0.15)), -6.0 * c3, 1.8 * s3)
+    for sd, o, sg in (("L", 0.0, 1.0), ("R", 0.5, -1.0)):
         q = ph + o
         sw = -math.cos(2 * math.pi * (q - 0.03))
-        el = -math.cos(2 * math.pi * (q - 0.09))
-        P["arm" + sd] = arm(side=-15.0 + 5.0 * max(0.0, -sw), fwd=2.0 + 40.0 * sw, bend=82.0 + 16.0 * el, hand=(8.0 * -math.cos(2 * math.pi * (q - 0.16)), 0.0, 0.0))
-        P["shoulder" + sd] = (2.0, 7.0 * sw)
-    P["shapes"] = face("smile")
+        el = -math.cos(2 * math.pi * (q - 0.105))
+        ha = -math.cos(2 * math.pi * (q - 0.185))
+        P["arm" + sd] = arm(side=-11.5 + 7.5 * max(0.0, -sw) + 2.0 * (0.5 - 0.5 * bounce), fwd=3.0 + 48.0 * sw, twist=-8.0 * sw,
+                            bend=80.0 + 24.0 * el, hand=(15.0 * ha, 3.0 * sg * el, 0.0))
+        P["shoulder" + sd] = (3.5 + 2.5 * math.cos(4 * math.pi * (q - 0.08)), 9.5 * sw)
+    P["shapes"] = faces(("happy", 0.72), ("smile", 0.28))
     return P
 
 
@@ -225,11 +237,15 @@ def run(t):
 @clip("start", "clips_core", 6 * F, next="walk", travel_by=("R", "ball"), note="stand to walk: a small sink, then the first step; move the kid along `travel` (it ends at the walk's speed)")
 def start(t):
     d = 6 * F
-    u = t / d
     # the walk is entered at phase 0.80 (the left foot in the air, about to land) and left at phase 0 = the loop's first key
     W = walk_pose(0.80 + t * t / (2 * d), amount=seg(t, 0.03, d))       # the steps speed up evenly, to the walk's own pace at the last key
     S = stand()
-    S["hips"] = (-0.012 * bump(t, 0, 0.10, 0.10, 0.25), -0.010 - 0.022 * bump(t, 0.0, 0.10, 0.12, 0.3), 0.0)      # sink and shift onto the right foot first
+    dip = bump(t, 0.0, 0.09, 0.11, 0.24)
+    S["hips"] = (-0.016 * dip, -0.010 - 0.030 * dip, -0.014 * dip)      # crisp anticipation sink & lean onto right foot
+    S["chest"] = (4.0 * bump(t, 0.05, 0.18, 0.22, d), 0.0, 0.0)
+    S["head"] = (-1.0 - 3.5 * bump(t, 0.04, 0.16, 0.20, d), 0.0, 0.0)
+    S["armL"] = arm(side=-10.0, fwd=3.0 - 6.0 * dip, bend=16.0 + 6.0 * dip)
+    S["armR"] = arm(side=-10.0, fwd=3.0 + 5.0 * dip, bend=16.0 + 5.0 * dip)
     P = mix(S, W, seg(t, 0.04, d - 0.03))
     f = W["footL"]                                                     # the left foot is lifted first, then carried forward
     P["footL"] = (f[0], f[1] * seg(t, 0.0, 0.10), f[2] * seg(t, 0.07, 0.24), f[3] * seg(t, 0.05, 0.2), f[4], f[5] * seg(t, 0.06, 0.22), f[6] * seg(t, 0.06, 0.22))
@@ -243,11 +259,13 @@ def stop(t):
     tt = min(t, ds)
     W = walk_pose(0.10 + tt - tt * tt / (2 * ds), amount=1 - seg(t, 0.0, d * 0.75))      # the steps slow evenly from the walk's own pace to nothing
     S = stand()
-    rock = bump(t, 0.05, 0.22, 0.24, d)
-    S["hips"] = (0.0, -0.010 - 0.016 * rock, 0.012 * rock)
-    S["chest"] = (4.0 * rock, 0.0, 0.0)
-    S["head"] = (-1.0 - 3.0 * bump(t, 0.10, 0.28, 0.30, d), 0.0, 0.0)
-    S["armL"] = arm(fwd=3.0 + 9.0 * bump(t, 0.08, 0.26, 0.28, d)); S["armR"] = arm(fwd=3.0 + 7.0 * bump(t, 0.12, 0.30, 0.32, d))
+    rock = bump(t, 0.05, 0.21, 0.23, d)
+    settle = bump(t, 0.26, 0.35, 0.36, d)
+    S["hips"] = (0.0, -0.010 - 0.022 * rock + 0.004 * settle, 0.018 * rock)
+    S["chest"] = (6.0 * rock - 2.0 * settle, 0.0, 0.0)
+    S["head"] = (-1.0 - 4.5 * bump(t, 0.09, 0.26, 0.28, d) + 2.0 * settle, 0.0, 0.0)
+    S["armL"] = arm(side=-10.0 + 3.0 * rock, fwd=3.0 + 14.0 * bump(t, 0.07, 0.25, 0.27, d), bend=14.0 + 10.0 * rock, hand=(8.0 * rock, 0.0, 0.0))
+    S["armR"] = arm(side=-10.0 + 2.5 * rock, fwd=3.0 + 11.0 * bump(t, 0.11, 0.29, 0.31, d), bend=14.0 + 9.0 * rock, hand=(7.0 * rock, 0.0, 0.0))
     P = mix(W, S, seg(t, 0.06, d * 0.72))
     uz = seg(t, 0.03, 0.24)                                            # both feet are where they will stand before the right one comes down
     P["footL"] = mixv(W["footL"], S["footL"], uz)
@@ -268,18 +286,25 @@ def turn_l(t):
     P = stand()
     def foot(dx, yaw0, a, b):
         u = sm((t - a - 0.035) / (b - a - 0.07))                       # the step turns the foot's place by the whole angle; before and after it, the place stays where it is in the world
-        lift = 0.070 * math.sin(math.pi * clamp((t - a) / (b - a))) ** 0.7
-        return (dx, lift, 0.0, 5.0 * math.sin(math.pi * clamp((t - a) / (b - a))) ** 2, yaw0 + ang * u - psi, 0.0, 0.0, ang * u - psi)
+        lift = 0.088 * math.sin(math.pi * clamp((t - a) / (b - a))) ** 0.7
+        return (dx, lift, 0.0, 7.0 * math.sin(math.pi * clamp((t - a) / (b - a))) ** 2, yaw0 + ang * u - psi, 0.0, 0.0, ang * u - psi)
     P["footL"] = foot(0.012, 7.0, 0.03, 0.30)                          # the inside foot goes first
     P["footR"] = foot(-0.012, -7.0, 0.30, d - 0.03)
-    P["hips"] = (0.014 * bump(t, 0.25, 0.4, 0.45, d) - 0.016 * bump(t, 0.0, 0.10, 0.2, 0.32), -0.030 - 0.012 * math.sin(math.pi * t / d) ** 2 + 0.020 * seg(t, d - 0.15, d), 0.0)
-    lead = bump(t, 0.0, 0.14, 0.26, d - 0.04)                          # the eyes and head go first, the chest after them
-    P["head"] = (-1.0, 22.0 * lead, -3.0 * lead)
-    P["neck"] = (0.0, 8.0 * lead, 0.0)
-    P["chest"] = (2.0 * lead, 9.0 * bump(t, 0.04, 0.20, 0.30, d - 0.02), 0.0)
-    P["gaze"] = (10.0 * bump(t, 0.0, 0.08, 0.2, 0.4), 0.0)
-    P["armL"] = arm(side=-13.0 + 6.0 * lead, fwd=3.0 - 8.0 * lead)
-    P["armR"] = arm(side=-13.0 + 4.0 * lead, fwd=3.0 + 12.0 * bump(t, 0.06, 0.22, 0.34, d))
+    step_bob = math.sin(math.pi * t / d) ** 2
+    step_pop = math.sin(2 * math.pi * clamp(t / d)) ** 2
+    P["hips"] = (0.020 * bump(t, 0.25, 0.4, 0.45, d) - 0.022 * bump(t, 0.0, 0.10, 0.2, 0.32), -0.036 - 0.018 * step_bob + 0.014 * step_pop + 0.026 * seg(t, d - 0.15, d), 0.0)
+    lead = bump(t, 0.0, 0.13, 0.26, d - 0.04)                          # the eyes and head go first, the chest after them
+    P["hips_r"] = (2.5 * step_bob, -7.0 * bump(t, 0.06, 0.22, 0.32, d), -3.2 * bump(t, 0.04, 0.20, 0.30, d))
+    P["spine"] = (2.0 * lead, 5.5 * bump(t, 0.03, 0.18, 0.28, d - 0.02), -1.5 * lead)
+    P["chest"] = (3.5 * lead, 13.0 * bump(t, 0.04, 0.20, 0.30, d - 0.02), -2.5 * lead)
+    P["neck"] = (-1.5 * lead, 10.0 * lead, -1.5 * lead)
+    P["head"] = (-2.5 * lead - 1.0, 26.0 * lead, -5.5 * lead)
+    P["gaze"] = (12.0 * bump(t, 0.0, 0.08, 0.22, 0.42), 2.0 * lead)
+    P["armL"] = arm(side=-10.0 + 10.0 * lead, fwd=3.0 - 13.0 * lead, bend=16.0 + 12.0 * lead, hand=(8.0 * lead, 0.0, 0.0))
+    P["armR"] = arm(side=-10.0 + 8.0 * lead, fwd=3.0 + 18.0 * bump(t, 0.06, 0.22, 0.34, d), bend=16.0 + 15.0 * lead, hand=(10.0 * bump(t, 0.09, 0.25, 0.38, d), 0.0, 0.0))
+    P["shoulderL"] = (3.0 * lead, -4.0 * lead)
+    P["shoulderR"] = (4.0 * lead, 6.0 * lead)
+    P["shapes"] = faces(("neutral", 1.0 - 0.55 * lead), ("smile", 0.55 * lead))
     return P
 
 
@@ -289,38 +314,49 @@ def turn_l(t):
 @clip("idle", "clips_core", 3.2, loop=True, fps=7.5, note="one breath and one blink; the game may add its own blinks")
 def idle(t):
     P = stand()
-    br = 0.5 - 0.5 * math.cos(2 * math.pi * t / 3.2)                   # in over the first half, out over the second
-    late = 0.5 - 0.5 * math.cos(2 * math.pi * (t - 0.22) / 3.2)
-    sh = wave(t, 3.2, 0.1)
-    P["hips"] = (0.005 * sh, -0.010 - 0.002 * br, 0.0)
-    P["hips_r"] = (0.0, 0.0, 0.5 * sh)
-    P["spine"] = (-0.8 * br, 0.0, -0.4 * sh)
-    P["chest"] = (-1.6 * br, 0.6 * sh, 0.0)
-    P["neck"] = (0.8 * late, 0.0, 0.0)
-    P["head"] = (-1.0 + 1.2 * late, -1.0 * wave(t, 3.2, 0.2), 0.5 * sh)
-    for sd, k in (("L", 1.0), ("R", 0.8)):
-        P["shoulder" + sd] = (1.8 * late * k, 0.0)
-        P["arm" + sd] = arm(side=-13.0 + 1.6 * late * k, bend=14.0 + 2.0 * late, hand=(1.5 * wave(t, 3.2, 0.3), 0.0, 0.0))
-    P["shapes"] = blink(t, 2.4, face("neutral"))
+    # Warm organic double-harmonic breath + gentle curious weight shift & soft head tilt
+    br = 0.5 - 0.5 * math.cos(2 * math.pi * t / 3.2)
+    br_late = 0.5 - 0.5 * math.cos(2 * math.pi * (t - 0.24) / 3.2)
+    br_arm = 0.5 - 0.5 * math.cos(2 * math.pi * (t - 0.36) / 3.2)
+    sw = wave(t, 3.2, 0.08)
+    sw2 = wave(t, 3.2, 0.22)
+    bob = 0.5 - 0.5 * math.cos(4 * math.pi * t / 3.2)
+    peek = bump(t, 0.85, 1.30, 1.85, 2.35) - 0.65 * bump(t, 2.25, 2.55, 2.80, 3.10)
+    P["hips"] = (0.018 * sw, -0.014 - 0.009 * br - 0.005 * bob, 0.004 * sw2)
+    P["hips_r"] = (1.0 * br, 2.2 * sw, 2.4 * sw)
+    P["spine"] = (-2.6 * br + 0.8 * bob, -1.8 * sw, -1.8 * sw2)
+    P["chest"] = (-4.2 * br, 2.8 * sw2 + 2.0 * peek, -1.2 * sw2)
+    P["neck"] = (1.8 * br_late, 2.4 * peek, -1.4 * sw2)
+    P["head"] = (-1.0 + 3.0 * br_late - 2.2 * abs(peek), 5.5 * peek - 2.8 * wave(t, 3.2, 0.26), 3.6 * sw2 + 3.2 * peek)
+    for sd, k, sg in (("L", 1.0, 1.0), ("R", 0.85, -1.0)):
+        P["shoulder" + sd] = (3.8 * br_late * k + 0.8 * sg * sw2, 1.4 * br_late)
+        P["arm" + sd] = arm(side=-11.5 + 3.8 * br_arm * k + 1.0 * sg * sw, fwd=3.0 + 2.6 * br_arm + 2.8 * sg * sw2,
+                            bend=14.0 + 5.5 * br_arm + 1.5 * bob, hand=(5.0 * wave(t, 3.2, 0.34 + (0.05 if sg < 0 else 0.0)), 1.5 * sg * br_arm, 0.0))
+    P["gaze"] = (7.5 * peek, 2.5 * bump(t, 0.90, 1.35, 1.75, 2.15))
+    P["shapes"] = blink(t, 2.4, faces(("neutral", 0.72), ("smile", 0.28 + 0.24 * br)))
     return P
 
 
 @clip("look", "clips_core", 3.2, fps=7.5, next="idle", note="looks to one side, then the other, then up; eyes first, head after, chest last")
 def look(t):
     P = stand()
-    eye = spl(t, [(0.0, 0.0), (0.2, -11.0), (0.9, -8.0), (1.15, 11.0), (1.9, 9.0), (2.2, 0.0), (3.2, 0.0)])
-    hy = spl(t, [(0.0, 0.0), (0.12, 3.0), (0.62, -34.0), (1.05, -31.0), (1.6, 30.0), (2.0, 28.0), (2.5, 4.0), (2.8, -2.0), (3.2, 0.0)])
-    cy = spl(t, [(0.0, 0.0), (0.25, 0.0), (0.8, -9.0), (1.2, -8.0), (1.8, 8.0), (2.1, 8.0), (2.8, 0.0), (3.2, 0.0)])
-    up = bump(t, 2.15, 2.5, 2.7, 3.05)
-    P["gaze"] = (eye, 7.0 * bump(t, 2.05, 2.3, 2.6, 2.9))
-    P["head"] = (-1.0 - 11.0 * up + 2.0 * bump(t, 0.3, 0.7, 0.9, 1.3), hy * 0.72, -3.0 * hy / 34.0)
-    P["neck"] = (-3.0 * up, hy * 0.28, 0.0)
-    P["chest"] = (-1.5 * up, cy, 0.0)
-    P["spine"] = (0.0, cy * 0.5, 0.0)
-    P["hips"] = (0.006 * cy / 9.0, -0.010, 0.0)
-    P["armL"] = arm(fwd=3.0 - 0.5 * cy, side=-13.0 + 1.5 * up)
-    P["armR"] = arm(fwd=3.0 + 0.5 * cy, side=-13.0 + 1.5 * up)
-    P["shapes"] = blink(t, 1.2, blink(t, 2.9, mixv(face("neutral"), face("smile"), 0.5 * up)))
+    eye = spl(t, [(0.0, 0.0), (0.2, -12.0), (0.9, -9.0), (1.15, 12.0), (1.9, 10.0), (2.2, 0.0), (3.2, 0.0)])
+    hy = spl(t, [(0.0, 0.0), (0.12, 4.0), (0.62, -38.0), (1.05, -34.0), (1.6, 35.0), (2.0, 31.0), (2.5, 5.0), (2.8, -2.5), (3.2, 0.0)])
+    cy = spl(t, [(0.0, 0.0), (0.25, 0.0), (0.8, -12.0), (1.2, -10.0), (1.8, 11.5), (2.1, 10.5), (2.8, 0.0), (3.2, 0.0)])
+    up = bump(t, 2.15, 2.50, 2.72, 3.05)
+    dip = bump(t, 0.08, 0.35, 0.95, 1.25) + 0.8 * bump(t, 1.25, 1.55, 1.95, 2.25)
+    P["gaze"] = (eye, 8.5 * bump(t, 2.02, 2.30, 2.65, 2.92))
+    P["head"] = (-1.0 - 14.0 * up + 3.0 * bump(t, 0.3, 0.7, 0.9, 1.3), hy * 0.72, -5.2 * hy / 38.0 + 3.0 * up)
+    P["neck"] = (-4.0 * up, hy * 0.28, -1.5 * hy / 38.0)
+    P["chest"] = (-3.2 * up + 1.5 * dip, cy, -1.8 * cy / 12.0)
+    P["spine"] = (-1.0 * up, cy * 0.55, -1.2 * cy / 12.0)
+    P["hips"] = (0.014 * cy / 12.0, -0.010 - 0.012 * dip + 0.004 * up, 0.006 * up)
+    P["hips_r"] = (-1.5 * up, cy * 0.25, 2.2 * cy / 12.0)
+    P["shoulderL"] = (3.5 * up + 1.5 * max(0.0, -cy / 12.0), 3.0 * max(0.0, -cy / 12.0))
+    P["shoulderR"] = (3.5 * up + 1.5 * max(0.0, cy / 12.0), 3.0 * max(0.0, cy / 12.0))
+    P["armL"] = arm(side=-10.0 + 4.5 * up + 2.0 * abs(cy / 12.0), fwd=3.0 - 0.75 * cy, bend=16.0 + 8.0 * up + 5.0 * dip, hand=(6.0 * up - 5.0 * cy / 12.0, 0.0, 0.0))
+    P["armR"] = arm(side=-10.0 + 4.5 * up + 2.0 * abs(cy / 12.0), fwd=3.0 + 0.75 * cy, bend=16.0 + 8.0 * up + 5.0 * dip, hand=(6.0 * up + 5.0 * cy / 12.0, 0.0, 0.0))
+    P["shapes"] = blink(t, 1.2, blink(t, 2.9, faces(("neutral", 1.0 - 0.65 * up), ("smile", 0.65 * up), ("surprised", 0.18 * bump(t, 2.25, 2.50, 2.68, 2.92)))))
     return P
 
 
@@ -335,68 +371,76 @@ def hop_foot(hy, pitch, tuck, x, yaw):
 @clip("jump", "clips_core", 16 * F, events=dict(leave=0.37, land=0.70), next="idle", note="a hop on the spot: the hips carry the body up (the root stays)")
 def jump(t):
     P = stand()
-    hy = spl(t, [(0.0, -0.010), (0.22, -0.150), (0.30, -0.110), (0.36, 0.020), (0.53, 0.240), (0.70, 0.030), (0.82, -0.130), (0.95, -0.020), (16 * F, -0.010)])
+    # Crisp anticipation crouch -> energetic apex stretch -> cushioned landing squash -> bouncy overshoot settle
+    hy = spl(t, [(0.0, -0.010), (0.21, -0.185), (0.29, -0.135), (0.36, 0.025), (0.53, 0.275), (0.70, 0.028), (0.81, -0.160), (0.93, 0.008), (1.00, -0.016), (16 * F, -0.010)])
     air = bump(t, 0.35, 0.42, 0.64, 0.71)
-    toe = spl(t, [(0.0, 0.0), (0.26, 0.0), (0.37, 32.0), (0.55, 34.0), (0.70, 22.0), (0.80, 0.0), (16 * F, 0.0)])       # push off through the toes, land through them
-    P["footL"] = hop_foot(hy, toe, 0.030 * bump(t, 0.38, 0.5, 0.56, 0.70), 0.012, 7.0)
-    P["footR"] = hop_foot(hy, toe * 0.92, 0.042 * bump(t, 0.40, 0.52, 0.58, 0.70), -0.012, -7.0)
-    crouch = bump(t, 0.0, 0.2, 0.26, 0.36) + 0.8 * bump(t, 0.72, 0.82, 0.84, 1.0)
-    P["hips"] = (0.0, hy, -0.030 * crouch)
-    P["hips_r"] = (16.0 * crouch - 4.0 * air, 0.0, 0.0)
-    P["spine"] = (9.0 * crouch - 3.0 * air, 0.0, 0.0)
-    P["chest"] = (8.0 * bump(t - 0.02, 0.0, 0.2, 0.26, 0.36) + 6.0 * bump(t - 0.03, 0.72, 0.82, 0.84, 1.0) - 5.0 * air, 0.0, 0.0)
-    P["head"] = (-1.0 - 10.0 * crouch + 6.0 * air, 0.0, 0.0)
-    af = spl(t, [(0.0, 3.0), (0.22, -38.0), (0.30, -30.0), (0.46, 150.0), (0.62, 140.0), (0.84, 20.0), (0.96, -4.0), (16 * F, 3.0)])
-    for sd, lag in (("L", 0.0), ("R", 0.025)):
-        a = spl(t - lag, [(0.0, 3.0), (0.22, -38.0), (0.30, -30.0), (0.46, 150.0), (0.62, 140.0), (0.84, 20.0), (0.96, -4.0), (16 * F, 3.0)])
-        P["arm" + sd] = arm(side=-13.0 + 22.0 * bump(t - lag, 0.3, 0.46, 0.6, 0.84), fwd=a, bend=14.0 + 26.0 * bump(t - lag - 0.03, 0.05, 0.22, 0.28, 0.40) + 30.0 * bump(t - lag - 0.03, 0.66, 0.84, 0.86, 1.0),
-                               hand=(-12.0 * bump(t - lag - 0.06, 0.3, 0.42, 0.5, 0.7), 0.0, 0.0))
-        P["shoulder" + sd] = (10.0 * bump(t - lag, 0.34, 0.46, 0.6, 0.8), 0.0)
-    P["shapes"] = faces(("neutral", 1 - air), ("happy", air), ("determined", 0.5 * bump(t, 0.0, 0.15, 0.25, 0.35)))
+    toe = spl(t, [(0.0, 0.0), (0.24, 0.0), (0.37, 36.0), (0.54, 40.0), (0.70, 24.0), (0.79, 0.0), (16 * F, 0.0)])       # push off through toes, land softly through them
+    P["footL"] = hop_foot(hy, toe, 0.042 * bump(t, 0.38, 0.50, 0.56, 0.70), 0.012, 7.0)
+    P["footR"] = hop_foot(hy, toe * 0.90, 0.062 * bump(t, 0.40, 0.52, 0.58, 0.70), -0.012, -7.0)
+    crouch = bump(t, 0.0, 0.20, 0.25, 0.35) + 0.85 * bump(t, 0.71, 0.81, 0.83, 0.94)
+    rebound = bump(t, 0.88, 0.94, 0.96, 16 * F)
+    P["hips"] = (0.0, hy, -0.040 * crouch + 0.010 * air)
+    P["hips_r"] = (20.0 * crouch - 7.0 * air - 2.5 * rebound, 0.0, 0.0)
+    P["spine"] = (12.0 * crouch - 6.0 * air - 2.0 * rebound, 0.0, 0.0)
+    P["chest"] = (10.0 * bump(t - 0.02, 0.0, 0.20, 0.25, 0.35) + 8.0 * bump(t - 0.03, 0.71, 0.81, 0.83, 0.94) - 9.0 * air - 2.5 * rebound, 0.0, 0.0)
+    P["head"] = (-1.0 - 13.0 * crouch - 9.0 * air + 3.0 * rebound, 0.0, 0.0)
+    P["gaze"] = (0.0, 6.0 * air - 3.0 * bump(t, 0.70, 0.80, 0.84, 0.95))
+    for sd, lag, k in (("L", 0.0, 1.0), ("R", 0.022, -1.0)):
+        a = spl(t - lag, [(0.0, 3.0), (0.21, -48.0), (0.29, -36.0), (0.45, 162.0), (0.61, 148.0), (0.82, 28.0), (0.94, -10.0), (16 * F, 3.0)])
+        side = -10.0 + 32.0 * bump(t - lag, 0.29, 0.45, 0.59, 0.83) + 5.0 * bump(t - lag, 0.04, 0.20, 0.26, 0.36)
+        bd = 14.0 + 34.0 * bump(t - lag - 0.03, 0.04, 0.21, 0.27, 0.39) + 38.0 * bump(t - lag - 0.03, 0.65, 0.82, 0.85, 0.96) + 8.0 * bump(t - lag - 0.04, 0.44, 0.56, 0.60, 0.68)
+        P["arm" + sd] = arm(side=side, fwd=a, twist=-14.0 * air, bend=bd,
+                            hand=(-22.0 * bump(t - lag - 0.055, 0.28, 0.42, 0.52, 0.70) + 14.0 * bump(t - lag - 0.05, 0.70, 0.84, 0.88, 0.98), 4.0 * k * air, 0.0))
+        P["shoulder" + sd] = (16.0 * bump(t - lag, 0.33, 0.45, 0.58, 0.78) - 4.0 * bump(t, 0.04, 0.20, 0.26, 0.34), 0.0)
+    P["shapes"] = faces(("neutral", max(0.0, 1.0 - air - 0.5 * bump(t, 0.0, 0.15, 0.25, 0.35))), ("laugh", 0.55 * air), ("happy", 0.55 * air + 0.3 * rebound), ("determined", 0.55 * bump(t, 0.0, 0.15, 0.25, 0.35)))
     return P
 
 
 @clip("shiver", "clips_core", 0.8, loop=True, note="hugging itself, knees together, a quick tremble; lay it over idle or play alone")
 def shiver(t):
     P = stand()
-    tr = wave(t, 0.8 / 3.0)                                            # three shakes a loop
+    tr = wave(t, 0.8 / 3.0)                                            # three snappy shakes a loop
     tr2 = wave(t, 0.8 / 3.0, 0.22)
     slow = wave(t, 0.8)
-    P["hips"] = (0.0, -0.040 + 0.003 * tr, -0.010)
+    bounce = 0.5 - 0.5 * math.cos(4 * math.pi * t / 0.8)
+    P["hips"] = (0.008 * slow, -0.048 + 0.006 * tr - 0.007 * bounce, -0.014)
     P["footL"], P["footR"] = (0.0, 0.0, 0.0, 0.0, 2.0), (0.0, 0.0, 0.0, 0.0, -2.0)
-    P["kneeL"] = P["kneeR"] = -9.0
-    P["hips_r"] = (4.0, 0.0, 0.0)
-    P["spine"] = (6.0, 1.2 * tr, 0.0)
-    P["chest"] = (7.0, 1.6 * tr2, 0.0)
-    P["neck"] = (4.0, 0.0, 0.0)
-    P["head"] = (-6.0 + 0.8 * tr2, 1.0 * tr, 1.5 * slow)
+    P["kneeL"] = P["kneeR"] = -11.0 + 2.0 * tr
+    P["hips_r"] = (6.0 + 1.5 * bounce, 1.5 * slow, 2.2 * slow)
+    P["spine"] = (7.5, 2.0 * tr, -1.5 * slow)
+    P["chest"] = (9.5 + 1.5 * bounce, 2.8 * tr2, -1.2 * slow)
+    P["neck"] = (5.0, 1.2 * tr, 1.2 * slow)
+    P["head"] = (-8.0 + 1.8 * tr2, 2.4 * tr, 3.8 * slow)
     for sd, k in (("L", 1.0), ("R", -1.0)):
-        P["shoulder" + sd] = (9.0 + 1.5 * tr * k, 7.0)
-        x = 0.105 if sd == "L" else -0.035                             # the left hand lies over the right arm
-        P["arm" + sd] = dict(to=(-x * 1.0, 1.085 + (0.03 if sd == "L" else -0.012) + 0.004 * tr * k, 0.262 + (0.012 if sd == "L" else 0.0)), pole=(k * 1.0, -0.9, -0.15), hand=(20.0, 0.0, 0.0))
-    P["shapes"] = faces(("worried", 0.6), ("neutral", 0.5))
-    P["shapes"]["x_squint"] = 0.35
+        P["shoulder" + sd] = (13.0 + 2.8 * tr * k + 1.5 * bounce, 9.5)
+        x = 0.115 if sd == "L" else -0.040                             # the left hand lies over the right arm
+        P["arm" + sd] = dict(to=(-x, 1.080 + (0.032 if sd == "L" else -0.012) + 0.007 * tr * k, 0.268 + (0.014 if sd == "L" else 0.0)), pole=(k * 1.0, -0.9, -0.15), hand=(22.0 + 5.0 * tr2, 0.0, 0.0))
+    P["shapes"] = faces(("worried", 0.65), ("neutral", 0.35))
+    P["shapes"]["x_squint"] = 0.45 + 0.15 * abs(tr)
     return P
 
 
 @clip("sad", "clips_core", 3.2, loop=True, fps=7.5, note="a pose to hold: head down, shoulders in, a slow sigh")
 def sad(t):
     P = stand()
+    # Organic heavy sigh: gentle lift-inhale, long slow release drop
     sg = 0.5 - 0.5 * math.cos(2 * math.pi * t / 3.2)
-    late = 0.5 - 0.5 * math.cos(2 * math.pi * (t - 0.3) / 3.2)
-    P["hips"] = (0.010, -0.022 - 0.004 * sg, -0.012)
-    P["hips_r"] = (2.0, 0.0, 1.5)
-    P["spine"] = (7.0 - 1.5 * sg, 0.0, -1.0)
-    P["chest"] = (10.0 - 2.5 * sg, 0.0, 0.0)
-    P["neck"] = (12.0 - 1.0 * late, 0.0, 0.0)
-    P["head"] = (15.0 - 2.5 * late, -4.0, 3.0)
+    late = 0.5 - 0.5 * math.cos(2 * math.pi * (t - 0.34) / 3.2)
+    sw = wave(t, 3.2, 0.15)
+    P["hips"] = (0.016 + 0.006 * sw, -0.026 - 0.009 * sg, -0.014)
+    P["hips_r"] = (3.0 + 1.2 * sg, 0.0, 2.2 + 0.8 * sw)
+    P["spine"] = (8.5 - 3.2 * sg, 0.0, -1.5 - 0.6 * sw)
+    P["chest"] = (12.0 - 4.8 * sg, 1.2 * sw, -0.6 * sw)
+    P["neck"] = (13.0 - 2.4 * late, 0.0, 1.0 * sw)
+    P["head"] = (16.5 - 4.5 * late, -5.0 + 2.2 * sw, 4.5 + 1.5 * sw)
     P["footR"] = (-0.006, 0.0, 0.0, 0.0, 2.0)                          # toes turned in
     P["footL"] = (0.006, 0.0, 0.0, 0.0, -1.0)
     for sd, k in (("L", 1.0), ("R", 0.9)):
-        P["shoulder" + sd] = (-3.0 + 2.5 * late * k, 12.0)
-        P["arm" + sd] = arm(side=-10.0, fwd=13.0 - 1.5 * late, bend=8.0 + 2.0 * late * k, hand=(6.0, 0.0, 0.0))
-    P["gaze"] = (0.0, -6.0)
-    P["shapes"] = blink(t, 1.9, face("sad", 0.9))
+        P["shoulder" + sd] = (-4.5 + 4.8 * late * k, 13.0)
+        # Slightly wider side angle clears k1 tummy/hips cleanly while preserving soft slumped silhouette
+        P["arm" + sd] = arm(side=-5.0 + 1.8 * late, fwd=16.0 - 3.5 * late, bend=10.0 + 4.5 * late * k, hand=(9.0 - 3.0 * late, 0.0, 0.0))
+    P["gaze"] = (1.5 * sw, -7.0 + 1.5 * late)
+    P["shapes"] = blink(t, 1.9, face("sad", 0.92))
     return P
 
 
@@ -404,20 +448,21 @@ def sad(t):
 def think(t):
     P = stand()
     s = wave(t, 3.2)
-    late = wave(t, 3.2, 0.12)
-    P["hips"] = (-0.030 + 0.003 * s, -0.016, 0.0)                      # the weight on the right leg, the left one easy
-    P["hips_r"] = (0.0, 4.0, -4.0)
+    late = wave(t, 3.2, 0.14)
+    aha = bump(t, 1.35, 1.70, 2.05, 2.45)
+    P["hips"] = (-0.036 + 0.008 * s, -0.018 - 0.005 * abs(s) + 0.004 * aha, 0.0)   # lively weight shift onto right leg
+    P["hips_r"] = (0.0, 5.0 + 1.5 * s, -5.0 - 1.2 * s)
     P["footL"] = (0.035, 0.0, 0.03, 0.0, 16.0)
-    P["spine"] = (1.0, -2.0, 3.0)
-    P["chest"] = (2.0 + 0.6 * s, -3.0, 2.5)
-    P["neck"] = (-2.0, 3.0, 0.0)
-    P["head"] = (-5.0 + 1.0 * late, 9.0 + 1.5 * late, 6.0 + 1.0 * s)
-    P["armR"] = dict(to=(-0.060, 1.318 + 0.003 * late, 0.215), pole=(-0.5, -1.0, 0.1), hand=(28.0, 0.0, 0.0))      # the right hand at the chin
-    P["armL"] = dict(to=(-0.110, 1.010 + 0.002 * s, 0.205), pole=(1.0, -0.6, -0.3), hand=(14.0, 0.0, 0.0))        # the left arm across, under the right elbow
-    P["shoulderR"] = (3.0, 8.0)
-    P["shoulderL"] = (0.0, 9.0)
-    P["gaze"] = (10.0, 8.0 - 3.0 * bump(t, 1.2, 1.6, 2.2, 2.6))
-    P["shapes"] = blink(t, 2.0, face("thinking"))
+    P["spine"] = (1.5, -2.5 - 1.0 * s, 3.5 + 0.8 * s)
+    P["chest"] = (2.5 + 1.6 * s - 1.4 * aha, -3.5 + 2.0 * aha, 3.2 + 1.0 * s)
+    P["neck"] = (-2.5, 3.5 + 1.2 * aha, 0.0)
+    P["head"] = (-6.0 + 2.6 * late - 3.0 * aha, 10.5 + 3.2 * late, 7.5 + 2.2 * s + 2.5 * aha)
+    P["armR"] = dict(to=(-0.060, 1.318 + 0.005 * late + 0.004 * aha, 0.215), pole=(-0.5, -1.0, 0.1), hand=(28.0 + 4.0 * aha, 0.0, 0.0))      # right hand at the chin
+    P["armL"] = dict(to=(-0.105, 1.015 + 0.005 * s, 0.215), pole=(1.0, -0.6, -0.3), hand=(14.0 + 3.0 * s, 0.0, 0.0))                        # left arm across, clearing chest
+    P["shoulderR"] = (3.5 + 1.2 * aha, 8.0)
+    P["shoulderL"] = (0.5 + 0.8 * s, 9.0)
+    P["gaze"] = (11.0, 8.5 - 4.0 * bump(t, 1.2, 1.6, 2.2, 2.6))
+    P["shapes"] = blink(t, 2.0, faces(("thinking", 1.0 - 0.35 * aha), ("smile", 0.35 * aha)))
     return P
 
 
@@ -428,21 +473,24 @@ def think(t):
 def wave_(t):
     d = 21 * F
     P = stand()
-    up = bump(t, 0.08, 0.38, 1.02, 1.30)
-    ant = bump(t, 0.0, 0.08, 0.10, 0.22)                               # the hand dips before it goes up
-    sw = math.sin(2 * math.pi * (t - 0.36) / 0.30) * bump(t, 0.34, 0.44, 0.96, 1.06)       # two and a bit waves
-    sw_late = math.sin(2 * math.pi * (t - 0.42) / 0.30) * bump(t, 0.38, 0.48, 1.0, 1.10)
-    P["armR"] = arm(side=-13.0 + 82.0 * up - 4.0 * ant, fwd=3.0 + 20.0 * up - 6.0 * ant, twist=-55.0 * up, bend=14.0 + 64.0 * up + 16.0 * sw * up,
-                    hand=(10.0 * sw_late * up, -14.0 * sw_late * up, 0.0))
-    P["shoulderR"] = (12.0 * up, 0.0)
-    P["armL"] = arm(side=-13.0 + 3.0 * up, fwd=3.0 - 5.0 * bump(t, 0.1, 0.4, 1.0, 1.3))
-    P["hips"] = (0.012 * up, -0.010 - 0.010 * ant, 0.0)
-    P["spine"] = (0.0, 0.0, 2.0 * up)
-    P["chest"] = (-2.0 * up, 4.0 * up, 3.0 * up + 1.2 * sw * up)
-    P["neck"] = (0.0, 0.0, -2.0 * up)
-    P["head"] = (-1.0 - 3.0 * up, 3.0 * up, -6.0 * bump(t - 0.05, 0.1, 0.4, 1.0, 1.3) - 1.5 * sw_late * up)
-    P["shapes"] = blink(t, 1.22, mixv(face("neutral"), face("happy"), bump(t, 0.1, 0.35, 1.05, d)))
-    for k in ("x_cheek", "x_squint", "x_browUp"):
+    up = bump(t, 0.07, 0.36, 1.02, 1.32)
+    ant = bump(t, 0.0, 0.08, 0.10, 0.21)                               # crisp anticipation dip before springing up
+    sw = math.sin(2 * math.pi * (t - 0.34) / 0.28) * bump(t, 0.32, 0.42, 0.96, 1.06)       # snappy joyful waves
+    sw_late = math.sin(2 * math.pi * (t - 0.40) / 0.28) * bump(t, 0.36, 0.46, 1.00, 1.10)
+    hop = 0.5 - 0.5 * math.cos(2 * math.pi * (t - 0.34) / 0.28)
+    P["armR"] = arm(side=-10.0 + 96.0 * up - 2.0 * ant, fwd=3.0 + 22.0 * up - 7.0 * ant, twist=-58.0 * up,
+                    bend=14.0 + 54.0 * up + 16.0 * sw * up,
+                    hand=(16.0 * sw_late * up, -20.0 * sw_late * up, 0.0))
+    P["shoulderR"] = (16.0 * up, 0.0)
+    P["armL"] = arm(side=-10.0 + 8.0 * up, fwd=3.0 - 8.0 * bump(t, 0.1, 0.4, 1.0, 1.3), bend=16.0 + 12.0 * up, hand=(6.0 * sw_late * up, 0.0, 0.0))
+    P["hips"] = (0.022 * up + 0.008 * sw * up, -0.010 - 0.022 * ant - 0.012 * hop * up, 0.0)
+    P["hips_r"] = (2.0 * ant, 3.0 * up, 2.5 * up + 1.8 * sw * up)
+    P["spine"] = (0.0, 2.0 * up, 3.2 * up + 1.2 * sw * up)
+    P["chest"] = (-4.0 * up + 2.5 * ant, 7.0 * up, 4.8 * up + 2.8 * sw * up)
+    P["neck"] = (-1.0 * up, -2.0 * up, -2.5 * up)
+    P["head"] = (-1.0 - 5.0 * up, 4.5 * up, -6.0 * bump(t - 0.05, 0.1, 0.4, 1.0, 1.3) - 2.0 * sw_late * up)
+    P["shapes"] = blink(t, 1.22, faces(("neutral", 1 - bump(t, 0.08, 0.30, 1.05, d)), ("happy", 0.72 * bump(t, 0.08, 0.30, 1.05, d)), ("laugh", 0.28 * bump(t, 0.34, 0.48, 0.90, 1.08))))
+    for k in ("x_cheek", "x_squint", "x_browUp", "x_open"):
         P["shapes"].setdefault(k, 0.0)
     return P
 
@@ -451,25 +499,27 @@ def wave_(t):
 def cheer(t):
     d = 19 * F
     P = stand()
-    hy = spl(t, [(0.0, -0.010), (0.17, -0.110), (0.24, -0.080), (0.31, 0.010), (0.45, 0.120), (0.60, 0.000), (0.70, -0.085), (0.86, -0.004), (1.0, -0.014), (d, -0.010)])
-    crouch = bump(t, 0.0, 0.15, 0.20, 0.30) + 0.7 * bump(t, 0.60, 0.70, 0.72, 0.9)
+    hy = spl(t, [(0.0, -0.010), (0.17, -0.145), (0.24, -0.105), (0.31, 0.015), (0.45, 0.165), (0.60, 0.002), (0.70, -0.115), (0.85, 0.006), (1.02, -0.018), (d, -0.010)])
+    crouch = bump(t, 0.0, 0.15, 0.20, 0.30) + 0.78 * bump(t, 0.60, 0.70, 0.72, 0.88)
     air = bump(t, 0.32, 0.38, 0.52, 0.58)
-    toe = spl(t, [(0.0, 0.0), (0.22, 0.0), (0.33, 28.0), (0.46, 30.0), (0.58, 20.0), (0.68, 0.0), (d, 0.0)])
-    P["footL"] = hop_foot(hy, toe, 0.0, 0.012, 7.0)
-    P["footR"] = hop_foot(hy, toe * 0.92, 0.020 * air, -0.012, -7.0)
-    P["hips"] = (0.0, hy, -0.020 * crouch)
-    P["hips_r"] = (12.0 * crouch - 3.0 * air, 0.0, 0.0)
-    P["spine"] = (7.0 * crouch - 5.0 * air, 0.0, 0.0)
-    P["chest"] = (6.0 * bump(t - 0.02, 0.0, 0.15, 0.20, 0.30) - 8.0 * bump(t, 0.30, 0.42, 0.7, 1.0), 0.0, 0.0)
-    P["head"] = (-1.0 - 8.0 * crouch + 0.0 - 12.0 * bump(t - 0.04, 0.30, 0.44, 0.8, 1.08), 0.0, 0.0)
-    shake = math.sin(2 * math.pi * (t - 0.5) / 0.2) * bump(t, 0.5, 0.56, 0.84, 0.94)
-    for sd, lag, k in (("L", 0.0, 1.0), ("R", 0.03, -1.0)):
-        up = bump(t - lag, 0.22, 0.44, 0.88, 1.16)
-        ant = bump(t - lag, 0.0, 0.15, 0.2, 0.3)
-        P["arm" + sd] = arm(side=-13.0 + 44.0 * up + 4.0 * ant, fwd=3.0 - 26.0 * ant + 150.0 * up, twist=-20.0 * up, bend=14.0 + 34.0 * ant + 24.0 * up * (1 - bump(t - lag, 0.38, 0.46, 0.5, 0.6)) + 7.0 * shake * k,
-                               hand=(-10.0 * up + 9.0 * shake * k, 0.0, 0.0))
-        P["shoulder" + sd] = (14.0 * up, 0.0)
-    P["shapes"] = blink(t, 1.12, faces(("neutral", 1 - seg(t, 0.2, 0.4) + seg(t, 1.05, d)), ("laugh", bump(t, 0.2, 0.4, 0.95, d)), ("determined", 0.4 * bump(t, 0.0, 0.1, 0.18, 0.28))))
+    rebound = bump(t, 0.78, 0.86, 0.88, 1.06)
+    toe = spl(t, [(0.0, 0.0), (0.22, 0.0), (0.33, 32.0), (0.46, 36.0), (0.58, 22.0), (0.68, 0.0), (d, 0.0)])
+    P["footL"] = hop_foot(hy, toe, 0.018 * air, 0.012, 7.0)
+    P["footR"] = hop_foot(hy, toe * 0.90, 0.036 * air, -0.012, -7.0)
+    P["hips"] = (0.010 * math.sin(2 * math.pi * (t - 0.38) / 0.34) * bump(t, 0.32, 0.42, 0.82, 0.96), hy, -0.030 * crouch + 0.012 * air)
+    P["hips_r"] = (16.0 * crouch - 6.0 * air - 2.0 * rebound, 4.0 * math.sin(2 * math.pi * (t - 0.45) / 0.30) * bump(t, 0.35, 0.45, 0.82, 0.96), 0.0)
+    P["spine"] = (9.5 * crouch - 7.5 * air, 0.0, 0.0)
+    P["chest"] = (8.0 * bump(t - 0.02, 0.0, 0.15, 0.20, 0.30) - 12.0 * bump(t, 0.30, 0.42, 0.74, 1.02) - 2.5 * rebound, 0.0, 0.0)
+    P["head"] = (-1.0 - 11.0 * crouch - 15.0 * bump(t - 0.04, 0.30, 0.44, 0.80, 1.08) + 2.5 * rebound, 0.0, 3.0 * math.sin(2 * math.pi * (t - 0.48) / 0.22) * bump(t, 0.48, 0.56, 0.84, 0.96))
+    shake = math.sin(2 * math.pi * (t - 0.48) / 0.19) * bump(t, 0.46, 0.54, 0.86, 0.96)
+    for sd, lag, k in (("L", 0.0, 1.0), ("R", 0.032, -1.0)):
+        up = bump(t - lag, 0.21, 0.43, 0.88, 1.16)
+        ant = bump(t - lag, 0.0, 0.15, 0.20, 0.30)
+        P["arm" + sd] = arm(side=-10.0 + 52.0 * up + 6.0 * ant, fwd=3.0 - 34.0 * ant + 158.0 * up, twist=-22.0 * up,
+                            bend=14.0 + 40.0 * ant + 28.0 * up * (1 - bump(t - lag, 0.38, 0.46, 0.52, 0.62)) + 12.0 * shake * k,
+                            hand=(-18.0 * up + 16.0 * shake * k, 4.0 * k * up, 0.0))
+        P["shoulder" + sd] = (18.0 * up - 4.0 * ant, 0.0)
+    P["shapes"] = blink(t, 1.12, faces(("neutral", 1 - seg(t, 0.2, 0.4) + seg(t, 1.05, d)), ("laugh", bump(t, 0.2, 0.4, 0.95, d)), ("determined", 0.45 * bump(t, 0.0, 0.1, 0.18, 0.28))))
     return P
 
 
@@ -477,20 +527,22 @@ def cheer(t):
 def point(t):
     d = 18 * F
     P = stand()
-    out = spl(t, [(0.0, 0.0), (0.14, -0.14), (0.20, -0.10), (0.36, 1.10), (0.46, 0.97), (0.56, 1.0), (0.82, 1.0), (1.04, 0.06), (1.12, -0.03), (d, 0.0)])     # draw back, thrust past, settle
-    hold = bump(t, 0.2, 0.36, 0.84, 1.04)
-    P["armR"] = arm(side=-13.0 + 30.0 * out, fwd=3.0 + 76.0 * out, twist=-30.0 * hold, bend=14.0 + 30.0 * bump(t, 0.02, 0.16, 0.2, 0.34) - 10.0 * hold, hand=(-4.0 * hold, 0.0, 0.0))
-    P["shoulderR"] = (4.0 * hold, 10.0 * out)
-    P["armL"] = arm(fwd=3.0 - 10.0 * hold, side=-13.0 + 4.0 * hold)
-    P["hips"] = (0.0, -0.010 - 0.008 * bump(t, 0.0, 0.12, 0.16, 0.3), 0.012 * hold)
-    P["spine"] = (2.0 * hold, 4.0 * out, 0.0)
-    P["chest"] = (3.0 * hold, 9.0 * bump(t - 0.02, 0.2, 0.38, 0.84, 1.06), 0.0)
-    P["neck"] = (0.0, -4.0 * hold, 0.0)
-    P["head"] = (-1.0 - 2.0 * hold, -12.0 * bump(t, 0.06, 0.26, 0.9, 1.12), 0.0)
-    P["gaze"] = (-8.0 * bump(t, 0.0, 0.14, 0.9, 1.1), 0.0)
-    P["shapes"] = mixv(face("neutral"), face("smile"), hold)
-    P["shapes"]["h_pointR"] = seg(t, 0.12, 0.3) * (1 - seg(t, 0.92, 1.08))
-    P["shapes"]["x_browUp"] = 0.5 * hold
+    out = spl(t, [(0.0, 0.0), (0.14, -0.18), (0.20, -0.12), (0.36, 1.14), (0.46, 0.96), (0.56, 1.0), (0.82, 1.0), (1.04, 0.08), (1.12, -0.04), (d, 0.0)])     # bigger anticipation, crisp overshoot, settle
+    hold = bump(t, 0.20, 0.36, 0.84, 1.04)
+    ant = bump(t, 0.0, 0.13, 0.17, 0.29)
+    P["armR"] = arm(side=-10.0 + 34.0 * out, fwd=3.0 + 82.0 * out, twist=-32.0 * hold, bend=14.0 + 36.0 * bump(t, 0.02, 0.16, 0.20, 0.34) - 12.0 * hold, hand=(-8.0 * hold, 0.0, 0.0))
+    P["shoulderR"] = (6.0 * hold - 2.0 * ant, 13.0 * out)
+    P["armL"] = arm(fwd=3.0 - 16.0 * hold, side=-10.0 + 9.0 * hold, bend=16.0 + 12.0 * hold, hand=(8.0 * hold, 0.0, 0.0))
+    P["hips"] = (-0.012 * ant + 0.014 * hold, -0.010 - 0.018 * ant - 0.008 * hold, -0.012 * ant + 0.024 * hold)
+    P["hips_r"] = (2.5 * hold, 4.0 * hold, 0.0)
+    P["spine"] = (3.5 * hold, 6.0 * out, 0.0)
+    P["chest"] = (5.0 * hold - 2.0 * ant, 13.0 * bump(t - 0.02, 0.2, 0.38, 0.84, 1.06), -2.0 * hold)
+    P["neck"] = (-1.0 * hold, -5.0 * hold, 0.0)
+    P["head"] = (-1.0 - 3.5 * hold, -16.0 * bump(t, 0.06, 0.26, 0.90, 1.12), -3.5 * hold)
+    P["gaze"] = (-10.0 * bump(t, 0.0, 0.14, 0.90, 1.10), 2.5 * hold)
+    P["shapes"] = faces(("neutral", 1 - hold), ("happy", 0.75 * hold), ("smile", 0.25 * hold))
+    P["shapes"]["h_pointR"] = seg(t, 0.12, 0.30) * (1 - seg(t, 0.92, 1.08))
+    P["shapes"]["x_browUp"] = 0.7 * hold
     return P
 
 
@@ -521,27 +573,31 @@ def rest_hand(sd):
 def pickup(t):
     d = 20 * F
     P = stand()
-    k = spl(t, [(0.0, 0.0), (0.10, -0.04), (0.46, 1.0), (0.62, 1.0), (1.06, -0.03), (1.2, 0.01), (d, 0.0)])
+    k = spl(t, [(0.0, 0.0), (0.10, -0.05), (0.46, 1.0), (0.62, 1.0), (1.06, -0.035), (1.20, 0.015), (d, 0.0)])
     _crouch(P, max(k, 0.0))
-    P["hips"] = (0.0, P["hips"][1] + 0.012 * max(-k, 0.0) * 4, P["hips"][2])
+    pop = max(-k, 0.0)
+    P["hips"] = (0.010 * bump(t, 0.22, 0.48, 0.62, 0.86), P["hips"][1] + 0.012 * pop * 4, P["hips"][2])
     h0 = rest_hand("R")
-    hand = spl(t, [(0.0, h0), (0.14, (h0[0] - 0.02, h0[1] + 0.03, h0[2] + 0.06)), (0.34, (-0.050, 0.520, 0.390)), (0.50, (-0.030, 0.150, 0.340)), (0.60, (-0.030, 0.145, 0.340)),
-                   (0.80, (-0.110, 0.700, 0.330)), (1.06, (h0[0], h0[1] + 0.03, h0[2] + 0.08)), (d, h0)])           # down and up between the knees
-    P["armR"] = dict(to=hand, pole=(-1.0, -0.2, -0.8), hand=(lerp(0.0, 25.0, bump(t, 0.3, 0.5, 0.62, 0.9)), 0.0, 0.0), ground=bump(t, 0.28, 0.48, 0.62, 0.76),
+    hand = spl(t, [(0.0, h0), (0.14, (h0[0] - 0.035, h0[1] + 0.035, h0[2] + 0.07)), (0.34, (-0.065, 0.520, 0.395)), (0.50, (-0.032, 0.155, 0.340)), (0.60, (-0.032, 0.150, 0.340)),
+                   (0.80, (-0.125, 0.720, 0.335)), (1.06, (h0[0] - 0.020, h0[1] + 0.030, h0[2] + 0.075)), (d, h0)])           # wider arc clears k1 hips cleanly without over-reaching
+    P["armR"] = dict(to=hand, pole=(-1.0, -0.2, -0.8), hand=(lerp(0.0, 28.0, bump(t, 0.3, 0.5, 0.62, 0.9)), 0.0, 0.0), ground=bump(t, 0.28, 0.48, 0.62, 0.76),
                      home=1 - seg(t, 0.0, 0.22) + seg(t, 0.84, 1.10))
-    P["shoulderR"] = (0.0, 12.0 * bump(t, 0.2, 0.46, 0.62, 0.9))
-    P["armL"] = arm(side=-13.0 + 14.0 * max(k, 0), fwd=3.0 - 4.0 * max(k, 0), bend=14.0 + 40.0 * max(k, 0))       # the other hand out for balance
-    P["chest"] = (P["chest"][0], -8.0 * bump(t, 0.2, 0.46, 0.62, 0.9), 0.0)
-    P["gaze"] = (0.0, -8.0 * bump(t, 0.05, 0.3, 0.62, 0.85))
-    P["shapes"] = dict(face("neutral"), h_gripR=seg(t, 0.50, 0.60))
+    P["shoulderR"] = (2.0 * pop, 14.0 * bump(t, 0.2, 0.46, 0.62, 0.9))
+    P["armL"] = arm(side=-10.0 + 24.0 * max(k, 0), fwd=3.0 - 12.0 * max(k, 0), bend=14.0 + 44.0 * max(k, 0), hand=(10.0 * max(k, 0), 0.0, 0.0))       # bigger lively balance arm
+    P["chest"] = (P["chest"][0], -12.0 * bump(t, 0.2, 0.46, 0.62, 0.9), -2.5 * bump(t, 0.2, 0.46, 0.62, 0.9))
+    P["head"] = (P["head"][0] - 4.0 * bump(t, 0.86, 1.06, 1.14, d), -6.0 * bump(t, 0.2, 0.46, 0.62, 0.88), 3.0 * bump(t, 0.86, 1.06, 1.14, d))
+    P["gaze"] = (0.0, -8.5 * bump(t, 0.05, 0.3, 0.62, 0.85))
+    P["shapes"] = dict(faces(("neutral", 1 - bump(t, 0.72, 0.95, 1.12, d)), ("smile", bump(t, 0.72, 0.95, 1.12, d))), h_gripR=seg(t, 0.50, 0.60))
     return P
 
 
 def _hold(P, t, y=1.02, z=0.265, half=0.105, bob=0.004, period=1.0, tilt=18.0):
     """Both hands hold something in front of the belly; the points ride with the chest, so this lies over any body clip."""
     for sd, k in (("L", 1.0), ("R", -1.0)):
-        P["arm" + sd] = dict(to=(k * half, y + bob * wave(t, period / 2, 0.15 if sd == "L" else 0.21), z), pole=(k * 1.0, -0.8, -0.5), hand=(tilt, 0.0, 0.0))
-        P["shoulder" + sd] = (0.0, 5.0)
+        ph = 0.14 if sd == "L" else 0.22
+        P["arm" + sd] = dict(to=(k * (half + 0.004 * wave(t, period, ph)), y + bob * wave(t, period / 2, ph), z + 0.004 * wave(t, period, ph + 0.25)),
+                             pole=(k * 1.0, -0.8, -0.5), hand=(tilt + 3.5 * wave(t, period / 2, ph + 0.14), 0.0, 0.0))
+        P["shoulder" + sd] = (1.5 * wave(t, period / 2, ph), 5.0 + 1.0 * wave(t, period, ph))
     return P
 
 
@@ -550,14 +606,14 @@ ARMS = ["shoulderL", "armL", "foreL", "handL", "shoulderR", "armR", "foreR", "ha
 
 @clip("carry", "clips_emote", 1.0, loop=True, only=ARMS, layer="arms", note="arms only: lay it over idle, walk or run; both hands hold a box or a big snowball at the belly")
 def carry(t):
-    P = _hold(stand(), t, y=1.00, z=0.275, half=0.125)
+    P = _hold(stand(), t, y=1.00, z=0.275, half=0.125, bob=0.011, period=1.0, tilt=18.0)
     P["shapes"] = dict(h_gripL=0.55, h_gripR=0.55)
     return P
 
 
 @clip("hold_tray", "clips_emote", 1.6, loop=True, fps=7.5, only=ARMS, layer="arms", note="arms only: a tray held level with both hands, steadier than carry")
 def hold_tray(t):
-    P = _hold(stand(), t, y=1.045, z=0.285, half=0.165, bob=0.002, period=1.6, tilt=26.0)
+    P = _hold(stand(), t, y=1.045, z=0.285, half=0.165, bob=0.005, period=1.6, tilt=26.0)
     P["shapes"] = dict(h_gripL=0.35, h_gripR=0.35)
     return P
 
@@ -565,8 +621,8 @@ def hold_tray(t):
 @clip("hold_mug", "clips_emote", 1.6, loop=True, fps=7.5, only=ARMS[4:], layer="armR", note="right arm only: a mug held at the chest (socket handR)")
 def hold_mug(t):
     P = stand()
-    P["armR"] = dict(to=(-0.130, 1.090 + 0.003 * wave(t, 1.6), 0.245), pole=(-1.0, -0.9, -0.4), hand=(24.0, 0.0, 0.0))
-    P["shoulderR"] = (0.0, 4.0)
+    P["armR"] = dict(to=(-0.132, 1.090 + 0.008 * wave(t, 1.6), 0.248 + 0.004 * wave(t, 1.6, 0.25)), pole=(-1.0, -0.9, -0.4), hand=(24.0 + 4.0 * wave(t, 1.6, 0.18), 0.0, 0.0))
+    P["shoulderR"] = (1.5 * wave(t, 1.6, 0.08), 4.0)
     P["shapes"] = dict(h_gripR=0.8)
     return P
 
@@ -576,20 +632,24 @@ def knock(t):
     d = 18 * F
     P = stand()
     up = bump(t, 0.04, 0.30, 0.84, 1.10)
+    ant = bump(t, 0.0, 0.10, 0.12, 0.22)
     rap = 0.0
-    for at in (0.40, 0.58, 0.76):                                      # back a little, then a quick rap
-        rap += -0.6 * bump(t, at - 0.11, at - 0.05, at - 0.05, at) + 1.0 * bump(t, at - 0.045, at, at, at + 0.06)
+    for at in (0.40, 0.58, 0.76):                                      # back a little, then a crisp playful rap
+        rap += -0.75 * bump(t, at - 0.11, at - 0.05, at - 0.05, at) + 1.15 * bump(t, at - 0.045, at, at, at + 0.06)
     h0 = rest_hand("R")
-    tgt = (-0.130, 1.250, 0.330 + 0.030 * rap)
+    tgt = (-0.130, 1.255, 0.335 + 0.036 * rap)
     hand = mixv(h0, tgt, up)
-    hand = (hand[0] - 0.05 * math.sin(math.pi * up), hand[1] + 0.06 * math.sin(math.pi * up) * (1 if t < 0.5 else 0.4), hand[2] + 0.05 * math.sin(math.pi * up))      # the hand comes up on a curve, clear of the hip
-    P["armR"] = dict(to=hand, pole=(-1.0, -1.0, -0.2), hand=(-18.0 * up + 22.0 * rap * up, 0.0, 0.0), home=1 - sm(up * 2.5))
-    P["shoulderR"] = (4.0 * up, 8.0 * up)
-    P["hips"] = (0.0, -0.010, 0.018 * up)
-    P["chest"] = (3.0 * up, 5.0 * up, 0.0)
-    P["head"] = (-1.0 + 2.0 * up, -6.0 * bump(t, 0.5, 0.8, 0.9, 1.1), -5.0 * bump(t, 0.6, 0.9, 0.95, 1.15))      # leans an ear to the door after the knocks
-    P["armL"] = arm(fwd=3.0 - 6.0 * up)
+    hand = (hand[0] - 0.09 * math.sin(math.pi * up), hand[1] + 0.08 * math.sin(math.pi * up) * (1 if t < 0.5 else 0.45), hand[2] + 0.095 * math.sin(math.pi * up))      # wide curved arc clears k1 hips
+    P["armR"] = dict(to=hand, pole=(-1.0, -1.0, -0.2), hand=(-20.0 * up + 26.0 * rap * up, 0.0, 0.0), home=1 - sm(up * 2.5))
+    P["shoulderR"] = (5.0 * up, 10.0 * up)
+    P["hips"] = (0.010 * up, -0.010 - 0.010 * ant - 0.008 * max(0.0, rap), -0.012 * ant + 0.026 * up + 0.008 * rap)
+    P["hips_r"] = (2.0 * up, 2.5 * up, 0.0)
+    P["chest"] = (4.5 * up + 2.5 * rap, 7.5 * up, 0.0)
+    P["head"] = (-1.0 + 3.0 * up + 2.0 * rap, -8.5 * bump(t, 0.5, 0.8, 0.9, 1.1), -8.0 * bump(t, 0.6, 0.9, 0.95, 1.15))      # curious ear lean to the door
+    P["gaze"] = (-4.0 * bump(t, 0.55, 0.85, 0.95, 1.15), 2.5 * up)
+    P["armL"] = arm(side=-10.0 + 4.0 * up, fwd=3.0 - 9.0 * up, bend=16.0 + 10.0 * up)
     P["shapes"] = dict(mixv(face("neutral"), face("smile"), up), h_gripR=seg(t, 0.1, 0.3) * (1 - seg(t, 0.9, 1.1)))
+    P["shapes"]["x_browUp"] = 0.45 * bump(t, 0.62, 0.88, 0.95, 1.14)
     return P
 
 
@@ -600,36 +660,32 @@ def knock(t):
 def throw(t):
     d = 14 * F
     P = stand()
-    wind = bump(t, 0.0, 0.30, 0.34, 0.46)                              # weight back, the chest turns away, the arm goes back and up
-    go = seg(t, 0.34, 0.50)                                            # hips first, then chest, then shoulder, elbow, wrist
+    wind = bump(t, 0.0, 0.30, 0.34, 0.46)                              # coiled weight back, chest turns away, arm draws back
     after = bump(t, 0.44, 0.58, 0.66, 0.90)
-    home = seg(t, 0.66, d)
-    stepf = bump(t, 0.10, 0.36, 0.70, 0.90)                            # the left foot steps toward the target and comes back
-    lift = 0.045 * (math.sin(math.pi * clamp((t - 0.10) / 0.26)) + math.sin(math.pi * clamp((t - 0.70) / 0.20)))
-    stepf = bump(t, 0.13, 0.33, 0.72, 0.88)                            # it travels only while it is off the ground
-    hp = -8.0 * bump(t, 0.14, 0.3, 0.34, 0.44)                         # it lands on the heel and rolls flat
-    P["footL"] = (0.012, lift, 0.150 * stepf, hp, 7.0) + _pivot(hp, R.HEEL)
-    heel = 24.0 * bump(t, 0.40, 0.56, 0.66, 0.86)                      # the back heel comes up as the weight goes over
+    lift = 0.056 * (math.sin(math.pi * clamp((t - 0.10) / 0.26)) + math.sin(math.pi * clamp((t - 0.70) / 0.20)))
+    stepf = bump(t, 0.13, 0.33, 0.72, 0.88)                            # travels only while off the ground
+    hp = -10.0 * bump(t, 0.14, 0.30, 0.34, 0.44)                       # lands on the heel and rolls flat
+    P["footL"] = (0.012, lift, 0.165 * stepf, hp, 7.0) + _pivot(hp, R.HEEL)
+    heel = 28.0 * bump(t, 0.40, 0.56, 0.66, 0.86)                      # back heel pushes up as weight snaps forward
     dy, dz = _pivot(heel, R.BALL)
     P["footR"] = (-0.012, 0.0, 0.0, heel, -7.0, dy, dz)
-    P["hips"] = (0.020 * wind - 0.012 * after, -0.030 * bump(t, 0.02, 0.26, 0.7, d) - 0.010 - 0.016 * after, -0.040 * wind + 0.075 * bump(t, 0.36, 0.52, 0.66, 0.9))
-    P["hips_r"] = (-3.0 * wind + 4.0 * after, -22.0 * wind + 16.0 * bump(t, 0.36, 0.48, 0.62, 0.88), 0.0)
-    P["spine"] = (-3.0 * wind + 4.0 * after, -10.0 * bump(t - 0.02, 0.0, 0.30, 0.36, 0.48) + 8.0 * bump(t - 0.02, 0.38, 0.50, 0.64, 0.9), 0.0)
-    P["chest"] = (-4.0 * wind + 6.0 * after, -14.0 * bump(t - 0.04, 0.0, 0.30, 0.37, 0.49) + 13.0 * bump(t - 0.04, 0.40, 0.52, 0.64, 0.9), -3.0 * wind)
-    P["neck"] = (0.0, 14.0 * wind - 13.0 * after, 0.0)                 # the eyes stay on the target
-    P["head"] = (-1.0 - 2.0 * wind - 2.0 * after, 26.0 * wind - 20.0 * after, 0.0)
-    # overarm: the elbow comes up level and out with the hand laid back behind the head, then the elbow leads,
-    # the forearm whips over and the wrist is last; the hand ends low across the body
-    keys = [(0.00, -13.0, 3.0, 0.0, 14.0), (0.16, 20.0, -15.0, -30.0, 60.0), (0.30, 62.0, -5.0, -125.0, 105.0), (0.38, 66.0, 0.0, -135.0, 108.0), (0.42, 46.0, 52.0, -85.0, 86.0),
-            (0.45, 22.0, 100.0, -25.0, 40.0), (0.47, 10.0, 125.0, 0.0, 18.0), (0.51, 2.0, 100.0, 0.0, 14.0), (0.57, -12.0, 65.0, 0.0, 22.0), (0.66, -24.0, 40.0, 0.0, 34.0), (0.84, -15.0, 10.0, 0.0, 20.0), (d, -13.0, 3.0, 0.0, 14.0)]
+    P["hips"] = (0.028 * wind - 0.018 * after, -0.042 * bump(t, 0.02, 0.26, 0.70, d) - 0.010 - 0.024 * after, -0.055 * wind + 0.095 * bump(t, 0.36, 0.52, 0.66, 0.90))
+    P["hips_r"] = (-4.5 * wind + 6.5 * after, -27.0 * wind + 20.0 * bump(t, 0.36, 0.48, 0.62, 0.88), 3.0 * after)
+    P["spine"] = (-4.5 * wind + 6.0 * after, -13.0 * bump(t - 0.02, 0.0, 0.30, 0.36, 0.48) + 10.5 * bump(t - 0.02, 0.38, 0.50, 0.64, 0.90), 0.0)
+    P["chest"] = (-6.0 * wind + 9.0 * after, -18.0 * bump(t - 0.04, 0.0, 0.30, 0.37, 0.49) + 17.0 * bump(t - 0.04, 0.40, 0.52, 0.64, 0.90), -4.5 * wind + 3.0 * after)
+    P["neck"] = (0.0, 17.0 * wind - 16.0 * after, 0.0)                 # eyes lock straight on target
+    P["head"] = (-1.0 - 3.0 * wind - 3.0 * after, 31.0 * wind - 25.0 * after, 2.0 * wind)
+    # overarm whip: bigger elbow coil, snappy forearm whip, crisp wrist snap past release
+    keys = [(0.00, -13.0, 3.0, 0.0, 14.0), (0.16, 26.0, -18.0, -35.0, 66.0), (0.30, 68.0, -8.0, -132.0, 112.0), (0.38, 72.0, -2.0, -142.0, 115.0), (0.42, 48.0, 56.0, -88.0, 88.0),
+            (0.45, 22.0, 108.0, -25.0, 40.0), (0.47, 10.0, 132.0, 0.0, 18.0), (0.51, 2.0, 108.0, 0.0, 14.0), (0.57, -10.0, 68.0, 0.0, 24.0), (0.66, -19.0, 40.0, 0.0, 38.0), (0.84, -9.0, 10.0, 0.0, 22.0), (d, -13.0, 3.0, 0.0, 14.0)]
     sd_, fw, tw, bd = (spl(t, [(k[0], k[i]) for k in keys]) for i in (1, 2, 3, 4))
-    hd = spl(t, [(0.0, 0.0), (0.34, -30.0), (0.44, -34.0), (0.50, 30.0), (0.66, 18.0), (0.84, 0.0), (d, 0.0)])            # the wrist is last: it snaps through after the elbow
+    hd = spl(t, [(0.0, 0.0), (0.34, -36.0), (0.44, -40.0), (0.50, 38.0), (0.66, 22.0), (0.84, 0.0), (d, 0.0)])
     P["armR"] = arm(side=sd_, fwd=fw, twist=tw, bend=bd, hand=(hd, 0.0, 0.0))
-    P["shoulderR"] = (10.0 * wind + 4.0 * after, -10.0 * wind + 14.0 * after)
-    P["armL"] = arm(side=-13.0 + 24.0 * wind + 4.0 * after, fwd=3.0 + 62.0 * bump(t, 0.04, 0.30, 0.36, 0.50) - 16.0 * after, bend=14.0 + 8.0 * wind + 34.0 * after)      # the other arm points, then tucks
-    P["shoulderL"] = (0.0, 8.0 * wind)
-    P["shapes"] = dict(faces(("neutral", 1 - wind), ("determined", wind), ("smile", after + home * 0.0)), h_gripR=1 - seg(t, 0.45, 0.50))
-    for k in ("x_smile", "x_browDown", "x_squint", "x_cheek"):
+    P["shoulderR"] = (13.0 * wind + 6.0 * after, -13.0 * wind + 16.0 * after)
+    P["armL"] = arm(side=-10.0 + 30.0 * wind + 7.0 * after, fwd=3.0 + 68.0 * bump(t, 0.04, 0.30, 0.36, 0.50) - 20.0 * after, bend=14.0 + 12.0 * wind + 40.0 * after, hand=(8.0 * wind + 12.0 * after, 0.0, 0.0))
+    P["shoulderL"] = (2.0 * wind, 11.0 * wind)
+    P["shapes"] = dict(faces(("neutral", 1 - wind - after), ("determined", wind), ("happy", after)), h_gripR=1 - seg(t, 0.45, 0.50))
+    for k in ("x_smile", "x_browDown", "x_squint", "x_cheek", "x_browUp"):
         P["shapes"].setdefault(k, 0.0)
     return P
 
@@ -638,25 +694,27 @@ def throw(t):
 def pack_snow(t):
     d = 24 * F
     P = stand()
-    k = spl(t, [(0.0, 0.0), (0.06, -0.02), (0.42, 1.0), (0.54, 1.0), (0.90, 0.10), (1.30, 0.07), (1.5, -0.015), (d, 0.0)])
+    k = spl(t, [(0.0, 0.0), (0.06, -0.04), (0.42, 1.0), (0.54, 1.0), (0.90, 0.12), (1.30, 0.09), (1.50, -0.025), (d, 0.0)])
     _crouch(P, max(k, 0.0))
     pat = bump(t, 0.76, 0.84, 1.26, 1.36)
-    beat = math.sin(2 * math.pi * (t - 0.80) / 0.2) * pat              # press, press, press
-    turn_ = math.sin(2 * math.pi * (t - 0.80) / 0.4) * pat
+    beat = math.sin(2 * math.pi * (t - 0.80) / 0.20) * pat             # lively press-press-press bounce
+    turn_ = math.sin(2 * math.pi * (t - 0.80) / 0.40) * pat
+    P["hips"] = (0.010 * turn_, P["hips"][1] - 0.012 * abs(beat) + 0.016 * max(-k, 0.0) * 4, P["hips"][2])
     hL, hR = rest_hand("L"), rest_hand("R")
-    cx, cy, cz = 0.0, 1.020 + 0.01 * beat, 0.320
-    gap = 0.100 - 0.012 * max(beat, 0.0)
-    L = spl(t, [(0.0, hL), (0.16, (hL[0] + 0.02, hL[1] + 0.02, hL[2] + 0.05)), (0.30, (0.095, 0.520, 0.390)), (0.42, (0.105, 0.150, 0.340)), (0.52, (0.098, 0.145, 0.340)), (0.66, (0.100, 0.560, 0.450)), (0.80, (gap, cy + 0.020, cz)), (1.30, (gap, cy + 0.020, cz)), (1.50, (hL[0] + 0.012, hL[1] + 0.02, hL[2] + 0.03)), (d, hL)])
-    Rr = spl(t, [(0.0, hR), (0.18, (hR[0] - 0.02, hR[1] + 0.02, hR[2] + 0.05)), (0.32, (-0.095, 0.520, 0.390)), (0.44, (-0.105, 0.150, 0.340)), (0.54, (-0.098, 0.145, 0.340)), (0.68, (-0.100, 0.560, 0.450)), (0.82, (-gap, cy - 0.020, cz)), (1.30, (-gap, cy - 0.020, cz)), (1.46, (-0.190, 1.000, 0.250)), (d, (-0.200, 0.990, 0.240))])
-    L = (L[0] + 0.012 * max(beat, 0.0) * 0 - 0.0, L[1] + 0.022 * turn_, L[2] + 0.012 * beat)
-    Rr = (Rr[0], Rr[1] - 0.022 * turn_, Rr[2] - 0.012 * beat)
+    cx, cy, cz = 0.0, 1.022 + 0.016 * beat, 0.322
+    gap = 0.100 - 0.015 * max(beat, 0.0)
+    L = spl(t, [(0.0, hL), (0.16, (hL[0] + 0.04, hL[1] + 0.03, hL[2] + 0.07)), (0.30, (0.105, 0.520, 0.395)), (0.42, (0.110, 0.155, 0.340)), (0.52, (0.102, 0.150, 0.340)), (0.66, (0.105, 0.565, 0.452)), (0.80, (gap, cy + 0.022, cz)), (1.30, (gap, cy + 0.022, cz)), (1.50, (hL[0] + 0.055, hL[1] + 0.04, hL[2] + 0.06)), (d, hL)])
+    Rr = spl(t, [(0.0, hR), (0.18, (hR[0] - 0.04, hR[1] + 0.03, hR[2] + 0.07)), (0.32, (-0.105, 0.520, 0.395)), (0.44, (-0.110, 0.155, 0.340)), (0.54, (-0.102, 0.150, 0.340)), (0.68, (-0.105, 0.565, 0.452)), (0.82, (-gap, cy - 0.022, cz)), (1.30, (-gap, cy - 0.022, cz)), (1.46, (-0.195, 1.005, 0.255)), (d, (-0.205, 0.995, 0.245))])
+    L = (L[0], L[1] + 0.028 * turn_, L[2] + 0.016 * beat)
+    Rr = (Rr[0], Rr[1] - 0.028 * turn_, Rr[2] - 0.016 * beat)
     gnd = bump(t, 0.24, 0.42, 0.56, 0.74)
-    P["armL"] = dict(to=L, pole=(1.0, -0.5, -0.7), hand=(22.0 * bump(t, 0.3, 0.5, 1.3, 1.5), 0.0, 0.0), ground=gnd, home=1 - seg(t, 0.0, 0.2) + seg(t, 1.34, d))
-    P["armR"] = dict(to=Rr, pole=(-1.0, -0.5, -0.7), hand=(22.0 * bump(t, 0.3, 0.5, 1.3, 1.5), 0.0, 0.0), ground=gnd, home=1 - seg(t, 0.0, 0.2))
-    P["shoulderL"] = P["shoulderR"] = (2.0 * pat, 10.0 * bump(t, 0.2, 0.4, 1.3, 1.5))
-    P["head"] = (P["head"][0] + 14.0 * pat, 3.0 * turn_, 0.0)          # watches its hands
-    P["gaze"] = (0.0, -7.0 * bump(t, 0.1, 0.3, 1.3, 1.46))
-    P["shapes"] = dict(mixv(face("neutral"), face("smile"), seg(t, 0.8, 1.3)), h_gripL=0.5 * bump(t, 0.42, 0.52, 1.3, 1.46), h_gripR=0.6 * seg(t, 0.44, 0.54))
+    P["armL"] = dict(to=L, pole=(1.0, -0.5, -0.7), hand=(24.0 * bump(t, 0.3, 0.5, 1.3, 1.5), 0.0, 0.0), ground=gnd, home=1 - seg(t, 0.0, 0.2) + seg(t, 1.34, d))
+    P["armR"] = dict(to=Rr, pole=(-1.0, -0.5, -0.7), hand=(24.0 * bump(t, 0.3, 0.5, 1.3, 1.5), 0.0, 0.0), ground=gnd, home=1 - seg(t, 0.0, 0.2))
+    P["shoulderL"] = P["shoulderR"] = (3.5 * pat + 2.0 * abs(beat), 11.0 * bump(t, 0.2, 0.4, 1.3, 1.5))
+    P["chest"] = (P["chest"][0] + 2.5 * beat, 3.0 * turn_, 2.0 * turn_)
+    P["head"] = (P["head"][0] + 15.0 * pat + 3.0 * beat - 4.0 * seg(t, 1.34, d), 5.0 * turn_, 3.5 * turn_)
+    P["gaze"] = (0.0, -7.5 * bump(t, 0.1, 0.3, 1.3, 1.46))
+    P["shapes"] = dict(faces(("neutral", 1 - seg(t, 0.8, 1.2)), ("happy", 0.5 * seg(t, 0.8, 1.3)), ("smile", 0.5 * seg(t, 0.8, 1.3))), h_gripL=0.5 * bump(t, 0.42, 0.52, 1.3, 1.46), h_gripR=0.6 * seg(t, 0.44, 0.54))
     return P
 
 
@@ -674,24 +732,26 @@ def _near(P, s, to, part=0.955):
 
 
 def sled_pose(t, lean=0.0, brace=0.0):
-    b = 0.004 * wave(t, 0.8) + 0.002 * wave(t, 0.4, 0.2)              # the ride shakes a little
-    P = dict(hips=(0.045 * lean, -0.585 + b, -0.060 - 0.050 * brace), hips_r=(-12.0 - 12.0 * brace, 0.0, -13.0 * lean))
-    P["spine"] = (4.0 + 3.0 * brace, 0.0, -5.0 * lean)
-    P["chest"] = (7.0 + 5.0 * brace + 0.6 * wave(t, 0.8, 0.15), 3.0 * lean, -5.0 * lean)
-    P["neck"] = (2.0 - 6.0 * brace, 0.0, 9.0 * lean)                   # the head stays level and looks into the turn
-    P["head"] = (-3.0 - 8.0 * brace + 0.8 * wave(t, 0.8, 0.3), 7.0 * lean, 10.0 * lean)
-    rig = RIG[0]                                                       # the hands hold the sled beside the hips: placed from this band's own hips
+    b = 0.012 * wave(t, 0.8) + 0.006 * wave(t, 0.4, 0.22)              # lively sled-bump rhythm over the snow
+    sw = wave(t, 0.8, 0.12)
+    P = dict(hips=(0.052 * lean + 0.008 * sw, -0.585 + b, -0.060 - 0.055 * brace), hips_r=(-12.0 - 15.0 * brace + 2.2 * wave(t, 0.4, 0.1), 2.5 * sw, -16.0 * lean + 2.5 * sw))
+    P["spine"] = (4.5 + 4.0 * brace - 2.0 * wave(t, 0.4, 0.18), 0.0, -6.5 * lean - 1.5 * sw)
+    P["chest"] = (8.0 + 6.0 * brace + 3.2 * wave(t, 0.8, 0.16), 4.5 * lean + 2.8 * sw, -6.5 * lean + 2.2 * sw)
+    P["neck"] = (2.0 - 7.0 * brace, 0.0, 11.0 * lean)                  # head counter-levels and looks into the turn
+    P["head"] = (-4.0 - 10.0 * brace + 4.2 * wave(t, 0.8, 0.30), 10.0 * lean + 3.5 * wave(t, 0.8, 0.24), 12.5 * lean - 3.0 * sw)
+    rig = RIG[0]                                                       # hands hold the sled beside the hips
     hx, hy = rig.rest["thighL"][0], rig.rest["hips"][1] + P["hips"][1] * rig.leg_scale
     for sd, k in (("L", 1.0), ("R", -1.0)):
-        inn = max(0.0, k * lean)                                       # this side is the inside of the turn
-        P["foot" + sd] = (k * 0.045, 0.090 + 0.02 * brace, 0.490 + 0.045 * brace - 0.03 * inn, -22.0 - 12.0 * brace, k * 12.0)
+        inn = max(0.0, k * lean)
+        P["foot" + sd] = (k * 0.045, 0.095 + 0.028 * brace, 0.492 + 0.048 * brace - 0.032 * inn, -22.0 - 14.0 * brace, k * 12.0)
         P["knee" + sd] = 16.0
-        out = max(0.0, -k * lean)                                      # and this one the outside: its hand slides in and up as the body leans away
+        out = max(0.0, -k * lean)
         P["arm" + sd] = dict(to=_near(P, k, (k * (hx * 2.9 + 0.02 * inn - 0.035 * out) + 0.04 * lean, hy + 0.007 * rig.hand_scale + (-0.050 * inn + 0.075 * out + 0.03 * brace) * rig.arm_scale + b, (0.085 - 0.100 * brace) * rig.arm_scale)),
-                             pole=(k * 1.0, 0.2, -1.0), hand=(18.0, 0.0, 0.0), abs=1.0)
-        P["shoulder" + sd] = (4.0 * brace, 6.0)
+                             pole=(k * 1.0, 0.2, -1.0), hand=(18.0 + 4.0 * wave(t, 0.4, 0.25), 0.0, 0.0), abs=1.0)
+        P["shoulder" + sd] = (5.0 * brace + 2.2 * wave(t, 0.4, 0.18), 6.0)
     P["knee_up"] = 2.5
-    P["shapes"] = dict(faces(("happy", 1 - brace), ("surprised", 0.5 * brace), ("smile", 0.5 * brace)), h_gripL=0.9, h_gripR=0.9)
+    P["gaze"] = (8.0 * lean, 2.5 * wave(t, 0.8, 0.2))
+    P["shapes"] = dict(faces(("laugh", 0.35 + 0.25 * brace), ("happy", 0.65 - 0.45 * brace), ("surprised", 0.28 * brace)), h_gripL=0.9, h_gripR=0.9)
     return P
 
 
@@ -715,28 +775,34 @@ def sled_brace(t):
 # ---------------------------------------------------------------------------------------------------------------
 def skate_base(t=0.0, sway=0.0, low=0.0):
     P = stand()
-    P["hips"] = (0.012 * sway, -0.070 - 0.05 * low, -0.012)
-    P["hips_r"] = (10.0 + 6.0 * low, 0.0, 1.5 * sway)
-    P["spine"] = (5.0, 0.0, -1.0 * sway)
-    P["chest"] = (6.0 + 3.0 * low, 0.0, -1.0 * sway)
-    P["neck"] = (-8.0, 0.0, 0.0)
-    P["head"] = (-11.0 - 4.0 * low, 0.0, 0.0)
+    P["hips"] = (0.022 * sway, -0.075 - 0.055 * low, -0.014)
+    P["hips_r"] = (11.0 + 7.0 * low, 2.5 * sway, 3.2 * sway)
+    P["spine"] = (5.5, -1.5 * sway, -2.2 * sway)
+    P["chest"] = (6.5 + 3.5 * low, -2.5 * sway, -2.2 * sway)
+    P["neck"] = (-8.5, 0.0, 1.5 * sway)
+    P["head"] = (-12.0 - 4.5 * low, 0.0, 2.2 * sway)
     P["footL"] = (0.030, 0.0, 0.035, 0.0, 9.0)
     P["footR"] = (-0.030, 0.0, -0.035, 0.0, -9.0)
-    P["armL"] = arm(side=14.0 + 2.0 * sway, fwd=14.0, bend=26.0, hand=(-8.0, 0.0, 0.0))
-    P["armR"] = arm(side=14.0 - 2.0 * sway, fwd=10.0, bend=30.0, hand=(-8.0, 0.0, 0.0))
-    P["shapes"] = face("smile")
+    P["armL"] = arm(side=18.0 + 4.5 * sway, fwd=16.0, bend=26.0, hand=(-10.0, 0.0, 0.0))
+    P["armR"] = arm(side=18.0 - 4.5 * sway, fwd=12.0, bend=30.0, hand=(-10.0, 0.0, 0.0))
+    P["shapes"] = faces(("happy", 0.45), ("smile", 0.55))
     return P
 
 
 @clip("skate_glide", "clips_game", 1.6, loop=True, fps=7.5, free_feet=True, note="gliding on both skates, arms out for balance")
 def skate_glide(t):
     s = wave(t, 1.6)
+    s_late = wave(t, 1.6, 0.16)
+    bob = wave(t, 0.8, 0.10)
     P = skate_base(t, sway=s)
-    P["hips"] = (P["hips"][0], P["hips"][1] + 0.004 * wave(t, 0.8, 0.1), P["hips"][2])
-    P["armL"]["side"] += 2.0 * wave(t, 1.6, 0.15)
-    P["armR"]["side"] -= 2.0 * wave(t, 1.6, 0.2)
-    P["head"] = (P["head"][0], 1.5 * wave(t, 1.6, 0.2), 0.8 * s)
+    P["hips"] = (P["hips"][0] * 1.15, P["hips"][1] + 0.012 * bob, P["hips"][2])
+    P["chest"] = (P["chest"][0] - 2.2 * bob, -4.0 * s_late, -3.5 * s_late)
+    P["armL"] = arm(side=20.0 + 9.0 * s_late, fwd=16.0 + 6.0 * s, bend=24.0 + 8.0 * bob, hand=(-12.0 - 8.0 * wave(t, 1.6, 0.25), 0.0, 0.0))
+    P["armR"] = arm(side=20.0 - 9.0 * s_late, fwd=12.0 - 6.0 * s, bend=26.0 - 8.0 * bob, hand=(-12.0 + 8.0 * wave(t, 1.6, 0.25), 0.0, 0.0))
+    P["shoulderL"] = (3.5 * s_late, 0.0)
+    P["shoulderR"] = (-3.5 * s_late, 0.0)
+    P["head"] = (P["head"][0] - 2.0 * bob, 5.5 * wave(t, 1.6, 0.22), 3.8 * s_late)
+    P["gaze"] = (4.5 * wave(t, 1.6, 0.18), 0.0)
     return P
 
 
@@ -746,58 +812,66 @@ def skate_push(t):
     ph = t / 1.2
     for sd, k, o in (("L", 1.0, 0.0), ("R", -1.0, 0.5)):
         q = (ph + o) % 1.0
-        push = bump(q, 0.02, 0.30, 0.32, 0.52)                         # the skate goes out and back, then is lifted home
+        push = bump(q, 0.02, 0.30, 0.32, 0.52)                         # skate sweeps out and back, then lifts cleanly home
         rec = bump(q, 0.30, 0.42, 0.44, 0.60)
-        P["foot" + sd] = (k * (0.030 + 0.150 * push), 0.045 * rec, k * 0.0 - 0.230 * push + 0.035 * k, 16.0 * rec, k * (9.0 + 24.0 * push))
-    side = math.sin(2 * math.pi * (ph - 0.30))                         # over the right leg while the left one pushes (phase 0.02..0.5)
-    low = 0.5 + 0.5 * math.cos(4 * math.pi * (ph - 0.07))              # deepest as each push begins
-    P["hips"] = (0.052 * side, -0.085 - 0.045 * low, -0.012)
-    P["hips_r"] = (11.0 + 4.0 * low, 7.0 * math.sin(2 * math.pi * (ph - 0.26)), -3.5 * side)
-    P["spine"] = (5.0, -4.0 * math.sin(2 * math.pi * (ph - 0.30)), 2.0 * side)
-    P["chest"] = (7.0 + 3.0 * low, -6.0 * math.sin(2 * math.pi * (ph - 0.33)), 2.0 * side)
-    P["neck"] = (-9.0, 0.0, 0.0)
-    P["head"] = (-11.0 - 3.0 * low, 2.0 * math.sin(2 * math.pi * (ph - 0.36)), -1.5 * side)
+        P["foot" + sd] = (k * (0.030 + 0.165 * push), 0.055 * rec, -0.245 * push + 0.035 * k, 18.0 * rec, k * (9.0 + 26.0 * push))
+    side = math.sin(2 * math.pi * (ph - 0.30))                         # glides smoothly over the planted leg
+    low = 0.5 + 0.5 * math.cos(4 * math.pi * (ph - 0.07))              # deepest as each joyful push begins
+    P["hips"] = (0.064 * side, -0.088 - 0.056 * low, -0.012)
+    P["hips_r"] = (12.0 + 5.0 * low, 9.5 * math.sin(2 * math.pi * (ph - 0.26)), -5.5 * side)
+    P["spine"] = (5.5, -5.5 * math.sin(2 * math.pi * (ph - 0.30)), 3.2 * side)
+    P["chest"] = (8.0 + 4.5 * low, -8.5 * math.sin(2 * math.pi * (ph - 0.34)), 3.2 * side)
+    P["neck"] = (-9.5, 0.0, 0.0)
+    P["head"] = (-12.5 - 4.0 * low, 4.5 * math.sin(2 * math.pi * (ph - 0.38)), -3.0 * side)
     for sd, k, o in (("L", 1.0, 0.0), ("R", -1.0, 0.5)):
-        sw = math.sin(2 * math.pi * (ph + o - 0.34))                   # each arm swings across as the other leg pushes
-        P["arm" + sd] = arm(side=10.0 + 10.0 * max(0.0, -sw), fwd=10.0 + 30.0 * sw, twist=0.0, bend=30.0 + 14.0 * math.sin(2 * math.pi * (ph + o - 0.40)), hand=(-8.0, 0.0, 0.0))
+        sw = math.sin(2 * math.pi * (ph + o - 0.34))
+        el = math.sin(2 * math.pi * (ph + o - 0.42))
+        ha = math.sin(2 * math.pi * (ph + o - 0.50))
+        P["arm" + sd] = arm(side=14.0 + 14.0 * max(0.0, -sw), fwd=10.0 + 36.0 * sw, twist=0.0, bend=28.0 + 18.0 * el, hand=(-10.0 + 14.0 * ha, 0.0, 0.0))
+        P["shoulder" + sd] = (3.0 * max(0.0, -sw), 6.0 * sw)
+    P["shapes"] = faces(("happy", 0.65), ("smile", 0.35))
     return P
 
 
 @clip("skate_turn_l", "clips_game", 0.8, loop=True, fps=7.5, free_feet=True, note="leaning into a curve to the kid's left; blend with skate_glide by weight; play mirrored for the right")
 def skate_turn_l(t):
     P = skate_base(t, low=0.5)
-    b = 0.003 * wave(t, 0.8)
-    P["hips"] = (0.050, -0.100 + b, -0.012)
-    P["hips_r"] = (12.0, 10.0, -9.0)
-    P["spine"] = (5.0, 4.0, -4.0)
-    P["chest"] = (8.0, 8.0, -5.0)
-    P["neck"] = (-8.0, 6.0, 6.0)
-    P["head"] = (-12.0, 12.0, 8.0)
-    P["footL"] = (0.020, 0.0, 0.110, 0.0, 16.0)                        # the inside skate leads
-    P["footR"] = (-0.050, 0.0, -0.090, 0.0, 6.0)
-    P["armL"] = arm(side=-2.0, fwd=-8.0, bend=24.0, hand=(-8.0, 0.0, 0.0))
-    P["armR"] = arm(side=26.0, fwd=30.0 + 1.5 * wave(t, 0.8, 0.2), bend=26.0, hand=(-8.0, 0.0, 0.0))
-    P["gaze"] = (8.0, 0.0)
+    b = 0.011 * wave(t, 0.8)
+    s = wave(t, 0.8, 0.16)
+    P["hips"] = (0.056 + 0.008 * s, -0.102 + b, -0.012)
+    P["hips_r"] = (13.0 + 1.8 * s, 12.0, -11.5 - 2.0 * s)
+    P["spine"] = (5.5, 5.0, -5.0 - 1.2 * s)
+    P["chest"] = (9.0 + 2.0 * s, 9.5 + 2.2 * s, -6.5 - 1.5 * s)
+    P["neck"] = (-8.5, 7.0, 7.5)
+    P["head"] = (-13.0 + 2.5 * wave(t, 0.8, 0.28), 14.5 + 3.0 * wave(t, 0.8, 0.24), 10.0 + 2.0 * s)
+    P["footL"] = (0.020, 0.0, 0.115, 0.0, 17.0)                        # inside skate leads the carve
+    P["footR"] = (-0.050, 0.0, -0.095, 0.0, 6.0)
+    P["armL"] = arm(side=2.0 + 3.0 * s, fwd=-8.0 + 4.0 * s, bend=24.0 + 5.0 * s, hand=(-10.0 + 6.0 * wave(t, 0.8, 0.28), 0.0, 0.0))
+    P["armR"] = arm(side=30.0 - 3.5 * s, fwd=34.0 + 5.0 * wave(t, 0.8, 0.20), bend=26.0 + 5.0 * s, hand=(-12.0 - 6.0 * wave(t, 0.8, 0.30), 0.0, 0.0))
+    P["shoulderR"] = (4.0 + 2.0 * s, 0.0)
+    P["gaze"] = (10.0, 0.0)
+    P["shapes"] = faces(("happy", 0.72), ("smile", 0.28))
     return P
 
 
 @clip("skate_wobble", "clips_game", 20 * F, free_feet=True, next="skate_glide", note="nearly falls and catches itself: arms wheel, feet shuffle")
 def skate_wobble(t):
     d = 20 * F
-    B = skate_base(t)
     k = bump(t, 0.0, 0.16, 0.9, d - 0.06)
-    back = spl(t, [(0.0, 0.0), (0.22, 1.0), (0.40, 0.55), (0.56, -0.75), (0.78, 0.35), (0.98, -0.12), (1.16, 0.03), (d, 0.0)])       # tips back, over-corrects forward, settles
+    back = spl(t, [(0.0, 0.0), (0.22, 1.10), (0.40, 0.62), (0.56, -0.85), (0.78, 0.42), (0.98, -0.15), (1.16, 0.04), (d, 0.0)])       # bigger comical over-corrections
     P = skate_base(t)
-    P["hips"] = (0.016 * math.sin(2 * math.pi * t / 0.42) * k, -0.070 - 0.035 * abs(back), -0.012 - 0.050 * back)
-    P["hips_r"] = (10.0 - 13.0 * back, 0.0, 3.0 * math.sin(2 * math.pi * t / 0.42) * k)
-    P["spine"] = (5.0 - 9.0 * back, 0.0, 0.0)
-    b2 = spl(t - 0.04, [(0.0, 0.0), (0.22, 1.0), (0.40, 0.55), (0.56, -0.75), (0.78, 0.35), (0.98, -0.12), (1.16, 0.03), (d, 0.0)])
-    P["chest"] = (6.0 - 11.0 * b2, 0.0, 0.0)
-    P["neck"] = (-8.0 + 9.0 * b2, 0.0, 0.0)
-    P["head"] = (-11.0 + 12.0 * spl(t - 0.08, [(0.0, 0.0), (0.22, 1.0), (0.40, 0.55), (0.56, -0.75), (0.78, 0.35), (0.98, -0.12), (1.16, 0.03), (d, 0.0)]), 0.0, 0.0)
-    sh = math.sin(2 * math.pi * t / 0.30) * k                          # the skates slip fore and aft under the body
-    P["footL"] = (0.030 + 0.02 * k, 0.012 * max(0.0, -sh), 0.035 + 0.075 * sh + 0.05 * back, -6.0 * back, 9.0 + 5.0 * k)
-    P["footR"] = (-0.030 - 0.02 * k, 0.012 * max(0.0, sh), -0.035 - 0.075 * sh + 0.05 * back, -6.0 * back, -9.0 - 5.0 * k)
+    P["hips"] = (0.022 * math.sin(2 * math.pi * t / 0.40) * k, -0.075 - 0.042 * abs(back), -0.012 - 0.058 * back)
+    P["hips_r"] = (11.0 - 15.5 * back, 0.0, 4.5 * math.sin(2 * math.pi * t / 0.40) * k)
+    P["spine"] = (5.5 - 11.0 * back, 0.0, 0.0)
+    b2 = spl(t - 0.04, [(0.0, 0.0), (0.22, 1.10), (0.40, 0.62), (0.56, -0.85), (0.78, 0.42), (0.98, -0.15), (1.16, 0.04), (d, 0.0)])
+    P["chest"] = (6.5 - 13.5 * b2, 0.0, 0.0)
+    P["neck"] = (-8.5 + 11.0 * b2, 0.0, 0.0)
+    P["head"] = (-12.0 + 15.0 * spl(t - 0.08, [(0.0, 0.0), (0.22, 1.10), (0.40, 0.62), (0.56, -0.85), (0.78, 0.42), (0.98, -0.15), (1.16, 0.04), (d, 0.0)]), 0.0, 4.5 * math.sin(2 * math.pi * t / 0.40) * k)
+    sh = math.sin(2 * math.pi * t / 0.30) * k                          # lift toes/heels via pivot so g45 stays well under 12 mm sink
+    fp = -6.0 * back
+    piv_dy, piv_dz = _pivot(fp, R.HEEL if fp < 0 else R.BALL)
+    P["footL"] = (0.030 + 0.02 * k, 0.018 * max(0.0, -sh), 0.035 + 0.080 * sh + 0.05 * back, fp, 9.0 + 5.0 * k, piv_dy, piv_dz)
+    P["footR"] = (-0.030 - 0.02 * k, 0.018 * max(0.0, sh), -0.035 - 0.080 * sh + 0.05 * back, fp, -9.0 - 5.0 * k, piv_dy, piv_dz)
     for sd, o, kk in (("L", 0.0, 1.0), ("R", 0.36, -1.0)):
         ang = 2 * math.pi * ((t - 0.06) / 0.5 + o)                     # the arms wheel, one behind the other
         P["arm" + sd] = arm(side=14.0 + (46.0 + 20.0 * math.sin(ang)) * k, fwd=12.0 + (-20.0 * back + 46.0 * math.cos(ang)) * k, bend=28.0 - 10.0 * k + 14.0 * math.sin(ang + 0.8) * k, hand=(-8.0 + 16.0 * math.sin(ang + 1.4) * k, 0.0, 0.0))
@@ -864,15 +938,16 @@ def _sat_arms(P, k, lift=0.0):
 def skate_fall(t):
     d = 16 * F
     slip = seg(t, 0.04, 0.50)
-    k = spl(t, [(0.0, 0.0), (0.16, 0.06), (0.56, 1.0), (0.66, 0.955), (0.78, 1.0), (d, 1.0)])          # down, a small bounce, still
+    k = spl(t, [(0.0, 0.0), (0.14, 0.09), (0.56, 1.0), (0.66, 0.925), (0.78, 1.0), (d, 1.0)])          # crisper plop & bigger joyful bounce
     P = sat_pose(k)
-    P["footL"] = (P["footL"][0], P["footL"][1] + 0.05 * bump(t, 0.1, 0.34, 0.4, 0.6), lerp(0.035, 0.470, slip), P["footL"][3], P["footL"][4])
-    P["footR"] = (P["footR"][0], P["footR"][1] + 0.03 * bump(t, 0.14, 0.38, 0.44, 0.62), lerp(-0.035, 0.440, seg(t, 0.08, 0.54)), P["footR"][3], P["footR"][4])
-    up = bump(t, 0.02, 0.2, 0.3, 0.52)                                 # the arms fly up first, then go back to catch
-    _sat_arms(P, seg(t, 0.34, 0.60), lift=up)
-    P["head"] = (P["head"][0] + 10.0 * bump(t, 0.5, 0.6, 0.64, 0.84) - 8.0 * up, 0.0, 0.0)             # the head nods as the seat lands
-    P["chest"] = (P["chest"][0] + 6.0 * bump(t, 0.52, 0.62, 0.66, 0.86), 0.0, 0.0)
-    P["shapes"] = faces(("smile", 1 - seg(t, 0.0, 0.12)), ("surprised", bump(t, 0.02, 0.14, 0.62, 0.84)), ("laugh", seg(t, 0.66, 0.92)))
+    P["footL"] = (P["footL"][0], P["footL"][1] + 0.068 * bump(t, 0.10, 0.34, 0.40, 0.60), lerp(0.035, 0.470, slip), P["footL"][3], P["footL"][4])
+    P["footR"] = (P["footR"][0], P["footR"][1] + 0.045 * bump(t, 0.14, 0.38, 0.44, 0.62), lerp(-0.035, 0.440, seg(t, 0.08, 0.54)), P["footR"][3], P["footR"][4])
+    up = bump(t, 0.02, 0.20, 0.30, 0.52)                               # arms fly wider first, then catch
+    _sat_arms(P, seg(t, 0.34, 0.60), lift=1.18 * up)
+    gig = math.sin(2 * math.pi * (t - 0.68) / 0.20) * bump(t, 0.68, 0.76, 0.96, d)
+    P["head"] = (P["head"][0] + 13.0 * bump(t, 0.50, 0.60, 0.64, 0.84) - 11.0 * up + 3.0 * gig, 0.0, 2.5 * gig)
+    P["chest"] = (P["chest"][0] + 8.5 * bump(t, 0.52, 0.62, 0.66, 0.86) + 2.0 * gig, 0.0, 0.0)
+    P["shapes"] = faces(("smile", 1 - seg(t, 0.0, 0.12)), ("surprised", bump(t, 0.02, 0.14, 0.62, 0.84)), ("laugh", seg(t, 0.64, 0.90)))
     for kx in ("x_smile", "x_cheek", "x_open", "x_ooh", "x_wide", "x_browUp", "x_squint"):
         P["shapes"].setdefault(kx, 0.0)
     return P
@@ -881,22 +956,22 @@ def skate_fall(t):
 @clip("skate_getup", "clips_game", 24 * F, free_feet=True, next="skate_glide", note="from sitting on the ice: feet under, a push from the hands, up with a small wobble")
 def skate_getup(t):
     d = 24 * F
-    k = spl(t, [(0.0, 1.0), (0.40, 1.0), (0.64, 0.84), (1.0, 0.28), (1.24, -0.03), (1.44, 0.015), (d, 0.0)])
-    tuckf = seg(t, 0.10, 0.62)                                         # first the feet come back under the body
+    k = spl(t, [(0.0, 1.0), (0.40, 1.0), (0.64, 0.82), (1.0, 0.26), (1.24, -0.035), (1.44, 0.018), (d, 0.0)])
+    tuckf = seg(t, 0.10, 0.62)                                         # first feet come under the body
     P = sat_pose(max(k, 0.0))
     fl, fr = sat_pose(1.0)["footL"], sat_pose(1.0)["footR"]
     gl, gr = skate_base()["footL"], skate_base()["footR"]
-    P["footL"] = tuple(mixv(fl, gl, tuckf)[:1]) + (mixv(fl, gl, tuckf)[1] + 0.03 * math.sin(math.pi * tuckf),) + tuple(mixv(fl, gl, tuckf)[2:])
+    P["footL"] = tuple(mixv(fl, gl, tuckf)[:1]) + (mixv(fl, gl, tuckf)[1] + 0.036 * math.sin(math.pi * tuckf),) + tuple(mixv(fl, gl, tuckf)[2:])
     tr = seg(t, 0.18, 0.70)
-    P["footR"] = tuple(mixv(fr, gr, tr)[:1]) + (mixv(fr, gr, tr)[1] + 0.03 * math.sin(math.pi * tr),) + tuple(mixv(fr, gr, tr)[2:])
-    lean = bump(t, 0.16, 0.58, 0.84, 1.24)                             # then the body rocks forward over them
-    P["hips"] = (0.0, P["hips"][1], P["hips"][2] + 0.10 * seg(t, 0.3, 0.7) * max(k, 0.0))
-    P["hips_r"] = (P["hips_r"][0] + 62.0 * lean * max(k, 0.25), 0.0, 0.0)
-    P["chest"] = (P["chest"][0] + 10.0 * lean, 0.0, 0.0)
-    P["head"] = (P["head"][0] - 26.0 * lean, 0.0, 0.0)
+    P["footR"] = tuple(mixv(fr, gr, tr)[:1]) + (mixv(fr, gr, tr)[1] + 0.036 * math.sin(math.pi * tr),) + tuple(mixv(fr, gr, tr)[2:])
+    lean = bump(t, 0.16, 0.58, 0.84, 1.24)                             # body rocks enthusiastically forward over feet
+    P["hips"] = (0.0, P["hips"][1], P["hips"][2] + 0.105 * seg(t, 0.3, 0.7) * max(k, 0.0))
+    P["hips_r"] = (P["hips_r"][0] + 64.0 * lean * max(k, 0.25), 0.0, 0.0)
+    P["chest"] = (P["chest"][0] + 13.0 * lean, 0.0, 0.0)
+    P["head"] = (P["head"][0] - 28.0 * lean, 0.0, 0.0)
     wob = math.sin(2 * math.pi * (t - 1.1) / 0.36) * bump(t, 1.06, 1.16, 1.36, d)
-    out = bump(t, 0.8, 1.1, 1.3, d)
-    w1, w2 = seg(t, 0.26, 0.60), seg(t, 0.84, 1.16)                    # hands: off the ice to the knees, then out for balance
+    out = bump(t, 0.80, 1.10, 1.30, d)
+    w1, w2 = seg(t, 0.26, 0.60), seg(t, 0.84, 1.16)
     rig = RIG[0]
     loc, hips, _, _ = R.solve(skate_base(), rig)
     Pn = rig.fk(loc, hips)[1]
@@ -904,14 +979,14 @@ def skate_getup(t):
         a = ground_hand(P, s_)
         knee = knee_top(P, sd)
         g = Pn["hand" + sd]
-        g = (g[0] + s_ * 0.07 * out, g[1] + 0.10 * out + 0.03 * wob * s_, g[2])
-        side = at_chest(P, (s_ * 0.330, -0.030 * rig.arm_scale, 0.070))          # round the side of the body, never through it
-        over = math.sin(math.pi * seg(t, 0.42, 0.66))                  # and over the lap on a curve
-        knee = (knee[0] + s_ * 0.05 * over, knee[1] + 0.11 * over, knee[2])
-        P["arm" + sd] = dict(to=mixv(mixv(mixv(a, side, seg(t, 0.24, 0.44)), knee, seg(t, 0.42, 0.66)), g, w2), pole=mixv((s_ * 0.6, 0.3, -1.0), (s_ * 0.35, -0.45, -1.0), w1), hand=(-30.0 * (1 - w1) - 8.0 * w2, 0.0, 0.0), abs=1.0)
-        P["shoulder" + sd] = (6.0 * (1 - w1), -8.0 * (1 - w1))
-    P["hips"] = (0.012 * wob, P["hips"][1], P["hips"][2])
-    P["shapes"] = faces(("laugh", 1 - seg(t, 0.0, 0.5)), ("determined", 0.6 * bump(t, 0.3, 0.6, 0.9, 1.2)), ("smile", seg(t, 0.5, 1.2)))
+        g = _near(P, s_, (g[0] + s_ * 0.072 * out, g[1] + 0.090 * out + 0.025 * wob * s_, g[2]), part=0.975)
+        side = at_chest(P, (s_ * 0.335, -0.030 * rig.arm_scale, 0.070))
+        over = math.sin(math.pi * seg(t, 0.42, 0.66))
+        knee = (knee[0] + s_ * 0.055 * over, knee[1] + 0.12 * over, knee[2])
+        P["arm" + sd] = dict(to=mixv(mixv(mixv(a, side, seg(t, 0.24, 0.44)), knee, seg(t, 0.42, 0.66)), g, w2), pole=mixv((s_ * 0.6, 0.3, -1.0), (s_ * 0.35, -0.45, -1.0), w1), hand=(-30.0 * (1 - w1) - 10.0 * w2, 0.0, 0.0), abs=1.0)
+        P["shoulder" + sd] = (6.0 * (1 - w1) + 4.0 * out, -8.0 * (1 - w1))
+    P["hips"] = (0.013 * wob, P["hips"][1], P["hips"][2])
+    P["shapes"] = faces(("laugh", 1 - seg(t, 0.0, 0.5)), ("determined", 0.65 * bump(t, 0.3, 0.6, 0.9, 1.2)), ("happy", 0.55 * seg(t, 0.85, 1.2)), ("smile", 0.45 * seg(t, 0.5, 1.2)))
     for kx in ("x_smile", "x_cheek", "x_open", "x_browDown", "x_browUp", "x_squint"):
         P["shapes"].setdefault(kx, 0.0)
     return P
@@ -922,27 +997,32 @@ def skate_getup(t):
 # ---------------------------------------------------------------------------------------------------------------
 def fish_pose(t=0.0, pump=0.0):
     P = stand()
-    P["hips"] = (0.0, -0.022, -0.010)
+    P["hips"] = (0.0, -0.024, -0.010)
     P["footL"] = (0.030, 0.0, 0.050, 0.0, 9.0)
     P["footR"] = (-0.030, 0.0, -0.040, 0.0, -12.0)
     P["hips_r"] = (0.0, -6.0, 0.0)
-    P["spine"] = (-2.0 - 2.0 * pump, 0.0, 0.0)
-    P["chest"] = (-2.0 - 3.0 * pump, 4.0, 0.0)
-    P["head"] = (-1.0 + 3.0, 3.0, 0.0)
-    P["armR"] = dict(to=(-0.150, 1.035 + 0.030 * pump, 0.265 - 0.020 * pump), pole=(-1.0, -0.9, -0.5), hand=(30.0 + 14.0 * pump, 0.0, 0.0))
-    P["armL"] = dict(to=(0.020, 1.010 + 0.020 * pump, 0.300 - 0.015 * pump), pole=(1.0, -0.8, -0.4), hand=(16.0, 0.0, 0.0))
-    P["shoulderL"] = P["shoulderR"] = (0.0, 6.0)
+    P["spine"] = (-2.0 - 3.0 * pump, 0.0, 0.0)
+    P["chest"] = (-2.5 - 4.5 * pump, 4.0, 0.0)
+    P["head"] = (2.0, 3.0, 0.0)
+    P["armR"] = dict(to=(-0.150, 1.035 + 0.038 * pump, 0.265 - 0.024 * pump), pole=(-1.0, -0.9, -0.5), hand=(30.0 + 18.0 * pump, 0.0, 0.0))
+    P["armL"] = dict(to=(0.020, 1.010 + 0.026 * pump, 0.300 - 0.018 * pump), pole=(1.0, -0.8, -0.4), hand=(16.0 + 4.0 * pump, 0.0, 0.0))
+    P["shoulderL"] = P["shoulderR"] = (1.5 * pump, 6.0)
     P["shapes"] = dict(face("smile"), h_gripR=1.0, h_gripL=0.5)
     return P
 
 
 @clip("fish_wait", "clips_game", 3.2, loop=True, fps=7.5, note="holding the rod out over the hole, watching the float")
 def fish_wait(t):
-    P = fish_pose(t, pump=0.10 * wave(t, 3.2))
-    P["hips"] = (0.004 * wave(t, 3.2, 0.1), -0.022 - 0.002 * wave(t, 1.6), -0.010)
-    P["head"] = (2.0 + 1.0 * wave(t, 3.2, 0.2), 3.0, 1.0 * wave(t, 3.2, 0.1))
-    P["gaze"] = (0.0, -5.0)
-    P["shapes"] = blink(t, 2.1, P["shapes"])
+    sw = wave(t, 3.2, 0.1)
+    br = 0.5 - 0.5 * math.cos(2 * math.pi * t / 3.2)
+    P = fish_pose(t, pump=0.22 * wave(t, 3.2) + 0.08 * wave(t, 1.6, 0.15))
+    P["hips"] = (0.014 * sw, -0.024 - 0.008 * br, -0.010 + 0.006 * sw)
+    P["hips_r"] = (1.5 * br, -6.0 + 2.0 * sw, 2.0 * sw)
+    P["chest"] = (P["chest"][0] - 2.2 * br, 4.0 + 2.5 * sw, -1.5 * sw)
+    P["head"] = (2.0 + 3.2 * wave(t, 3.2, 0.22), 3.0 + 4.0 * wave(t, 3.2, 0.16), 3.5 * sw)
+    P["gaze"] = (3.5 * wave(t, 3.2, 0.12), -5.0 + 2.0 * wave(t, 3.2, 0.28))
+    P["shapes"] = blink(t, 2.1, faces(("smile", 0.72), ("happy", 0.28 * br)))
+    P["shapes"]["h_gripR"], P["shapes"]["h_gripL"] = 1.0, 0.5
     return P
 
 
@@ -950,21 +1030,21 @@ def fish_wait(t):
 def fish_cast(t):
     d = 20 * F
     back = bump(t, 0.04, 0.42, 0.46, 0.62)
-    fwd = spl(t, [(0.0, 0.0), (0.46, 0.0), (0.62, 1.0), (0.76, 0.70), (1.0, 0.25), (d, 0.0)])
+    fwd = spl(t, [(0.0, 0.0), (0.46, 0.0), (0.62, 1.08), (0.76, 0.72), (1.0, 0.25), (d, 0.0)])
     P = fish_pose(t)
-    P["hips"] = (0.0, -0.022 - 0.014 * back - 0.010 * fwd, -0.010 - 0.045 * back + 0.050 * fwd)
-    P["hips_r"] = (-3.0 * back + 5.0 * fwd, -6.0 - 12.0 * back + 10.0 * fwd, 0.0)
-    P["spine"] = (-2.0 - 5.0 * back + 6.0 * fwd, -6.0 * back + 4.0 * fwd, 0.0)
-    P["chest"] = (-2.0 - 7.0 * bump(t - 0.03, 0.04, 0.42, 0.46, 0.62) + 9.0 * spl(t - 0.03, [(0.0, 0.0), (0.46, 0.0), (0.62, 1.0), (0.76, 0.70), (1.0, 0.25), (d, 0.0)]), 4.0 - 10.0 * back + 6.0 * fwd, 0.0)
-    P["head"] = (2.0 - 4.0 * back + 3.0 * fwd, 3.0 + 8.0 * back, 0.0)
+    P["hips"] = (0.010 * back - 0.008 * fwd, -0.024 - 0.020 * back - 0.016 * fwd, -0.010 - 0.055 * back + 0.068 * fwd)
+    P["hips_r"] = (-5.0 * back + 7.5 * fwd, -6.0 - 15.0 * back + 13.0 * fwd, 0.0)
+    P["spine"] = (-2.0 - 6.5 * back + 8.0 * fwd, -8.0 * back + 5.5 * fwd, 0.0)
+    P["chest"] = (-2.5 - 9.5 * bump(t - 0.03, 0.04, 0.42, 0.46, 0.62) + 12.0 * spl(t - 0.03, [(0.0, 0.0), (0.46, 0.0), (0.62, 1.08), (0.76, 0.72), (1.0, 0.25), (d, 0.0)]), 4.0 - 13.0 * back + 8.5 * fwd, -2.5 * back)
+    P["head"] = (2.0 - 6.0 * back + 4.5 * fwd, 3.0 + 11.0 * back - 4.0 * fwd, 0.0)
     r0, l0 = P["armR"]["to"], P["armL"]["to"]
-    rb, rf = (-0.200, 1.440, -0.020), (-0.140, 1.180, 0.400)           # behind the shoulder; out in front, high
+    rb, rf = (-0.210, 1.445, -0.025), (-0.140, 1.200, 0.415)           # bigger over-shoulder coil & lively cast release
     r = mixv(mixv(r0, rb, back), rf, fwd) if t < 0.62 else mixv(r0, rf, fwd)
-    P["armR"] = dict(to=r, pole=(-1.0, -0.6 + 0.9 * back, -0.5), hand=(30.0 - 62.0 * bump(t - 0.03, 0.04, 0.42, 0.47, 0.60) + 30.0 * bump(t, 0.52, 0.64, 0.70, 1.0), 0.0, 0.0))
-    P["armL"] = dict(to=mixv(l0, (0.125, 0.990, 0.255), bump(t, 0.06, 0.4, 0.8, d - 0.06)), pole=(1.0, -0.8, -0.4), hand=(16.0, 0.0, 0.0))        # the left hand lets go for the cast
-    P["shoulderR"] = (12.0 * back, 6.0 - 16.0 * back + 12.0 * fwd)
-    P["shapes"] = dict(faces(("smile", 1 - back), ("determined", back)), h_gripR=1.0, h_gripL=0.5 * (1 - bump(t, 0.06, 0.3, 0.9, d - 0.04)))
-    for kx in ("x_smile", "x_cheek", "x_browDown", "x_squint"):
+    P["armR"] = dict(to=r, pole=(-1.0, -0.6 + 0.9 * back, -0.5), hand=(30.0 - 68.0 * bump(t - 0.03, 0.04, 0.42, 0.47, 0.60) + 38.0 * bump(t, 0.52, 0.64, 0.70, 1.0), 0.0, 0.0))
+    P["armL"] = dict(to=mixv(l0, (0.140, 0.990, 0.255), bump(t, 0.06, 0.4, 0.8, d - 0.06)), pole=(1.0, -0.8, -0.4), hand=(16.0, 0.0, 0.0))
+    P["shoulderR"] = (15.0 * back, 6.0 - 18.0 * back + 14.0 * fwd)
+    P["shapes"] = dict(faces(("smile", 1 - back - 0.5 * fwd), ("determined", back), ("happy", 0.5 * fwd)), h_gripR=1.0, h_gripL=0.5 * (1 - bump(t, 0.06, 0.3, 0.9, d - 0.04)))
+    for kx in ("x_smile", "x_cheek", "x_browDown", "x_squint", "x_browUp"):
         P["shapes"].setdefault(kx, 0.0)
     return P
 
@@ -973,12 +1053,14 @@ def fish_cast(t):
 def fish_reel(t):
     d = 8 * F
     a = 2 * math.pi * t / d
-    P = fish_pose(t, pump=0.5 + 0.5 * math.sin(a - 0.6))
-    P["armL"] = dict(to=(0.030, 1.035 + 0.032 * math.sin(a), 0.300 + 0.032 * math.cos(a)), pole=(1.0, -0.8, -0.4), hand=(16.0 + 10.0 * math.sin(a + 0.6), 0.0, 0.0))
-    P["hips"] = (0.0, -0.030, -0.022)
-    P["hips_r"] = (-4.0, -6.0, 0.0)
-    P["head"] = (3.0 + 1.0 * math.sin(a - 1.0), 3.0, 0.0)
-    P["shapes"] = dict(face("happy"), h_gripR=1.0, h_gripL=0.7)
+    pull = 0.5 + 0.5 * math.sin(a - 0.6)
+    P = fish_pose(t, pump=0.85 * pull)
+    P["armL"] = dict(to=(0.030, 1.038 + 0.038 * math.sin(a), 0.285 + 0.034 * math.cos(a)), pole=(1.0, -0.8, -0.4), hand=(16.0 + 18.0 * math.sin(a + 0.6), 0.0, 0.0))
+    P["hips"] = (0.008 * math.sin(a), -0.032 - 0.012 * pull, -0.018 - 0.008 * pull)
+    P["hips_r"] = (-3.0 - 3.0 * pull, -6.0 + 2.5 * math.sin(a), 2.0 * math.sin(a))
+    P["chest"] = (P["chest"][0] - 3.0 * pull, 4.0 + 3.5 * math.sin(a - 0.3), -2.0 * math.sin(a - 0.3))
+    P["head"] = (3.0 + 2.5 * math.sin(a - 1.0), 3.0 + 2.0 * math.sin(a - 0.8), 2.0 * math.sin(a - 0.8))
+    P["shapes"] = dict(faces(("happy", 0.55), ("laugh", 0.45 * pull)), h_gripR=1.0, h_gripL=0.7)
     return P
 
 
@@ -998,19 +1080,19 @@ def _face(P):
 @clip("face_right", "clips_emote", 18 * F, only=EYES, layer="face", next="face", note="a right answer: the eyes widen, then a big smile that eases back")
 def face_right(t):
     d = 18 * F
-    P = dict(gaze=(0.0, 4.0 * bump(t, 0.02, 0.14, 0.3, 0.5)))
-    P["shapes"] = blink(t, 0.92, faces(("neutral", 1 - seg(t, 0.0, 0.1) + seg(t, 0.95, d)), ("surprised", 0.7 * bump(t, 0.0, 0.10, 0.16, 0.30)),
-                                      ("laugh", bump(t, 0.14, 0.30, 0.5, 0.74)), ("happy", bump(t, 0.5, 0.72, 0.95, d))))
+    P = dict(gaze=(2.5 * bump(t, 0.25, 0.45, 0.65, 0.85), 5.5 * bump(t, 0.02, 0.14, 0.32, 0.52)))
+    P["shapes"] = blink(t, 0.92, faces(("neutral", 1 - seg(t, 0.0, 0.1) + seg(t, 0.95, d)), ("surprised", 0.85 * bump(t, 0.0, 0.10, 0.16, 0.28)),
+                                      ("laugh", 1.0 * bump(t, 0.14, 0.28, 0.56, 0.78)), ("happy", 0.9 * bump(t, 0.52, 0.74, 0.95, d))))
     return _face(P)
 
 
 @clip("face_wrong", "clips_emote", 21 * F, only=EYES, layer="face", next="face", note="a wrong answer, kindly: a small oh, a look down and aside, then a little try-again smile. Never a frown")
 def face_wrong(t):
     d = 21 * F
-    P = dict(gaze=(-6.0 * bump(t, 0.2, 0.42, 0.8, 1.0), -6.0 * bump(t, 0.16, 0.38, 0.76, 0.96)))
-    oh = bump(t, 0.0, 0.14, 0.30, 0.52)
-    P["shapes"] = blink(t, 0.44, faces(("neutral", 1 - seg(t, 0.0, 0.12) + seg(t, 1.2, d)), ("surprised", 0.35 * oh), ("worried", 0.45 * bump(t, 0.06, 0.24, 0.6, 0.9)),
-                                      ("determined", 0.55 * bump(t, 0.7, 0.95, 1.2, d)), ("smile", 0.5 * bump(t, 0.74, 1.0, 1.2, d))))
+    P = dict(gaze=(-7.5 * bump(t, 0.20, 0.42, 0.82, 1.02), -7.0 * bump(t, 0.16, 0.38, 0.78, 0.98) + 2.5 * bump(t, 0.95, 1.15, 1.25, d)))
+    oh = bump(t, 0.0, 0.13, 0.30, 0.52)
+    P["shapes"] = blink(t, 0.44, faces(("neutral", 1 - seg(t, 0.0, 0.12) + seg(t, 1.2, d)), ("surprised", 0.42 * oh), ("worried", 0.42 * bump(t, 0.06, 0.24, 0.6, 0.9)),
+                                      ("determined", 0.62 * bump(t, 0.70, 0.95, 1.20, d)), ("smile", 0.60 * bump(t, 0.74, 1.0, 1.20, d))))
     P["shapes"]["x_frown"] = 0.0
     return _face(P)
 
@@ -1018,8 +1100,8 @@ def face_wrong(t):
 @clip("face_surprised", "clips_emote", 15 * F, only=EYES, layer="face", next="face", note="surprised: brows up, eyes wide, a round mouth, then a smile")
 def face_surprised(t):
     d = 15 * F
-    P = dict(gaze=(0.0, 3.0 * bump(t, 0.0, 0.1, 0.5, 0.7)))
-    P["shapes"] = blink(t, 0.70, faces(("neutral", 1 - seg(t, 0.0, 0.08) + seg(t, 0.8, d)), ("surprised", spl(t, [(0.0, 0.0), (0.10, 1.0), (0.18, 0.86), (0.52, 0.9), (0.78, 0.0)])),
-                                      ("smile", bump(t, 0.56, 0.78, 0.84, d))))
-    P["shapes"]["x_blinkL"] = P["shapes"]["x_blinkR"] = max(P["shapes"].get("x_blinkL", 0.0), 0.5 * bump(t, 0.0, 0.03, 0.03, 0.08))      # the lids flinch before they fly open
+    P = dict(gaze=(0.0, 4.5 * bump(t, 0.0, 0.10, 0.52, 0.72)))
+    P["shapes"] = blink(t, 0.70, faces(("neutral", 1 - seg(t, 0.0, 0.08) + seg(t, 0.82, d)), ("surprised", spl(t, [(0.0, 0.0), (0.09, 1.0), (0.18, 0.92), (0.54, 0.96), (0.78, 0.0)])),
+                                      ("happy", 0.65 * bump(t, 0.56, 0.78, 0.84, d))))
+    P["shapes"]["x_blinkL"] = P["shapes"]["x_blinkR"] = max(P["shapes"].get("x_blinkL", 0.0), 0.65 * bump(t, 0.0, 0.03, 0.03, 0.08))      # crisp flinch before wide open
     return _face(P)
