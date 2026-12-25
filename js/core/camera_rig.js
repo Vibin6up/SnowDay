@@ -16,6 +16,7 @@ window.SD = window.SD || {};
   const KICK_SMOOTH = 0.09;
   const PRESET_BLEND_TIME = 0.28;
   const FLAG_BLEND_TIME = 0.25;
+  const SWAY_SPEED_BLEND_TIME = 0.3;
   const EXP_CUTOFF = 40.0;
   const TWO_PI = Math.PI * 2;
   const PI = Math.PI;
@@ -276,6 +277,9 @@ window.SD = window.SD || {};
 
     // Gentle breathing sway phase.
     let swayPhase = 0.0;
+    // Speed-scaled sway gain in [0..1]: 0 when the player stands still (no idle motion-sickness sway),
+    // ramps to full at walk speed. Eased so starting/stopping never pops the camera.
+    let swaySpeedMul = 0.0;
 
     // Additive micro-kick channel state.
     let kickX = 0, kickY = 0, kickZ = 0, kickFov = 0;
@@ -415,6 +419,7 @@ window.SD = window.SD || {};
       const speedT = clamp((speedXZ - DEADZONE_SPEED) / (REINDEER_SPEED - DEADZONE_SPEED), 0, 1);
       fov = clamp(pFov + pFovSpeedBoost * speedT * fovBoostMul, FOV_MIN, FOV_MAX);
       fovV = 0;
+      swaySpeedMul = speedXZ > DEADZONE_SPEED ? clamp(speedXZ / WALK_SPEED, 0, 1) : 0;
 
       const ancX = lastTX;
       const ancY = lastTY + pLookHeight;
@@ -554,10 +559,16 @@ window.SD = window.SD || {};
       let finalZ = ancZ + (posZ - ancZ) * clipFrac;
 
       // 6. Subtle Pixar breathing sway (scaled by clipFrac so wall contact never nudges into geometry).
+      //    Amplitude is scaled by player speed (sway *= clamp(speed / WALK_SPEED, 0, 1)) so it is exactly 0 at rest.
+      if (dt > 0) {
+        const wantSwaySpeed = speedXZ > DEADZONE_SPEED ? clamp(speedXZ / WALK_SPEED, 0, 1) : 0;
+        swaySpeedMul = expEase(swaySpeedMul, wantSwaySpeed, SWAY_SPEED_BLEND_TIME, dt);
+        if (swaySpeedMul < 1e-4 && wantSwaySpeed === 0) swaySpeedMul = 0;
+      }
       if (dt > 0 && swayFreqMul > 0 && pSwayFreq > 0) {
         swayPhase = (swayPhase + dt * pSwayFreq * swayFreqMul) % TWO_PI;
       }
-      const amp = pSwayAmp * swayMul * clipFrac;
+      const amp = pSwayAmp * swayMul * swaySpeedMul * clipFrac;
       if (amp > 1e-6) {
         const swayRight = Math.sin(swayPhase) * amp;
         const swayUp = Math.sin(swayPhase * 2.0) * amp * 0.45;
@@ -611,14 +622,29 @@ window.SD = window.SD || {};
       clipCheck = typeof fn === "function" ? fn : null;
     }
 
+    // Live comfort toggles (aaa_boot pushes SD.E.reduceMotion / SD.Access sensoryCalm changes at runtime).
     function setReduceMotion(enabled) {
       reduceMotion = !!enabled;
       if (reduceMotion) clearKicks();
+      return reduceMotion;
     }
 
     function setCalm(enabled) {
       calm = !!enabled;
       if (calm) clearKicks();
+      return calm;
+    }
+
+    function isReduceMotion() {
+      return reduceMotion;
+    }
+
+    function isCalm() {
+      return calm;
+    }
+
+    function getSwaySpeedMul() {
+      return swaySpeedMul;
     }
 
     function addKick(x, y, z, fovImpulse) {
@@ -651,6 +677,9 @@ window.SD = window.SD || {};
       setClipCheck,
       setReduceMotion,
       setCalm,
+      isReduceMotion,
+      isCalm,
+      getSwaySpeedMul,
       addKick,
       getClipFrac,
       isKickEnabled

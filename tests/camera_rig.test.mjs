@@ -260,6 +260,50 @@ test("micro-kick channel works normally and is disabled by reduceMotion and calm
   assert.equal(normal.addKick(0, 0.25, 0, 1.5), true);
 });
 
+test("idle sway is speed-scaled: exactly 0 while standing still, eases in with movement (P2-1)", () => {
+  const Rig = loadRig();
+  for (const preset of ["town", "sled"]) {
+    const rig = Rig.create({ preset, initial: { x: 0, y: 0, z: 0, yaw: 0 } });
+    const base = rig.snap({ x: 0, y: 0, z: 0, yaw: 0 });
+    const bx = base.posX, by = base.posY, bz = base.posZ;
+    assert.equal(rig.getSwaySpeedMul(), 0);
+    // Standing still for 5 s (several sway periods): camera must not drift at all.
+    for (let i = 0; i < 300; i++) {
+      const cur = rig.update(1 / 60, { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0 });
+      assert.equal(cur.posX, bx, `${preset} idle sway X at frame ${i}`);
+      assert.equal(cur.posY, by, `${preset} idle sway Y at frame ${i}`);
+      assert.equal(cur.posZ, bz, `${preset} idle sway Z at frame ${i}`);
+    }
+    // Walking: sway gain eases (no pop) up to full at walk speed.
+    const first = rig.update(1 / 60, { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 5 });
+    assert.ok(first && rig.getSwaySpeedMul() > 0 && rig.getSwaySpeedMul() < 0.2, `sway should ease in, got ${rig.getSwaySpeedMul()}`);
+    for (let i = 0; i < 120; i++) rig.update(1 / 60, { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 5 });
+    assert.ok(rig.getSwaySpeedMul() > 0.98);
+    // Half walk speed caps at ~0.5.
+    for (let i = 0; i < 120; i++) rig.update(1 / 60, { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 2.5 });
+    assert.ok(Math.abs(rig.getSwaySpeedMul() - 0.5) < 0.02);
+    // Stopping fades sway back to exactly 0.
+    for (let i = 0; i < 240; i++) rig.update(1 / 60, { x: 0, y: 0, z: 0, yaw: 0 });
+    assert.equal(rig.getSwaySpeedMul(), 0);
+  }
+});
+
+test("live setReduceMotion/setCalm toggles exist and report state (P1-6 wiring)", () => {
+  const Rig = loadRig();
+  const rig = Rig.create({ preset: "town", initial: { x: 0, y: 0, z: 0, yaw: 0 } });
+  assert.equal(rig.isReduceMotion(), false);
+  assert.equal(rig.isCalm(), false);
+  assert.equal(rig.setReduceMotion(true), true);
+  assert.equal(rig.isReduceMotion(), true);
+  assert.equal(rig.isKickEnabled(), false);
+  assert.equal(rig.setReduceMotion(false), false);
+  assert.equal(rig.setCalm(true), true);
+  assert.equal(rig.isCalm(), true);
+  assert.equal(rig.isKickEnabled(), false);
+  assert.equal(rig.setCalm(false), false);
+  assert.equal(rig.isKickEnabled(), true);
+});
+
 test("update() and snap() always return the exact same reusable output object with fixed keys", () => {
   const Rig = loadRig();
   const rig = Rig.create({ preset: "town", initial: { x: 0, y: 0, z: 0, yaw: 0 } });

@@ -62,6 +62,7 @@
     g.verb = c.createConvolver(); g.verb.buffer = impulse(c, 1.8); g.verb.connect(gain(c, 0.55, g.master));
     g.sfx = gain(c, 1, g.master); g.sfx.connect(gain(c, 0.16, g.verb));
     g.voiceOut = gain(c, 1.85, g.master);
+    g.ambIn = gain(c, 1, g.master);   // AAA ambience bed (soundscape.js): post-volume, still inside the compressor + limiter
     g.mVol = gain(c, 0); g.mDuck = gain(c, 1, g.master); g.mVol.connect(g.mDuck); g.mDuck.connect(gain(c, 0.4, g.verb));
     g.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = g.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1;
@@ -176,6 +177,8 @@
   Object.defineProperty(A, "out", { get: () => (G ? G.sfx : null) });
   /** Dry voice bus (compressed, zero reverb) for recorded voice clips. */
   Object.defineProperty(A, "voiceOut", { get: () => (G ? G.voiceOut : null) });
+  /** Ambience bed input (dry, limited) for SD.Soundscape; null until unlocked. */
+  Object.defineProperty(A, "ambIn", { get: () => (G ? G.ambIn : null) });
   A.live = () => !!live();
 
   function cheer(crowd) {
@@ -216,8 +219,9 @@
       tn(at(0.065), "square", 1319 * k, 0, 0.26, 0.035, G.sfx, 0.003, 3200);
       for (let i = 0; i < 4; i++) bell(pick([2637, 3136, 3520, 4186]) * k, 0.3, 0.016, 0.12 + i * 0.045, 3.5, 0.7, R() - 0.5);
     },
-    step(surface) {
-      const s = typeof surface === "string" ? surface.toLowerCase() : "snow";
+    step(surface, alt01, speed01) {             // speed01 (0..1, or A.stepSpeed from aaa_boot.js): tactile SD.Soundscape foley when it is ready
+      const s = typeof surface === "string" ? surface.toLowerCase() : "snow", sp = speed01 != null ? speed01 : A.stepSpeed;
+      if (sp != null && SD.Soundscape && SD.Soundscape.stepSurface(s === "road" ? "stone" : s, sp)) return;
       const alt = surface === 1 ? 1.07 : surface === 0 ? 0.94 : 1;
       const k = vary(0.08) * alt, t = at();
       if (s === "wood") {

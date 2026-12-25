@@ -438,3 +438,85 @@ test("dispose releases every created geometry, material, texture & instancedMesh
   assert.equal(VFX.burstPowder(0, 0, 0, 1, 0, 10), 0);
   VFX.update(0.1, 1.0);
 });
+
+test("P1-3: live SD.E.reduceMotion and SD.Access sensoryCalm re-read in update(), setCalm(bool|null), aurora x0.5, no glow flicker", () => {
+  const { VFX, SD, scene, tracker } = makeMockEnv();
+  let accessCalm = false;
+  SD.Access = { is: (flag) => flag === "sensoryCalm" && accessCalm };
+
+  VFX.mount(scene, { mood: "aurora", instantMood: true, quality: "high" });
+  VFX.addGlowAnchor(0, 1, 0, 2.0, 0xffb454);
+  const aurora = scene.children[0].children[0];
+  const pMesh = scene.children[0].children[1];
+
+  // Normal state: full aurora, bursts allowed, glow flickers across elapsed time
+  VFX.update(0.05, 0.5);
+  assert.equal(VFX.stats().reduceMotion, false);
+  assert.equal(VFX.stats().calm, false);
+  assert.equal(VFX.stats().auroraTarget, 1.0);
+  assert.equal(aurora.material.uniforms.uAlpha.value, 1.0);
+  assert.equal(VFX.burstStars(0, 2, 0, 8), 8);
+  const glowA = pMesh.instanceMatrix.array[0];
+  VFX.update(0.05, 2.1);
+  const glowB = pMesh.instanceMatrix.array[0];
+  assert.notEqual(glowA, glowB, "glow should flicker subtly when not calm / not reduceMotion");
+
+  // Flip SD.Access sensoryCalm on dynamically (without calling setCalm)
+  const vecBefore = tracker.vecAllocs;
+  accessCalm = true;
+  VFX.update(0.05, 2.2);
+  assert.equal(VFX.stats().calm, true);
+  assert.equal(VFX.stats().reduceMotion, true);
+  assert.equal(VFX.stats().activeStars, 0, "turning calm on mid-burst clears active burst particles");
+  assert.equal(VFX.burstStars(0, 2, 0, 10), 0, "burstStars must no-op when calm");
+  assert.equal(VFX.burstPowder(0, 0, 0, 1, 0, 10), 0, "burstPowder must no-op when calm");
+  assert.equal(VFX.stats().auroraTarget, 0.5, "aurora target must scale x0.5 in calm");
+  for (let i = 0; i < 60; i++) VFX.update(0.1, 2.3 + i * 0.1);
+  assert.ok(Math.abs(aurora.material.uniforms.uAlpha.value - 0.5) < 0.005, "aurora alpha settles at x0.5");
+
+  // Glow anchor must have zero flicker under calm
+  const calmGlow0 = pMesh.instanceMatrix.array[0];
+  VFX.update(0.05, 11.7);
+  const calmGlow1 = pMesh.instanceMatrix.array[0];
+  assert.equal(calmGlow0, calmGlow1, "glow scale must stay constant (no flicker) in calm");
+  assert.equal(tracker.vecAllocs, vecBefore, "zero per-frame Vector3 allocations");
+
+  // setCalm(false) overrides SD.Access; setCalm(null) resumes following SD.Access
+  VFX.setCalm(false);
+  assert.equal(VFX.isCalm(), false);
+  VFX.update(0.05, 12.0);
+  assert.equal(VFX.stats().calm, false);
+  assert.equal(VFX.stats().auroraTarget, 1.0);
+  assert.equal(VFX.burstStars(0, 2, 0, 6), 6);
+
+  VFX.setCalm(null);
+  assert.equal(VFX.isCalm(), true);
+  VFX.update(0.05, 12.1);
+  assert.equal(VFX.stats().calm, true);
+  assert.equal(VFX.burstStars(0, 2, 0, 6), 0);
+
+  // Live SD.E.reduceMotion re-read every frame (even when calm is off)
+  accessCalm = false;
+  VFX.update(0.05, 12.2);
+  assert.equal(VFX.stats().reduceMotion, false);
+  assert.equal(VFX.burstStars(0, 2, 0, 5), 5);
+  SD.E.reduceMotion = true;
+  VFX.update(0.05, 12.3);
+  assert.equal(VFX.stats().reduceMotion, true);
+  assert.equal(VFX.stats().activeStars, 0);
+  assert.equal(VFX.burstPowder(0, 0, 0, 1, 0, 5), 0);
+  SD.E.reduceMotion = false;
+  VFX.update(0.05, 12.4);
+  assert.equal(VFX.stats().reduceMotion, false);
+  assert.equal(VFX.burstPowder(0, 0, 0, 1, 0, 5), 5);
+
+  // setReduceMotion(true) override stays active even when SD.E.reduceMotion is false
+  VFX.setReduceMotion(true);
+  VFX.update(0.05, 12.5);
+  assert.equal(VFX.stats().reduceMotion, true);
+  VFX.setReduceMotion(false);
+  VFX.update(0.05, 12.6);
+  assert.equal(VFX.stats().reduceMotion, false);
+
+  VFX.dispose();
+});

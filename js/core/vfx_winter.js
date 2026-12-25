@@ -90,8 +90,8 @@
     "  float u = vUv.x;",
     "  float v = vUv.y;",
     "  float t = uTime * uShimmer;",
-    "  float endFade = smoothstep(0.0, 0.15, u) * smoothstep(1.0, 0.85, u);",
-    "  float vertFade = smoothstep(0.0, 0.12, v) * smoothstep(1.0, 0.58, v);",
+    "  float endFade = smoothstep(0.0, 0.15, u) * (1.0 - smoothstep(0.85, 1.0, u));",
+    "  float vertFade = smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.58, 1.0, v));",
     "  float lowerHem = exp(-max(0.0, v - 0.11) * 6.5) * smoothstep(0.03, 0.13, v);",
     "  float foldA = sin(u * 18.0 + vBand * 2.7 + t * 0.26 + sin(u * 9.0 - t * 0.18) * 1.25);",
     "  float foldB = cos(u * 34.0 - vBand * 1.9 - t * 0.21 + foldA * 0.7);",
@@ -173,7 +173,7 @@
     "    float l1 = max(1.0 - sqrt(max(dot(p - d1, p - d1), 0.0)) * 1.25, 0.0);",
     "    float l2 = max(1.0 - sqrt(max(dot(p + d2, p + d2), 0.0)) * 1.30, 0.0);",
     "    float puff = clamp(l0 * 0.60 + l1 * 0.42 + l2 * 0.38, 0.0, 1.0);",
-    "    float mask = smoothstep(0.0, 0.72, puff) * smoothstep(1.0, 0.68, r);",
+    "    float mask = smoothstep(0.0, 0.72, puff) * (1.0 - smoothstep(0.68, 1.0, r));",
     "    a = mask * vAlpha;",
     "    if (a < 0.003) discard;",
     "    gl_FragColor = vec4(col * a, a);",
@@ -193,7 +193,7 @@
     "  } else {",
     "    float base = pow(max(1.0 - r, 0.0), 1.55);",
     "    float crisp = exp(-r2 * 4.2);",
-    "    float mask = clamp(base * 0.65 + crisp * 0.50, 0.0, 1.0) * smoothstep(1.0, 0.82, r);",
+    "    float mask = clamp(base * 0.65 + crisp * 0.50, 0.0, 1.0) * (1.0 - smoothstep(0.82, 1.0, r));",
     "    a = mask * vAlpha;",
     "    if (a < 0.003) discard;",
     "    gl_FragColor = vec4(col * a, a);",
@@ -306,7 +306,11 @@
   var qualityName = "auto";
   var explicitLite = null;
   var lite = false;
-  var reduceMotion = false;
+  var reduceMotion = false;     /* effective value: rmOverride || SD.E.reduceMotion || calm (re-read every frame) */
+  var rmOverride = false;       /* setReduceMotion(true) forces reduced motion on top of the live environment flags */
+  var calmOverride = null;      /* setCalm(bool); null = follow SD.Access.is("sensoryCalm") */
+  var calm = false;             /* effective sensoryCalm: bursts off, aurora x0.5, no glow flicker */
+  var CALM_AURORA_SCALE = 0.5;
   var elapsed = 0.0;
   var motionTime = 0.0;
 
@@ -360,6 +364,27 @@
       auroraMesh.visible = false;
       if (auroraUniforms) auroraUniforms.uAlpha.value = 0.0;
     }
+  }
+
+  function readAccessCalm() {
+    return !!(SD && SD.Access && typeof SD.Access.is === "function" && SD.Access.is("sensoryCalm"));
+  }
+
+  /* Cheap per-frame re-read of reduceMotion / sensoryCalm (bools only, zero allocations).
+     Returns true when reduced motion just switched on so callers can drop burst particles. */
+  function refreshMotionFlags() {
+    calm = calmOverride !== null ? calmOverride : readAccessCalm();
+    var wantRM = rmOverride || !!(SD && SD.E && SD.E.reduceMotion) || calm;
+    var turnedOn = wantRM && !reduceMotion;
+    reduceMotion = wantRM;
+    if (auroraUniforms) auroraUniforms.uShimmer.value = reduceMotion ? 0.0 : 1.0;
+    if (turnedOn) clearBurstParticles();
+    return turnedOn;
+  }
+
+  function auroraGoal() {
+    if (lite) return 0.0;
+    return calm ? targetAurora * CALM_AURORA_SCALE : targetAurora;
   }
 
   function clearBurstParticles() {
@@ -578,8 +603,9 @@
         syncTier();
       }
 
-      if (opts.reduceMotion != null) WinterVFX.setReduceMotion(opts.reduceMotion);
-      else WinterVFX.setReduceMotion(!!(SD && SD.E && SD.E.reduceMotion));
+      /* No explicit option: follow live SD.E.reduceMotion / sensoryCalm (re-read every frame in update). */
+      WinterVFX.setReduceMotion(opts.reduceMotion != null ? opts.reduceMotion : null);
+      if (opts.calm != null) WinterVFX.setCalm(opts.calm);
 
       WinterVFX.setMood(opts.mood || "day", { instant: !!opts.instantMood });
       return WinterVFX;
@@ -592,7 +618,8 @@
       targetAurora = MOODS[key].aurora;
       targetGlow = MOODS[key].glow;
       if (opts && opts.instant) {
-        auroraAlpha = lite ? 0.0 : targetAurora;
+        refreshMotionFlags();
+        auroraAlpha = auroraGoal();
         glowStrength = targetGlow;
         if (auroraUniforms) auroraUniforms.uAlpha.value = auroraAlpha;
         if (auroraMesh) auroraMesh.visible = !lite && auroraAlpha > 0.004;
@@ -619,11 +646,24 @@
       return WinterVFX;
     },
 
+    /* true forces reduced motion; false/null follows SD.E.reduceMotion || sensoryCalm (OR-combined). */
     setReduceMotion: function (yes) {
-      reduceMotion = !!yes;
-      if (auroraUniforms) auroraUniforms.uShimmer.value = reduceMotion ? 0.0 : 1.0;
+      rmOverride = !!yes;
+      reduceMotion = false;
+      refreshMotionFlags();
       if (reduceMotion) clearBurstParticles();
       return WinterVFX;
+    },
+
+    /* sensoryCalm override: true/false forces it, null follows SD.Access.is("sensoryCalm"). */
+    setCalm: function (yes) {
+      calmOverride = yes === null || yes === undefined ? null : !!yes;
+      refreshMotionFlags();
+      return WinterVFX;
+    },
+
+    isCalm: function () {
+      return calmOverride !== null ? calmOverride : readAccessCalm();
     },
 
     addGlowAnchor: function (x, y, z, scale, color) {
@@ -653,7 +693,9 @@
     },
 
     burstStars: function (x, y, z, count) {
-      if (!mounted || disposed || reduceMotion || !pActive) return 0;
+      if (!mounted || disposed || !pActive) return 0;
+      refreshMotionFlags();
+      if (reduceMotion || calm) return 0;
       if (!isFin(x) || !isFin(y) || !isFin(z)) return 0;
       var n = isFin(count) ? Math.floor(count) : 16;
       if (n <= 0) return 0;
@@ -691,7 +733,9 @@
     },
 
     burstPowder: function (x, y, z, dx, dz, count) {
-      if (!mounted || disposed || reduceMotion || !pActive) return 0;
+      if (!mounted || disposed || !pActive) return 0;
+      refreshMotionFlags();
+      if (reduceMotion || calm) return 0;
       if (!isFin(x) || !isFin(y) || !isFin(z)) return 0;
       var n = isFin(count) ? Math.floor(count) : 14;
       if (n <= 0) return 0;
@@ -747,6 +791,8 @@
       if (isFin(t)) elapsed = t;
       else elapsed += safeDt;
 
+      /* Re-read SD.E.reduceMotion / sensoryCalm every frame (cheap bools, zero allocations) */
+      refreshMotionFlags();
       if (!reduceMotion) motionTime += safeDt;
 
       /* Keep E.lite respected even if toggled dynamically after mount */
@@ -755,7 +801,7 @@
 
       /* Smooth mood transitions */
       var fadeK = safeDt > 0.0 ? 1.0 - Math.exp(-safeDt * 1.8) : 0.0;
-      var wantAur = lite ? 0.0 : targetAurora;
+      var wantAur = auroraGoal();
       auroraAlpha += (wantAur - auroraAlpha) * fadeK;
       if (Math.abs(wantAur - auroraAlpha) < 0.002) auroraAlpha = wantAur;
       if (lite) auroraAlpha = 0.0;
@@ -801,10 +847,11 @@
         var maxGlowSlots = Math.floor(poolCap * 0.4);
         if (maxGlowSlots < 1) maxGlowSlots = 1;
         var glowLimit = anchorCount < maxGlowSlots ? anchorCount : maxGlowSlots;
-        var flickerT = reduceMotion ? 0.0 : elapsed;
+        var noFlicker = reduceMotion || calm;
+        var flickerT = noFlicker ? 0.0 : elapsed;
         for (var ai = 0; ai < glowLimit && writeIdx < poolCap; ai++) {
           var a = anchors[ai];
-          var flick = reduceMotion ? 1.0 : (0.9 + 0.1 * Math.sin(flickerT * 3.1 + a.phase) * Math.cos(flickerT * 1.7 + a.phase * 0.7));
+          var flick = noFlicker ? 1.0 : (0.9 + 0.1 * Math.sin(flickerT * 3.1 + a.phase) * Math.cos(flickerT * 1.7 + a.phase * 0.7));
           var gScale = a.scale * (0.96 + 0.04 * flick);
           var gAlpha = glowStrength * 0.56 * flick;
           writeInstance(writeIdx++, KIND_GLOW, a.x, a.y, a.z, gScale, gScale, gAlpha, 0.0, a.phase, a.r, a.g, a.b);
@@ -908,11 +955,12 @@
         quality: qualityName,
         lite: lite,
         reduceMotion: reduceMotion,
+        calm: calm,
         drawCalls: (aurVis ? 1 : 0) + (partVis ? 1 : 0),
         maxDrawCalls: 2,
         auroraVisible: aurVis,
         auroraAlpha: auroraAlpha,
-        auroraTarget: lite ? 0.0 : targetAurora,
+        auroraTarget: auroraGoal(),
         glowStrength: glowStrength,
         poolMax: maxPool,
         poolCap: poolCap,

@@ -166,14 +166,17 @@ test("rejects banned/negative/out-of-range emotes and has zero shaming copy", ()
   // Verify notices contain zero shaming words
   EW.resetCooldown();
   EW.recordSend(0, 0);
-  const globalNotice = EW.checkSend(1, 500).notice.toLowerCase();
+  const globalNotice = EW.checkSend(1, 500).notice;
   EW.recordSend(0, 1500);
   EW.recordSend(0, 3000);
-  const restNotice = EW.checkSend(0, 3100).notice.toLowerCase();
+  const restNotice = EW.checkSend(0, 3100).notice;
+  assert.equal(globalNotice, "Ready soon!");
+  assert.equal(restNotice, "Ready soon!");
+  assert.equal(/local preview|cozy breather/i.test(globalNotice + " " + restNotice), false);
   const shamingWords = ["spam", "ban", "blocked", "cheat", "bad", "stop", "naughty", "punish", "violation", "fault"];
   for (const w of shamingWords) {
-    assert.equal(globalNotice.includes(w), false, `shaming word in global notice: ${w}`);
-    assert.equal(restNotice.includes(w), false, `shaming word in rest notice: ${w}`);
+    assert.equal(globalNotice.toLowerCase().includes(w), false, `shaming word in global notice: ${w}`);
+    assert.equal(restNotice.toLowerCase().includes(w), false, `shaming word in rest notice: ${w}`);
   }
 });
 
@@ -354,20 +357,29 @@ test("mount renders accessible >=44px targets, ARIA labels, Escape restores focu
   assert.match(styleText, /min-height:\s*44px/);
   assert.match(styleText, /min-width:\s*52px/);
   assert.match(styleText, /min-height:\s*52px/);
+  assert.match(styleText, /\.sd-ew-center-label\{font:700 16px/);
+  assert.match(styleText, /conic-gradient\(var\(--ew-sun\) var\(--ew-refill/);
 
   wheel.open(trigger);
   assert.equal(wheel.el.hidden, false);
+  assert.equal(wheel.el.getAttribute("data-layout"), "grid", "switchScan must switch to grid layout");
+  assert.ok(wheel.state.getState().cols <= 5, "switchScan grid rows must be <= 5 items");
   assert.equal(scans.started, 1);
   assert.equal(scans.targets.length, 14); // 13 emotes + close button
 
-  // Trigger 3x same emote rest and verify ARIA label updates without shaming
+  // Trigger 3x same emote rest and verify refill ring + kid-friendly copy without shaming or jargon
   items[0].click(); nowMs = 1500;
   items[0].click(); nowMs = 3000;
-  items[0].click(); nowMs = 3500;
+  items[0].click(); nowMs = 4250; // 25% of 5000ms rest elapsed
   wheel.refresh();
   assert.equal(items[0].getAttribute("data-resting"), "true");
-  assert.match(items[0].getAttribute("aria-label"), /resting/i);
-  assert.match(items[0].getAttribute("aria-label"), /local preview/i);
+  assert.equal(items[0].getAttribute("data-refill"), "25");
+  assert.equal(items[0].style.getPropertyValue("--ew-refill"), "25%");
+  assert.match(items[0].getAttribute("aria-label"), /ready in/i);
+  assert.equal(/local preview|cozy breather/i.test(items[0].getAttribute("aria-label")), false);
+  const statusEl = wheel.el.queryAll((x) => x.className === "sd-ew-status")[0];
+  assert.match(statusEl.textContent, /Ready soon!/);
+  assert.equal(/local preview|cozy breather/i.test(statusEl.textContent), false);
 
   // Enter on the close button lets native button activation handle it (does not select an emote)
   const dialog = wheel.el.queryAll((x) => x.className === "sd-ew-dialog")[0];
@@ -419,5 +431,29 @@ test("reduceMotion disables spring motion via explicit option, matchMedia, and s
   assert.equal(reduced.reduceMotion, true);
   assert.equal(reduced.durationMs, 0);
   assert.equal(wheel.el.getAttribute("data-reduce-motion"), "true");
+
+  // Live setCalm toggle works independently of setReduceMotion
+  wheel.setReduceMotion(false);
+  assert.equal(wheel.el.getAttribute("data-reduce-motion"), "false");
+  assert.equal(wheel.el.getAttribute("data-calm"), "false");
+  const calmed = wheel.setCalm(true);
+  assert.equal(calmed.reduceMotion, true);
+  assert.equal(wheel.el.getAttribute("data-calm"), "true");
+  assert.equal(wheel.el.getAttribute("data-reduce-motion"), "true");
+  wheel.setCalm(false);
+  assert.equal(wheel.el.getAttribute("data-calm"), "false");
+  assert.equal(wheel.el.getAttribute("data-reduce-motion"), "false");
   wheel.destroy();
+});
+
+test("switchScan clamps configured grid cols to <= 5 items per row (P2-2)", () => {
+  const { EW } = loadWheel({
+    SD: { Access: { is: (f) => f === "switchScan" } }
+  });
+  const ui = EW.createUIState({ layout: "radial", cols: 8 });
+  const st = ui.getState();
+  assert.equal(st.layout, "grid");
+  assert.equal(st.cols, 5);
+  ui.open();
+  assert.equal(ui.handleKey("ArrowDown").activeIndex, 5);
 });

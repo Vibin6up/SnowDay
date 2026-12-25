@@ -170,7 +170,9 @@ test("callout DOM pool is fixed-size, wraps around cleanly, and avoids layout re
   assert.equal(layer.children.length, poolSize);
   const createdAfterInit = counters.created;
   const firstNode = layer.children[0];
-  assert.equal(firstNode.textContent, "+2 \uD83E\uDE99");
+  assert.equal(firstNode.textContent, "\u2605 +2 \uD83E\uDE99");
+  assert.match(firstNode.style.cssText, /-webkit-text-stroke:\s*2px/);
+  assert.match(firstNode.style.cssText, /text-shadow:/);
 
   for (let i = 1; i < poolSize; i++) {
     assert.equal(J.callout(`\u2728 Nice! ${i}`, 400 + i, 300), i);
@@ -179,7 +181,7 @@ test("callout DOM pool is fixed-size, wraps around cleanly, and avoids layout re
   const wrapIdx = J.callout("3 in a row!", 500, 260);
   assert.equal(wrapIdx, 0);
   assert.equal(layer.children[0], firstNode);
-  assert.equal(firstNode.textContent, "3 in a row!");
+  assert.equal(firstNode.textContent, "\u2605 3 in a row!");
   assert.equal(layer.children.length, poolSize);
   assert.equal(counters.created, createdAfterInit, "no new DOM nodes after pool init");
 
@@ -278,28 +280,118 @@ test("setCalm, setReduceMotion, engine/OS flags suppress all juice effects", () 
   assert.equal(J.stats().activeConfetti, 0);
   assert.equal(counters.anims[0].cancelled, true);
 
-  // While calm, new triggers are suppressed.
+  // While calm, motion effects stay suppressed, but positive celebrations show static a11y feedback (P1-4).
   assert.equal(J.hitStop(40), 0);
   assert.equal(J.stepDt(0.016), 0.016);
   J.camKick(3, 3, 3);
   assertKickEq(J.sampleKick(0.016), 0, 0, 0);
-  assert.equal(J.callout("+2 \uD83E\uDE99", 200, 200), null);
-  assert.equal(J.confetti(200, 200, 10), 0);
   assert.equal(J.timerPulse(2, el), null);
 
-  // Turning calm off restores effects; setReduceMotion suppresses them again.
+  const staticCallIdx = J.callout("+2 \uD83E\uDE99", 200, 200);
+  assert.notEqual(staticCallIdx, null, "callout must not return null under calm mode");
+  const staticConfCount = J.confetti(200, 200, 10);
+  assert.equal(staticConfCount, 1, "confetti must become one static star under calm mode");
+
+  // Turning calm off restores motion effects; setReduceMotion suppresses motion again while keeping static feedback.
   J.setCalm(false);
   assert.equal(J.isSuppressed(), false);
   assert.equal(J.hitStop(25), 25);
   J.setReduceMotion(true);
   assert.equal(J.isSuppressed(), true);
   assert.equal(J.hitStop(25), 0);
-  assert.equal(J.confetti(200, 200, 10), 0);
+  assert.notEqual(J.callout("\u2605 Nice!", 120, 140), null);
+  assert.equal(J.confetti(200, 200, 10), 1);
 
   // Engine / Access / OS reduced motion flags also suppress.
   assert.equal(makeEnv({ engineReduce: true }).J.isSuppressed(), true);
   assert.equal(makeEnv({ sensoryCalm: true }).J.isSuppressed(), true);
   assert.equal(makeEnv({ osReduce: true }).J.isSuppressed(), true);
+});
+
+test("static callout and star confetti fade opacity-only over ~0.9s under reduceMotion/calm (P1-4)", () => {
+  const { J, doc, counters } = makeEnv({ sensoryCalm: true });
+  const cIdx = J.callout("Great job!", 123, 456);
+  assert.notEqual(cIdx, null);
+  assert.equal(J.confetti(123, 456, 20), 1);
+
+  const layer = doc.body.children[0];
+  const calloutNode = layer.children[cIdx];
+  const starNodes = layer.children.filter((el) => el.className === "sd-juice-flake" && el.style.opacity === "1");
+  assert.equal(calloutNode.textContent, "\u2605 Great job!");
+  assert.equal(starNodes.length, 1);
+  assert.equal(starNodes[0].textContent, "\u2605");
+
+  // No scale/rotate in static transforms; transforms stay fixed across update().
+  const initCallTransform = calloutNode.style.transform;
+  const initStarTransform = starNodes[0].style.transform;
+  assert.equal(/scale\(|rotate\(/i.test(initCallTransform), false);
+  assert.equal(/scale\(|rotate\(/i.test(initStarTransform), false);
+
+  // Update clamps dt to 0.05s per frame, so advance in 0.05s steps.
+  for (let i = 0; i < 6; i++) J.update(0.05); // 0.30s -> still held at opacity 1
+  assert.equal(calloutNode.style.transform, initCallTransform);
+  assert.equal(starNodes[0].style.transform, initStarTransform);
+  assert.equal(calloutNode.style.opacity, "1");
+  assert.equal(starNodes[0].style.opacity, "1");
+
+  for (let i = 0; i < 8; i++) J.update(0.05); // 0.70s -> mid-fade
+  assert.equal(calloutNode.style.transform, initCallTransform);
+  assert.equal(starNodes[0].style.transform, initStarTransform);
+  assert.ok(Number(calloutNode.style.opacity) > 0 && Number(calloutNode.style.opacity) < 1);
+  assert.ok(Number(starNodes[0].style.opacity) > 0 && Number(starNodes[0].style.opacity) < 1);
+
+  for (let i = 0; i < 5; i++) J.update(0.05); // 0.95s -> finished & hidden
+  assert.equal(calloutNode.style.opacity, "0");
+  assert.equal(starNodes[0].style.opacity, "0");
+  assert.equal(J.stats().activeCallouts, 0);
+  assert.equal(J.stats().activeConfetti, 0);
+  assert.equal(counters.layoutReads, 0);
+  assert.deepEqual(counters.nonCompositorWrites, []);
+
+  // Reusing a confetti slot after turning calm off restores a snowflake glyph.
+  const { J: J2, doc: doc2, win: win2 } = makeEnv({ sensoryCalm: false });
+  win2.SD.Access = { is: (k) => k === "sensoryCalm" && true };
+  assert.equal(J2.confetti(300, 300, 12), 1);
+  const starEl = doc2.body.children[0].children.find((el) => el.className === "sd-juice-flake" && el.textContent === "\u2605");
+  assert.ok(starEl);
+  win2.SD.Access = { is: () => false };
+  J2.reset();
+  assert.equal(J2.confetti(300, 300, 32), 32);
+  const anyStarLeft = doc2.body.children[0].children.some((el) => el.className === "sd-juice-flake" && el.textContent === "\u2605");
+  assert.equal(anyStarLeft, false);
+});
+
+test("turning SD.Access sensoryCalm on mid-burst hides motion slots once while static feedback still fades (P1-5)", () => {
+  let calm = false;
+  const { J, win, doc } = makeEnv();
+  win.SD.Access = { is: (k) => k === "sensoryCalm" && calm };
+
+  J.callout("Awesome!", 300, 260);
+  J.confetti(300, 260, 10);
+  assert.equal(J.stats().activeCallouts, 1);
+  assert.equal(J.stats().activeConfetti, 10);
+
+  // Flip calm on directly via SD.Access (without calling setCalm).
+  calm = true;
+  J.update(0.016);
+  assert.equal(J.stats().activeCallouts, 0, "motion callout must be hidden instead of freezing");
+  assert.equal(J.stats().activeConfetti, 0, "motion confetti must be hidden instead of freezing");
+
+  // New static a11y feedback spawned while calm stays active and fades opacity-only.
+  const staticIdx = J.callout("Nice!", 300, 260);
+  assert.notEqual(staticIdx, null);
+  assert.equal(J.confetti(300, 260, 10), 1);
+  assert.equal(J.stats().activeCallouts, 1);
+  assert.equal(J.stats().activeConfetti, 1);
+  for (let i = 0; i < 20; i++) J.update(0.05);
+  assert.equal(J.stats().activeCallouts, 0);
+  assert.equal(J.stats().activeConfetti, 0);
+
+  const layer = doc.body.children[0];
+  for (const child of layer.children) {
+    assert.ok(child.style.opacity === "0" || /opacity:\s*0/.test(child.style.cssText));
+    assert.notEqual(child.style.opacity, "1");
+  }
 });
 
 test("reset clears transient state cleanly and preserves suppression preferences", () => {
@@ -323,7 +415,8 @@ test("reset clears transient state cleanly and preserves suppression preferences
 
   const layer = doc.body.children[0];
   for (const child of layer.children) {
-    assert.equal(child.style.opacity, "0");
+    assert.ok(child.style.opacity === "0" || /opacity:\s*0/.test(child.style.cssText));
+    assert.notEqual(child.style.opacity, "1");
   }
 
   // Same second can pulse again cleanly after reset.

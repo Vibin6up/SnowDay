@@ -3509,7 +3509,7 @@
       s.sparks.userData.sparkShaderMat.uniforms.uMotion.value = E.reduceMotion ? 0 : 1;
     }
     if (s.fireLight) {
-      s.fireLight.intensity = E.reduceMotion ? 3.1 : 3.1 + 0.28 * Math.sin(t * 7.8) + 0.16 * Math.cos(t * 13.1);
+      s.fireLight.intensity = s.cozy ? s.cozy.frame(dt, t, p.x, p.z) : E.reduceMotion ? 3.1 : 3.1 + 0.28 * Math.sin(t * 7.8) + 0.16 * Math.cos(t * 13.1);
     }
     if (s.hearthHalo) {
       const f = E.reduceMotion ? 0.34 : 0.33 + 0.05 * Math.sin(t * 7.8) + 0.03 * Math.cos(t * 12.3);
@@ -3793,6 +3793,7 @@
         window.addEventListener("keyup", onKeyUp);
       }
       s.upd = E.onUpdate((dt, t) => update(s, dt, t));
+      s.cozy = SD.AAA && SD.AAA.lodgeEnter ? SD.AAA.lodgeEnter(s.root) : null;   // SD.LodgeCozy fire + cocoa steam
 
       return s;
     },
@@ -3851,6 +3852,7 @@
       });
       s.previewPets.length = 0;
 
+      if (s.cozy) { s.cozy.dispose(); s.cozy = null; }
       if (s.root && s.root.parent) E.dispose(s.root);
     },
 

@@ -13,6 +13,7 @@
   const REPEAT_REST_MS = 5000;
   const MIN_TARGET_PX = 44;
   const DEFAULT_COLS = 4;
+  const MAX_SWITCH_COLS = 5;
   const STYLE_ID = "sd-emote-wheel-style";
 
   const EMOTE_DEFS = [
@@ -61,8 +62,8 @@
     useTransformAnim: false
   });
 
-  const NOTICE_GLOBAL_WAIT = "Ready in a moment — local preview only.";
-  const NOTICE_REPEAT_REST = "Taking a cozy breather — try another move or enjoy a local preview.";
+  const NOTICE_GLOBAL_WAIT = "Ready soon!";
+  const NOTICE_REPEAT_REST = "Ready soon!";
 
   const CSS = `
 .sd-ew{
@@ -117,7 +118,7 @@
   pointer-events:none;
 }
 .sd-ew-center{
-  position:relative;z-index:1;width:116px;min-height:116px;padding:10px;
+  position:relative;z-index:1;width:128px;min-height:128px;padding:10px;
   border:3px solid var(--ew-ink);border-radius:50%;
   background:linear-gradient(180deg,#ffffff,#e6f4ff);
   box-shadow:0 5px 0 rgba(29,43,79,.14),var(--ew-hi);
@@ -125,7 +126,7 @@
   pointer-events:none;
 }
 .sd-ew-center-icon{font-size:34px;line-height:1.1;}
-.sd-ew-center-label{font:700 13px/1.15 var(--ew-display);color:var(--ew-ink);overflow-wrap:anywhere;}
+.sd-ew-center-label{font:700 16px/1.15 var(--ew-display);color:var(--ew-ink);overflow-wrap:anywhere;}
 .sd-ew-list{position:absolute;inset:0;}
 .sd-ew-item{
   position:absolute;left:50%;top:50%;
@@ -151,13 +152,15 @@
 }
 .sd-ew-item:focus-visible{outline:4px solid var(--ew-sun);outline-offset:3px;z-index:4;}
 .sd-ew-item[data-resting="true"],.sd-ew-item[data-cooldown="true"]{
-  opacity:.72;
+  opacity:.78;
   background:linear-gradient(180deg,#eef5fc 0%,#d7e7f5 100%);
   border-style:dashed;
 }
-.sd-ew-item[data-resting="true"]::after{
-  content:"";position:absolute;inset:-4px;border-radius:inherit;pointer-events:none;
-  border:3px solid rgba(74,91,133,.35);
+.sd-ew-item[data-resting="true"]::after,.sd-ew-item[data-cooldown="true"]::after{
+  content:"";position:absolute;inset:-5px;border-radius:inherit;pointer-events:none;
+  background:conic-gradient(var(--ew-sun) var(--ew-refill,0%),rgba(74,91,133,.24) var(--ew-refill,0%) 100%);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));
 }
 .sd-ew-status{
   width:100%;min-height:22px;margin:0;padding:4px 10px;
@@ -168,7 +171,7 @@
 .sd-ew[data-layout="grid"] .sd-ew-stage{width:100%;height:auto;display:block;}
 .sd-ew[data-layout="grid"] .sd-ew-ring,.sd-ew[data-layout="grid"] .sd-ew-center{display:none;}
 .sd-ew[data-layout="grid"] .sd-ew-list{
-  position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%;
+  position:static;display:grid;grid-template-columns:repeat(var(--ew-cols,4),minmax(0,1fr));gap:10px;width:100%;
 }
 .sd-ew[data-layout="grid"] .sd-ew-item{
   position:relative;left:auto;top:auto;width:100%;min-width:48px;min-height:58px;height:auto;padding:8px 4px;
@@ -192,21 +195,34 @@
 }
 .sd-ew[data-reduce-motion="true"] .sd-ew-dialog,
 .sd-ew[data-reduce-motion="true"] .sd-ew-close,
-.sd-ew[data-reduce-motion="true"] .sd-ew-item{
+.sd-ew[data-reduce-motion="true"] .sd-ew-item,
+.sd-ew[data-calm="true"] .sd-ew-dialog,
+.sd-ew[data-calm="true"] .sd-ew-close,
+.sd-ew[data-calm="true"] .sd-ew-item{
   transition:none !important;animation:none !important;
 }
 .sd-ew[data-reduce-motion="true"] .sd-ew-item:hover,
 .sd-ew[data-reduce-motion="true"] .sd-ew-item[data-active="true"],
 .sd-ew[data-reduce-motion="true"] .sd-ew-item:active,
 .sd-ew[data-reduce-motion="true"] .sd-ew-close:hover,
-.sd-ew[data-reduce-motion="true"] .sd-ew-close:active{
+.sd-ew[data-reduce-motion="true"] .sd-ew-close:active,
+.sd-ew[data-calm="true"] .sd-ew-item:hover,
+.sd-ew[data-calm="true"] .sd-ew-item[data-active="true"],
+.sd-ew[data-calm="true"] .sd-ew-item:active,
+.sd-ew[data-calm="true"] .sd-ew-close:hover,
+.sd-ew[data-calm="true"] .sd-ew-close:active{
   transform:translate(-50%,-50%) rotate(var(--ew-angle,0deg)) translateY(calc(var(--ew-radius) * -1)) rotate(calc(var(--ew-angle,0deg) * -1));
 }
 .sd-ew[data-reduce-motion="true"][data-layout="grid"] .sd-ew-item:hover,
 .sd-ew[data-reduce-motion="true"][data-layout="grid"] .sd-ew-item[data-active="true"],
 .sd-ew[data-reduce-motion="true"][data-layout="grid"] .sd-ew-item:active,
+.sd-ew[data-calm="true"][data-layout="grid"] .sd-ew-item:hover,
+.sd-ew[data-calm="true"][data-layout="grid"] .sd-ew-item[data-active="true"],
+.sd-ew[data-calm="true"][data-layout="grid"] .sd-ew-item:active,
 .sd-ew[data-reduce-motion="true"] .sd-ew-close:hover,
-.sd-ew[data-reduce-motion="true"] .sd-ew-close:active{
+.sd-ew[data-reduce-motion="true"] .sd-ew-close:active,
+.sd-ew[data-calm="true"] .sd-ew-close:hover,
+.sd-ew[data-calm="true"] .sd-ew-close:active{
   transform:none;
 }
 @media (prefers-reduced-motion:reduce){
@@ -231,9 +247,17 @@
     return nowMs;
   }
 
+  function detectCalm() {
+    return !!(SD.Access && typeof SD.Access.is === "function" && SD.Access.is("sensoryCalm"));
+  }
+
+  function detectSwitchMode() {
+    return !!(SD.Access && typeof SD.Access.is === "function" && SD.Access.is("switchScan"));
+  }
+
   function detectReduceMotion() {
     if (SD.E && SD.E.reduceMotion) return true;
-    if (SD.Access && typeof SD.Access.is === "function" && SD.Access.is("sensoryCalm")) return true;
+    if (detectCalm()) return true;
     if (root && typeof root.matchMedia === "function") {
       try {
         return !!root.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -263,10 +287,10 @@
   function formatRestLabel(baseLabel, check) {
     if (check.reason === "repeat_rest") {
       const secs = Math.max(1, Math.ceil(check.retryAfterMs / 1000));
-      return baseLabel + ", resting for " + secs + (secs === 1 ? " second" : " seconds") + ", tap for local preview";
+      return baseLabel + ", ready in " + secs + (secs === 1 ? " second" : " seconds");
     }
     if (check.reason === "rate_limit") {
-      return baseLabel + ", ready in a moment, tap for local preview";
+      return baseLabel + ", ready soon";
     }
     return baseLabel;
   }
@@ -408,18 +432,39 @@
       ? cfg.limiter
       : createLimiter();
     const clock = typeof cfg.now === "function" ? cfg.now : () => Date.now();
-    const cols = Number.isInteger(cfg.cols) && cfg.cols > 0 ? cfg.cols : DEFAULT_COLS;
-    const layout = cfg.layout === "grid" ? "grid" : "radial";
+    const baseCols = Number.isInteger(cfg.cols) && cfg.cols > 0 ? cfg.cols : DEFAULT_COLS;
+    const baseLayout = cfg.layout === "grid" ? "grid" : "radial";
     const closeOnSelect = !!cfg.closeOnSelect;
 
     let isOpen = !!cfg.open;
     let activeIndex = Number.isInteger(cfg.initialIndex) ? clampIndex(cfg.initialIndex) : 0;
     let returnFocus = null;
-    let reduceMotion = typeof cfg.reduceMotion === "boolean" ? cfg.reduceMotion : detectReduceMotion();
+    let reduceMotionOverride = typeof cfg.reduceMotion === "boolean" ? cfg.reduceMotion : null;
+    let calmOverride = typeof cfg.calm === "boolean" ? cfg.calm : null;
     let lastNotice = "";
     let lastSent = null;
     let previewEmote = null;
     let previewAtMs = -1;
+
+    function isCalm() {
+      return calmOverride !== null ? calmOverride : detectCalm();
+    }
+
+    function isReduceMotion() {
+      return reduceMotionOverride !== null ? reduceMotionOverride : detectReduceMotion();
+    }
+
+    function isMotionReduced() {
+      return !!(isReduceMotion() || isCalm());
+    }
+
+    function effectiveLayout() {
+      return detectSwitchMode() ? "grid" : baseLayout;
+    }
+
+    function effectiveCols() {
+      return detectSwitchMode() ? Math.min(baseCols, MAX_SWITCH_COLS) : baseCols;
+    }
 
     function now() {
       return clock();
@@ -427,6 +472,8 @@
 
     function snapshot() {
       const t = now();
+      const calm = isCalm();
+      const reduced = isMotionReduced();
       const cooldowns = EMOTES.map((e) => {
         const c = limiter.checkSend(e.index, t);
         return Object.freeze({
@@ -441,13 +488,14 @@
       });
       return Object.freeze({
         open: isOpen,
-        layout,
-        cols,
+        layout: effectiveLayout(),
+        cols: effectiveCols(),
         activeIndex,
         focusedId: EMOTES[activeIndex].id,
         returnFocus,
-        reduceMotion,
-        motionProfile: getMotionProfile(reduceMotion),
+        reduceMotion: reduced,
+        calm,
+        motionProfile: getMotionProfile(reduced),
         lastNotice,
         lastSent,
         previewEmote,
@@ -563,7 +611,8 @@
       }
 
       const key = ev.key;
-      const effectiveLayout = (keyOpts && keyOpts.layout) || layout;
+      const curLayout = (keyOpts && keyOpts.layout) || effectiveLayout();
+      const curCols = effectiveCols();
       let handled = false;
       let action = null;
       let extra = null;
@@ -587,16 +636,16 @@
       } else if (key === "ArrowDown") {
         handled = true;
         action = "move";
-        if (effectiveLayout === "grid") {
-          activeIndex = clampIndex(activeIndex + cols);
+        if (curLayout === "grid") {
+          activeIndex = clampIndex(activeIndex + curCols);
         } else {
           moveFocus(1);
         }
       } else if (key === "ArrowUp") {
         handled = true;
         action = "move";
-        if (effectiveLayout === "grid") {
-          activeIndex = clampIndex(activeIndex - cols);
+        if (curLayout === "grid") {
+          activeIndex = clampIndex(activeIndex - curCols);
         } else {
           moveFocus(-1);
         }
@@ -627,8 +676,13 @@
     }
 
     function setReduceMotion(flag) {
-      reduceMotion = !!flag;
-      return getMotionProfile(reduceMotion);
+      reduceMotionOverride = !!flag;
+      return getMotionProfile(isMotionReduced());
+    }
+
+    function setCalm(flag) {
+      calmOverride = !!flag;
+      return getMotionProfile(isMotionReduced());
     }
 
     function getEmoteState(id, nowMs) {
@@ -636,14 +690,23 @@
       if (!emote) return null;
       const t = normalizeNow(nowMs === undefined ? now() : nowMs);
       const check = limiter.checkSend(emote.index, t);
+      const resting = check.reason === "repeat_rest";
+      const globalCooldown = check.reason === "rate_limit";
+      let refill = 0;
+      if (resting) {
+        refill = Math.max(0, Math.min(1, 1 - check.retryAfterMs / REPEAT_REST_MS));
+      } else if (globalCooldown) {
+        refill = Math.max(0, Math.min(1, 1 - check.retryAfterMs / RATE_LIMIT_MS));
+      }
       return {
         index: emote.index,
         id: emote.id,
         label: emote.label,
         icon: emote.icon,
         canSend: check.allowed,
-        resting: check.reason === "repeat_rest",
-        globalCooldown: check.reason === "rate_limit",
+        resting,
+        globalCooldown,
+        refill,
         retryAfterMs: check.retryAfterMs,
         restUntilMs: check.restUntilMs,
         notice: check.notice,
@@ -661,7 +724,9 @@
       select,
       handleKey,
       setReduceMotion,
-      getMotionProfile: () => getMotionProfile(reduceMotion),
+      setCalm,
+      getMotionProfile: () => getMotionProfile(isMotionReduced()),
+      isCalm,
       getEmoteState,
       getState: snapshot,
       resetCooldown: () => limiter.reset(),
@@ -821,8 +886,13 @@
     }));
 
     function syncMotion() {
-      const profile = ui.getMotionProfile();
-      el.setAttribute("data-reduce-motion", String(profile.reduceMotion));
+      const st = ui.getState();
+      el.setAttribute("data-reduce-motion", String(st.reduceMotion));
+      el.setAttribute("data-calm", String(st.calm));
+      el.setAttribute("data-layout", st.layout);
+      if (list.style && typeof list.style.setProperty === "function") {
+        list.style.setProperty("--ew-cols", String(st.cols));
+      }
     }
 
     function focusActive() {
@@ -845,11 +915,16 @@
         const btn = buttons[i];
         const info = ui.getEmoteState(i);
         const active = i === st.activeIndex;
+        const refillPct = (info.resting || info.globalCooldown) ? Math.round(info.refill * 100) : 0;
         btn.setAttribute("tabindex", active ? "0" : "-1");
         btn.setAttribute("data-active", String(active));
         btn.setAttribute("data-resting", String(info.resting));
         btn.setAttribute("data-cooldown", String(info.globalCooldown));
+        btn.setAttribute("data-refill", String(refillPct));
         btn.setAttribute("aria-label", info.ariaLabel);
+        if (btn.style && typeof btn.style.setProperty === "function") {
+          btn.style.setProperty("--ew-refill", refillPct + "%");
+        }
       }
     }
 
@@ -984,6 +1059,11 @@
         syncMotion();
         return p;
       },
+      setCalm(flag) {
+        const p = ui.setCalm(flag);
+        syncMotion();
+        return p;
+      },
       destroy
     };
   }
@@ -994,6 +1074,7 @@
     REPEAT_LIMIT,
     REPEAT_REST_MS,
     MIN_TARGET_PX,
+    MAX_SWITCH_COLS,
     canSend,
     recordSend,
     checkSend,

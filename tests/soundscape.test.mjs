@@ -401,3 +401,141 @@ test("zero throw when muted via SD.save.settings or SD.A.on === false", () => {
 
   SS.dispose();
 });
+
+test("P1-1: ambBus routes into SD.A.ambIn when sharing AudioContext and falls back to ctx.destination", () => {
+  const ac = createMockAudioContext();
+  const sharedAmbIn = { kind: "ambIn", connectedFrom: [] };
+  const sharedOut = { kind: "out", connectedFrom: [] };
+  const { SS } = loadSoundscape({
+    A: {
+      ctx: ac,
+      ambIn: sharedAmbIn,
+      out: sharedOut,
+      musicVolume: () => 0.5,
+      sfxVolume: () => 1.65,
+      isSpeaking: () => false
+    }
+  });
+
+  assert.equal(SS.init(ac), true);
+  assert.equal(SS.getState().ambUsesSharedIn, true);
+  assert.equal(SS.getState().foleyUsesSharedOut, true);
+  assert.equal(sharedAmbIn.connectedFrom.length, 1, "ambBus must connect to SD.A.ambIn");
+  assert.equal(sharedOut.connectedFrom.length, 1, "foleyBus must connect to SD.A.out");
+  assert.equal(ac.destination.connectedFrom.length, 0, "neither bus should bypass master to ctx.destination");
+  SS.dispose();
+  assert.equal(SS.getState().ambUsesSharedIn, false);
+
+  // When SD.A.ambIn is null (not unlocked) or ctx differs, falls back to ctx.destination
+  const ac2 = createMockAudioContext();
+  const { SS: SS2 } = loadSoundscape({
+    A: {
+      ctx: ac2,
+      ambIn: null,
+      out: null,
+      musicVolume: () => 0.5,
+      sfxVolume: () => 1.65,
+      isSpeaking: () => false
+    }
+  });
+  assert.equal(SS2.init(ac2), true);
+  assert.equal(SS2.getState().ambUsesSharedIn, false);
+  assert.equal(ac2.destination.connectedFrom.length, 2);
+  SS2.dispose();
+
+  const ac3 = createMockAudioContext();
+  const otherAmbIn = { kind: "ambIn", connectedFrom: [] };
+  const { SS: SS3 } = loadSoundscape({
+    A: {
+      ctx: ac,
+      ambIn: otherAmbIn,
+      musicVolume: () => 0.5,
+      sfxVolume: () => 1.65,
+      isSpeaking: () => false
+    }
+  });
+  assert.equal(SS3.init(ac3), true);
+  assert.equal(SS3.getState().ambUsesSharedIn, false);
+  assert.equal(otherAmbIn.connectedFrom.length, 0);
+  assert.equal(ac3.destination.connectedFrom.length, 2);
+  SS3.dispose();
+});
+
+test("P1-2: sensoryCalm smoothly ramps shimmer gain to 0 and caps wind lowpass <= 250 Hz, restoring when calm ends", () => {
+  let accessCalm = false;
+  const { SS } = loadSoundscape({
+    A: { musicVolume: () => 0.5, sfxVolume: () => 1.0, isSpeaking: () => false },
+    Access: { is: (flag) => flag === "sensoryCalm" && accessCalm }
+  });
+  const ac = createMockAudioContext();
+  SS.init(ac);
+  SS.setMood("midday"); // windLp = 360 Hz, shimmerGain > 0
+
+  const findShimmerGain = (ctx) => {
+    const oscGains = new Set(
+      ctx.nodes
+        .filter((n) => n.kind === "oscillator")
+        .flatMap((osc) => osc.connectedTo)
+        .filter((n) => n.kind === "gain")
+    );
+    const gains = ctx.nodes.filter((n) => n.kind === "gain");
+    return gains.find((g) => [...oscGains].filter((og) => og.connectedTo.includes(g)).length === 3);
+  };
+
+  const windLp = ac.nodes.find((n) => n.kind === "filter" && n.type === "lowpass");
+  const shimmerGain = findShimmerGain(ac);
+  assert.ok(windLp && shimmerGain, "expected wind lowpass filter and shimmer gain node");
+  const normalLp = windLp.frequency.value;
+  const normalShimmer = shimmerGain.gain.value;
+  assert.ok(normalLp > 250, `midday lowpass should start above 250 Hz, got ${normalLp}`);
+  assert.ok(normalShimmer > 0, "midday shimmer should start above 0");
+
+  // Enter calm via SD.Access (simulates polled/update() transition)
+  ac.currentTime += 1;
+  accessCalm = true;
+  SS.update(0.016);
+  const enterLp = windLp.frequency.events.at(-1);
+  const enterSh = shimmerGain.gain.events.at(-1);
+  assert.equal(enterLp.op, "setTarget");
+  assert.equal(enterSh.op, "setTarget");
+  assert.ok(enterLp.v <= 250, `calm wind lowpass must be <= 250 Hz, got ${enterLp.v}`);
+  assert.equal(enterSh.v, 0, "calm shimmer gain must ramp to 0");
+
+  // Changing mood while calm keeps windLp <= 250 Hz and shimmer at 0
+  ac.currentTime += 1;
+  SS.setMood("afternoon"); // normally 340 Hz
+  assert.ok(windLp.frequency.events.at(-1).v <= 250);
+  assert.equal(shimmerGain.gain.events.at(-1).v, 0);
+
+  // Night mood (already 225 Hz <= 250 Hz) stays 225 Hz in calm
+  ac.currentTime += 1;
+  SS.setMood("night");
+  assert.equal(windLp.frequency.events.at(-1).v, 225);
+  assert.equal(shimmerGain.gain.events.at(-1).v, 0);
+
+  // Leaving calm restores normal mood cutoff and shimmer gain smoothly
+  ac.currentTime += 1;
+  accessCalm = false;
+  SS.setMood("midday");
+  SS.update(0.016);
+  const exitLp = windLp.frequency.events.at(-1);
+  const exitSh = shimmerGain.gain.events.at(-1);
+  assert.equal(exitLp.op, "setTarget");
+  assert.equal(exitSh.op, "setTarget");
+  assert.equal(exitLp.v, normalLp);
+  assert.ok(Math.abs(exitSh.v - normalShimmer) < 1e-9);
+
+  // Manual setCalm(true) while starting initialized also ramps down and respects init-while-calm
+  SS.dispose();
+  accessCalm = true;
+  const acCalm = createMockAudioContext();
+  SS.init(acCalm);
+  const calmLp = acCalm.nodes.find((n) => n.kind === "filter" && n.type === "lowpass");
+  const calmSh = findShimmerGain(acCalm);
+  assert.ok(calmLp.frequency.value <= 250, "init under calm starts windLp <= 250 Hz");
+  assert.equal(calmSh.gain.value, 0, "init under calm starts shimmer at 0");
+  SS.setCalm(false);
+  assert.ok(calmLp.frequency.events.at(-1).v > 250, "setCalm(false) overrides SD.Access and restores windLp");
+  assert.ok(calmSh.gain.events.at(-1).v > 0, "setCalm(false) overrides SD.Access and restores shimmer");
+  SS.dispose();
+});

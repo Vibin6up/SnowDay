@@ -390,6 +390,41 @@ test("reset() clears state, cooldowns, and spring lag while preserving pose ref 
   assert.equal(calmStats.puffCount, 0, "calm preference must survive reset()");
 });
 
+test("teleport only happens off-screen at TELEPORT_DIST (wider leash on-screen) and emits snow puff (P2-3)", () => {
+  const { PetLife } = loadPetLife();
+  assert.equal(PetLife.CONFIG.TELEPORT_DIST, 12.0);
+  assert.ok(PetLife.CONFIG.ON_SCREEN_TELEPORT_DIST > PetLife.CONFIG.TELEPORT_DIST);
+
+  // Initial placement must NOT emit a teleport puff.
+  const ctrl = PetLife.create({ species: "husky", seed: 0 });
+  const initPose = ctrl.update(0.05, { ownerX: 0, ownerZ: 0, ownerFacing: 0, petOnScreen: false });
+  assert.equal(initPose.emitPuff, false);
+
+  // On-screen jump of 20u (> 12u but <= ON_SCREEN_TELEPORT_DIST) must NOT teleport or emit puff.
+  const onScreenPose = ctrl.update(0.05, { ownerX: 20, ownerZ: 0, ownerFacing: 0, petOnScreen: true });
+  assert.equal(onScreenPose.emitPuff, false);
+  const expectedGoalX = 20 + PetLife.CONFIG.SPRING_SIDE_OFF;
+  assert.ok(ctrl.springX < expectedGoalX - 1.0, "on-screen pet should not hard-teleport at 20u");
+
+  // Off-screen jump > 12u snaps behind owner AND emits a snow puff.
+  const offScreenPose = ctrl.update(0.05, { ownerX: 40, ownerZ: 0, ownerFacing: 0, petOnScreen: false });
+  assert.equal(offScreenPose.emitPuff, true);
+  assert.ok(Math.abs(ctrl.springX - (40 + PetLife.CONFIG.SPRING_SIDE_OFF)) < 1e-6);
+
+  // One-shot puff clears on next frame.
+  assert.equal(ctrl.update(0.05, { ownerX: 40, ownerZ: 0, ownerFacing: 0, petOnScreen: true }).emitPuff, false);
+
+  // Even on-screen, an extreme map warp (> ON_SCREEN_TELEPORT_DIST) teleports with a puff.
+  const warpPose = ctrl.update(0.05, { ownerX: 120, ownerZ: 0, ownerFacing: 0, petOnScreen: true });
+  assert.equal(warpPose.emitPuff, true);
+  assert.ok(Math.abs(ctrl.springX - (120 + PetLife.CONFIG.SPRING_SIDE_OFF)) < 1e-6);
+
+  // Suppressed (calm) mode never emits a teleport puff.
+  ctrl.setCalm(true);
+  const calmWarp = ctrl.update(0.05, { ownerX: 160, ownerZ: 0, ownerFacing: 0, petOnScreen: false });
+  assert.equal(calmWarp.emitPuff, false);
+});
+
 test("edge cases: species none, zero/negative/NaN/huge dt, missing ctx, and zero distance", () => {
   const { PetLife } = loadPetLife();
   const none = PetLife.create({ species: "none" });

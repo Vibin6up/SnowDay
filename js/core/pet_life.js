@@ -51,6 +51,7 @@
     MOVE_SPEED_THRESHOLD: 0.15,
     CURIOUS_MAX_OWNER_SPEED: 5.0,
     TELEPORT_DIST: 12.0,
+    ON_SCREEN_TELEPORT_DIST: 48.0,
     MAX_DT: 0.08,
     MAX_SPRING_LAG: 3.8,
     SPRING_SIDE_OFF: 0.92,
@@ -377,7 +378,7 @@
       return clamp(wrapAngle(Math.atan2(dx, dz) - ownerFacing), -CONFIG.MAX_HEAD_YAW, CONFIG.MAX_HEAD_YAW);
     }
 
-    _updateSpring(ownerX, ownerZ, ownerFacing, isMoving, dt) {
+    _updateSpring(ownerX, ownerZ, ownerFacing, isMoving, dt, petOnScreen) {
       const fx = Math.sin(ownerFacing);
       const fz = Math.cos(ownerFacing);
       const sx = Math.cos(ownerFacing);
@@ -389,17 +390,30 @@
       const dz = gz - this.springZ;
       const dist = Math.hypot(dx, dz);
 
-      if (!this._placed || dist > CONFIG.TELEPORT_DIST) {
+      // Initial placement snaps silently. Subsequent teleports use the tight TELEPORT_DIST
+      // only when off-screen (ctx.petOnScreen === false) and a much wider leash on-screen
+      // so riding/sledding pets never visibly pop in front of the player.
+      if (!this._placed) {
         this.springX = gx;
         this.springZ = gz;
         this.springVx = 0;
         this.springVz = 0;
         this.springSpeed = 0;
         this._placed = true;
-        return;
+        return false;
       }
 
-      if (dt <= 0) return;
+      const teleportDist = petOnScreen === false ? CONFIG.TELEPORT_DIST : CONFIG.ON_SCREEN_TELEPORT_DIST;
+      if (dist > teleportDist) {
+        this.springX = gx;
+        this.springZ = gz;
+        this.springVx = 0;
+        this.springVz = 0;
+        this.springSpeed = 0;
+        return true;
+      }
+
+      if (dt <= 0) return false;
 
       const omega = isMoving || dist > 0.35 ? 7.2 : 4.6;
       const exp = Math.exp(-omega * dt);
@@ -422,6 +436,7 @@
         this.springZ = gz + ndz * s;
       }
       this.springSpeed = Math.hypot(this.springVx, this.springVz);
+      return false;
     }
 
     /**
@@ -488,7 +503,8 @@
         : this._idleSec;
 
       // Update soft spring lag behind owner.
-      this._updateSpring(ownerX, ownerZ, ownerFacing, ownerMoving, step);
+      const petOnScreen = (hasCtx && typeof ctx.petOnScreen === "boolean") ? ctx.petOnScreen : null;
+      const didTeleport = this._updateSpring(ownerX, ownerZ, ownerFacing, ownerMoving, step, petOnScreen);
 
       const refX = (hasCtx && typeof ctx.petX === "number" && Number.isFinite(ctx.petX)) ? ctx.petX : this.springX;
       const refZ = (hasCtx && typeof ctx.petZ === "number" && Number.isFinite(ctx.petZ)) ? ctx.petZ : this.springZ;
@@ -755,6 +771,10 @@
         if (emoteHint === "heart" || emoteHint === "wave") emoteHint = "";
         this._pendingPuff = false;
         emitPuff = false;
+      } else if (didTeleport) {
+        this._pendingPuff = false;
+        this._puffCd = CONFIG.PUFF_CD;
+        emitPuff = true;
       } else if (this._pendingPuff && this._puffCd <= 0) {
         this._pendingPuff = false;
         this._puffCd = CONFIG.PUFF_CD;

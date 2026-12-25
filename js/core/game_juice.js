@@ -19,6 +19,9 @@ window.SD = window.SD || {};
   const CONFETTI_POOL_SIZE = 32;
   const OFF_TRANSFORM = "translate3d(-9999px,-9999px,0)";
   const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+  const STATIC_STAR = "\u2605";
+  const CALLOUT_PREFIX = "\u2605 ";
+  const STATIC_LIFE = 0.9;
 
   const FLAKES = ["\u2744", "\u2745", "\u2746", "\u2726"];
   const FLAKE_COLORS = ["#ffffff", "#cfe8ff", "#ffe79e", "#b8f0ea"];
@@ -37,6 +40,7 @@ window.SD = window.SD || {};
   // Suppression & cached OS media query (never allocates per frame).
   let calmFlag = false;
   let reduceMotionFlag = false;
+  let wasSuppressed = false;
   let mql = null;
   let mqlChecked = false;
   let mqlReduced = false;
@@ -185,19 +189,20 @@ window.SD = window.SD || {};
       const el = doc.createElement("div");
       el.className = "sd-juice-callout";
       if (el.style) {
-        el.style.cssText = "position:fixed;left:0;top:0;pointer-events:none;will-change:transform,opacity;opacity:0;transform:" + OFF_TRANSFORM + ";font:800 22px/1.1 system-ui,-apple-system,sans-serif;color:#fff7d6;text-shadow:0 2px 6px rgba(18,34,64,.65);white-space:nowrap;transform-origin:center center;";
+        el.style.cssText = "position:fixed;left:0;top:0;pointer-events:none;will-change:transform,opacity;opacity:0;transform:" + OFF_TRANSFORM + ";font:800 22px/1.1 system-ui,-apple-system,sans-serif;color:#fff7d6;-webkit-text-stroke:2px #142240;paint-order:stroke fill;text-shadow:0 2px 0 #142240,0 2px 8px rgba(18,34,64,.75);white-space:nowrap;transform-origin:center center;";
       }
       layer.appendChild(el);
       pool[i] = {
         el,
         active: false,
+        staticMode: false,
         text: "",
         x: 0,
         y: 0,
         vx: 0,
         vy: 0,
         age: 0,
-        life: 0.9
+        life: STATIC_LIFE
       };
     }
     calloutPool = pool;
@@ -214,14 +219,17 @@ window.SD = window.SD || {};
     for (let i = 0; i < CONFETTI_POOL_SIZE; i++) {
       const el = doc.createElement("div");
       el.className = "sd-juice-flake";
-      el.textContent = FLAKES[i % FLAKES.length];
+      const glyph = FLAKES[i % FLAKES.length];
+      el.textContent = glyph;
       if (el.style) {
-        el.style.cssText = "position:fixed;left:0;top:0;pointer-events:none;will-change:transform,opacity;opacity:0;transform:" + OFF_TRANSFORM + ";font:700 20px/1 system-ui,sans-serif;color:" + FLAKE_COLORS[i % FLAKE_COLORS.length] + ";text-shadow:0 1px 4px rgba(18,34,64,.4);transform-origin:center center;";
+        el.style.cssText = "position:fixed;left:0;top:0;pointer-events:none;will-change:transform,opacity;opacity:0;transform:" + OFF_TRANSFORM + ";font:700 20px/1 system-ui,sans-serif;color:" + FLAKE_COLORS[i % FLAKE_COLORS.length] + ";text-shadow:0 1px 0 #142240,0 1px 4px rgba(18,34,64,.55);transform-origin:center center;";
       }
       layer.appendChild(el);
       pool[i] = {
         el,
         active: false,
+        staticMode: false,
+        glyph,
         x: 0,
         y: 0,
         vx: 0,
@@ -240,11 +248,31 @@ window.SD = window.SD || {};
 
   function hideSlot(slot) {
     slot.active = false;
+    slot.staticMode = false;
     slot.age = 0;
     if (slot.el && slot.el.style) {
       slot.el.style.opacity = "0";
       slot.el.style.transform = OFF_TRANSFORM;
     }
+  }
+
+  function hideMotionSlots() {
+    if (calloutPool) {
+      for (let i = 0; i < CALLOUT_POOL_SIZE; i++) {
+        const slot = calloutPool[i];
+        if (slot.active && !slot.staticMode) hideSlot(slot);
+      }
+    }
+    if (confettiPool) {
+      for (let i = 0; i < CONFETTI_POOL_SIZE; i++) {
+        const slot = confettiPool[i];
+        if (slot.active && !slot.staticMode) hideSlot(slot);
+      }
+    }
+  }
+
+  function staticFadeOpacity(p) {
+    return p < 0.55 ? 1 : Math.max(0, 1 - (p - 0.55) / 0.45);
   }
 
   function zeroSpring() {
@@ -411,45 +439,91 @@ window.SD = window.SD || {};
     slot.el.style.opacity = String(round2(opacity));
   }
 
-  /** Spawn a positive-only floating callout into the fixed 16-slot DOM pool. */
+  /** Spawn a positive-only floating callout into the fixed 16-slot DOM pool.
+   *  Under reduceMotion/calm, shows a static fixed-spot callout with opacity-only fade (~0.9s). */
   function callout(text, x, y, opts) {
-    if (isSuppressed()) return null;
     if (!isPositiveText(text)) return null;
     const pool = ensureCalloutPool();
     if (!pool) return null;
+    const suppressed = isSuppressed();
     const idx = calloutCursor;
     calloutCursor = (calloutCursor + 1) % CALLOUT_POOL_SIZE;
     const slot = pool[idx];
     const clean = text.trim();
-    if (slot.text !== clean) {
-      slot.text = clean;
-      slot.el.textContent = clean;
+    const display = clean.startsWith(STATIC_STAR) ? clean : (CALLOUT_PREFIX + clean);
+    if (slot.text !== display) {
+      slot.text = display;
+      slot.el.textContent = display;
     }
     slot.active = true;
     slot.age = 0;
+    if (suppressed) {
+      slot.staticMode = true;
+      slot.x = Math.round(getViewportWidth() * 0.5);
+      slot.y = Math.round(getViewportHeight() * 0.30);
+      slot.vx = 0;
+      slot.vy = 0;
+      slot.life = STATIC_LIFE;
+      if (slot.el && slot.el.style) {
+        slot.el.style.transform = "translate3d(" + round1(slot.x) + "px," + round1(slot.y) + "px,0) translate(-50%,-50%)";
+        slot.el.style.opacity = "1";
+      }
+      return idx;
+    }
+    slot.staticMode = false;
     slot.x = Number.isFinite(+x) ? +x : Math.round(getViewportWidth() * 0.5);
     slot.y = Number.isFinite(+y) ? +y : Math.round(getViewportHeight() * 0.36);
     slot.vx = opts && Number.isFinite(+opts.vx) ? +opts.vx : (nextRand() - 0.5) * 20;
     slot.vy = opts && Number.isFinite(+opts.vy) ? +opts.vy : -72;
-    slot.life = opts && Number.isFinite(+opts.life) ? clamp(+opts.life, 0.25, 2.5) : 0.9;
+    slot.life = opts && Number.isFinite(+opts.life) ? clamp(+opts.life, 0.25, 2.5) : STATIC_LIFE;
     applyCalloutStyle(slot, 0.78, 0.95);
     return idx;
   }
 
-  /** Trigger a round-finish snowflake confetti burst using the fixed 32-slot pool. */
+  /** Trigger a round-finish snowflake confetti burst using the fixed 32-slot pool.
+   *  Under reduceMotion/calm, shows one static ★ with opacity-only fade (~0.9s). */
   function confetti(x, y, count) {
-    if (isSuppressed()) return 0;
     const pool = ensureConfettiPool();
     if (!pool) return 0;
+    if (isSuppressed()) {
+      const slot = pool[confettiCursor];
+      confettiCursor = (confettiCursor + 1) % CONFETTI_POOL_SIZE;
+      if (slot.glyph !== STATIC_STAR) {
+        slot.glyph = STATIC_STAR;
+        slot.el.textContent = STATIC_STAR;
+      }
+      slot.active = true;
+      slot.staticMode = true;
+      slot.age = 0;
+      slot.x = Math.round(getViewportWidth() * 0.5);
+      slot.y = Math.round(getViewportHeight() * 0.24);
+      slot.vx = 0;
+      slot.vy = 0;
+      slot.rot = 0;
+      slot.vrot = 0;
+      slot.life = STATIC_LIFE;
+      if (slot.el && slot.el.style) {
+        slot.el.style.transform = "translate3d(" + round1(slot.x) + "px," + round1(slot.y) + "px,0) translate(-50%,-50%)";
+        slot.el.style.opacity = "1";
+      }
+      return 1;
+    }
     const cx = Number.isFinite(+x) ? +x : Math.round(getViewportWidth() * 0.5);
     const cy = Number.isFinite(+y) ? +y : Math.round(getViewportHeight() * 0.32);
     const total = count == null ? 24 : clamp(Math.floor(+count || 0), 0, CONFETTI_POOL_SIZE);
     for (let i = 0; i < total; i++) {
-      const slot = pool[confettiCursor];
+      const idx = confettiCursor;
+      const slot = pool[idx];
       confettiCursor = (confettiCursor + 1) % CONFETTI_POOL_SIZE;
+      const wantGlyph = FLAKES[idx % FLAKES.length];
+      if (slot.glyph !== wantGlyph) {
+        slot.glyph = wantGlyph;
+        slot.el.textContent = wantGlyph;
+      }
       const angle = -Math.PI * 0.85 + (nextRand() * Math.PI * 0.7);
       const speed = 120 + nextRand() * 210;
       slot.active = true;
+      slot.staticMode = false;
       slot.age = 0;
       slot.x = cx + (nextRand() - 0.5) * 28;
       slot.y = cy + (nextRand() - 0.5) * 16;
@@ -502,9 +576,23 @@ window.SD = window.SD || {};
     return null;
   }
 
-  /** Advance active callouts, confetti snowflakes, and fallback timer pulse (zero alloc). */
+  /** Advance active callouts, confetti snowflakes, and fallback timer pulse (zero alloc).
+   *  When suppression activates mid-burst (e.g. via SD.Access sensoryCalm), hides motion slots once
+   *  while allowing static a11y callouts/★ feedback to keep fading (opacity-only). */
   function update(rawDt) {
-    if (isSuppressed()) return;
+    const suppressed = isSuppressed();
+    if (suppressed) {
+      if (!wasSuppressed) {
+        stopLeft = 0;
+        zeroSpring();
+        clearPulse();
+        hideMotionSlots();
+      }
+      wasSuppressed = true;
+    } else {
+      wasSuppressed = false;
+    }
+
     const dt = clampDt(rawDt);
     if (dt <= 0) return;
 
@@ -512,6 +600,21 @@ window.SD = window.SD || {};
       for (let i = 0; i < CALLOUT_POOL_SIZE; i++) {
         const slot = calloutPool[i];
         if (!slot.active) continue;
+        if (slot.staticMode) {
+          slot.age += dt;
+          if (slot.age >= slot.life) {
+            hideSlot(slot);
+            continue;
+          }
+          if (slot.el && slot.el.style) {
+            slot.el.style.opacity = String(round2(staticFadeOpacity(slot.age / slot.life)));
+          }
+          continue;
+        }
+        if (suppressed) {
+          hideSlot(slot);
+          continue;
+        }
         slot.age += dt;
         if (slot.age >= slot.life) {
           hideSlot(slot);
@@ -538,6 +641,21 @@ window.SD = window.SD || {};
       for (let i = 0; i < CONFETTI_POOL_SIZE; i++) {
         const slot = confettiPool[i];
         if (!slot.active) continue;
+        if (slot.staticMode) {
+          slot.age += dt;
+          if (slot.age >= slot.life) {
+            hideSlot(slot);
+            continue;
+          }
+          if (slot.el && slot.el.style) {
+            slot.el.style.opacity = String(round2(staticFadeOpacity(slot.age / slot.life)));
+          }
+          continue;
+        }
+        if (suppressed) {
+          hideSlot(slot);
+          continue;
+        }
         slot.age += dt;
         if (slot.age >= slot.life) {
           hideSlot(slot);
@@ -555,7 +673,7 @@ window.SD = window.SD || {};
       }
     }
 
-    if (fallbackPulseActive && lastPulseEl && lastPulseEl.style) {
+    if (!suppressed && fallbackPulseActive && lastPulseEl && lastPulseEl.style) {
       fallbackPulseAge += dt;
       if (fallbackPulseAge >= FALLBACK_PULSE_DUR) {
         fallbackPulseActive = false;

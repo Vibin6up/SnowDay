@@ -20,8 +20,11 @@
 (function (SD) {
   "use strict";
 
+  // Through SD.A.ambIn -> g.master (0.45) -> compressor (~+6 dB makeup) -> limiter: effective gain is ~0.90 (-0.9 dB),
+  // matching the original direct-to-destination ambient level within ~1 dB without boosting the standalone fallback path.
   const WIND_BASE = 0.068;
   const SHIMMER_BASE = 0.024;
+  const CALM_WIND_LP_MAX = 250; // sensoryCalm caps wind lowpass <= 250 Hz and silences shimmer
   const SFX_BUS_NORM = 1.65; // matches SD.A.sfxVolume() scale in js/core/audio.js
   const POLL_MS = 120;
   const STREAK_MAX = 12;
@@ -104,6 +107,7 @@
   let paused = false;
   let manualCalm = null; // null = follow SD.Access.is("sensoryCalm")
   let pollTimer = null;
+  let ambUsesSharedIn = false;
   let foleyUsesSharedOut = false;
 
   // Deterministic lightweight jitter state (replaces Math.random churn, reproducible)
@@ -295,10 +299,19 @@
     return 0.90 * SFX_BUS_NORM;
   }
 
+  function targetWindLp(m, calm) {
+    return calm ? Math.min(m.windLp, CALM_WIND_LP_MAX) : m.windLp;
+  }
+
+  function targetShimmerGain(m, calm) {
+    return calm ? 0 : SHIMMER_BASE * m.shimmerGain;
+  }
+
   function applyMoodParams(now, tau) {
     if (!initialized || !ctx) return;
     const m = MOODS[mood];
-    safeRamp(windLp.frequency, m.windLp, now, tau);
+    const calm = readCalm();
+    safeRamp(windLp.frequency, targetWindLp(m, calm), now, tau);
     safeRamp(windBp.frequency, m.windBp, now, tau);
     safeRamp(windBp.Q, m.windBpQ, now, tau);
     safeRamp(gustLfo.frequency, m.lfoHz, now, tau);
@@ -308,7 +321,7 @@
     safeRamp(shimmerOsc2.frequency, m.f2, now, tau);
     safeRamp(shimmerOsc3.frequency, m.f3, now, tau);
     safeRamp(shimmerLfo.frequency, m.shimmerRate, now, tau);
-    safeRamp(shimmerGain.gain, SHIMMER_BASE * m.shimmerGain, now, tau);
+    safeRamp(shimmerGain.gain, targetShimmerGain(m, calm), now, tau);
   }
 
   function syncDuck(force) {
@@ -320,6 +333,7 @@
     const mVol = readMusicVol();
     const sVol = readSfxVol();
 
+    const calmChanged = calm !== lastCalm;
     lastSpeak = isSpeaking;
     lastCard = cardOpen;
     lastQuiet = quietStart;
@@ -360,6 +374,12 @@
       const foleyTau = foleyTarget < lastFoleyTarget || lastFoleyTarget < 0 ? 0.035 : 0.18;
       safeRamp(foleyDuck.gain, foleyTarget, now, foleyTau);
       lastFoleyTarget = foleyTarget;
+    }
+    if (calmChanged) {
+      const m = MOODS[mood];
+      const filterTau = calm ? 0.18 : 0.45;
+      safeRamp(windLp.frequency, targetWindLp(m, calm), now, filterTau);
+      safeRamp(shimmerGain.gain, targetShimmerGain(m, calm), now, filterTau);
     }
   }
 
@@ -498,9 +518,11 @@
     ambDuck = ambBus = foleyDuck = foleyBus = null;
     ctx = null;
     initialized = false;
+    ambUsesSharedIn = false;
     foleyUsesSharedOut = false;
     lastAmbTarget = -1;
     lastFoleyTarget = -1;
+    lastCalm = false;
   }
 
   function init(audioCtx) {
@@ -521,14 +543,17 @@
       const now = nowTime();
       noiseBuf = buildNoiseBuffer(ctx);
       const m = MOODS[mood];
+      const calmNow = readCalm();
+      lastCalm = calmNow;
 
-      // Ambient bus -> destination (ducked smoothly by musicVolume + speech/card/calm/quietStart)
+      // Ambient bus -> SD.A.ambIn (post-volume into master/compressor/limiter) when sharing AudioContext, else ctx.destination
+      ambUsesSharedIn = !!(SD.A && SD.A.ctx === ctx && SD.A.ambIn);
       ambBus = track(ctx.createGain());
       ambDuck = track(ctx.createGain());
       ambBus.gain.value = 1;
       ambDuck.gain.value = 0;
       ambDuck.connect(ambBus);
-      ambBus.connect(ctx.destination);
+      ambBus.connect(ambUsesSharedIn ? SD.A.ambIn : ctx.destination);
 
       // Foley bus -> SD.A.out when sharing AudioContext, else ctx.destination
       foleyUsesSharedOut = !!(SD.A && SD.A.ctx === ctx && SD.A.out);
@@ -547,7 +572,7 @@
       windLp = track(ctx.createBiquadFilter());
       windLp.type = "lowpass";
       windLp.Q.value = 0.85;
-      windLp.frequency.value = m.windLp;
+      windLp.frequency.value = targetWindLp(m, calmNow);
 
       windBp = track(ctx.createBiquadFilter());
       windBp.type = "bandpass";
@@ -584,7 +609,7 @@
 
       // Persistent crystalline bell shimmer (3 pure harmonics gently modulated by slow drift LFO)
       shimmerGain = track(ctx.createGain());
-      shimmerGain.gain.value = SHIMMER_BASE * m.shimmerGain;
+      shimmerGain.gain.value = targetShimmerGain(m, calmNow);
       const sg1 = track(ctx.createGain());
       const sg2 = track(ctx.createGain());
       const sg3 = track(ctx.createGain());
@@ -859,6 +884,8 @@
       quietStart: lastQuiet,
       ambTarget: lastAmbTarget,
       foleyTarget: lastFoleyTarget,
+      ambUsesSharedIn,
+      foleyUsesSharedOut,
       activeNodes: nodes.length,
       activeSources: sources.length,
       lastStep: {
