@@ -73,6 +73,22 @@
     goggles: "dev_goggles",
     monocle: "dev_glasses"
   };
+  var PACK_MAP = {
+    classic: "pack_rucksack",
+    penguin: "pack_penguin",
+    cat: "pack_cat",
+    cocoa: "pack_cocoa",
+    rocket: "pack_rocket",
+    present: "pack_present",
+    candycane: "pack_candycane",
+    sleighbell: "pack_sleighbell",
+    lollipop: "pack_lollipop",
+    gingerhouse: "pack_gingerhouse",
+    xmastree: "pack_xmastree",
+    snowglobe: "pack_snowglobe",
+    wings: "pack_wings",
+    galaxy_pack: "pack_galaxy"
+  };
   var SUIT_HOOD_MAP = {
     cat: "hood_cat",
     dog: "hood_dog",
@@ -289,7 +305,7 @@
       }
     }
     if (backpackName && backpackName !== "none") {
-      var packId = pickAsset("pack_rucksack", null);
+      var packId = pickAsset(PACK_MAP[backpackName] || "pack_rucksack", "pack_rucksack");
       if (packId) wear.back = packId;
     }
     if (faceItem && EYE_ITEMS[faceItem]) {
@@ -403,6 +419,7 @@
   Bridge.JACKET_MAP = JACKET_MAP;
   Bridge.HAT_MAP = HAT_MAP;
   Bridge.EYE_ITEMS = EYE_ITEMS;
+  Bridge.PACK_MAP = PACK_MAP;
   Bridge.SUIT_HOOD_MAP = SUIT_HOOD_MAP;
   Bridge.SUIT_BODY_MAP = SUIT_BODY_MAP;
 
