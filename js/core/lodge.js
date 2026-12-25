@@ -1643,18 +1643,23 @@
       [-0.84, -0.28, 0.28, 0.84].forEach((gx) => {
         P.push({ g: box(0.03, 2.20, 0.036), c: 0x381d0e, p: pt(gx, 1.41, -0.99), r: [0, ry, 0] });
       });
-      // mounted skis + poles
-      [-0.92, -0.68].forEach((lx) => {
-        P.push(
-          { g: box(0.14, 1.95, 0.045), c: 0x3f9a2c, c2: 0x74d63c, p: pt(lx, 1.56, -0.94), r: [0, ry, 0.12] },
-          { g: cyl(0.022, 0.022, 1.45, 5), c: 0xff7a2f, p: pt(lx + 0.28, 1.45, -0.92), r: [0, ry, -0.06] }
-        );
+      // mounted skis + poles (on ?kit=1, sculpted Pixar skis & snowboard are mounted onto the rack in buildScene)
+      const useKitRides = isKitRidesReady();
+      [-0.92, -0.68].forEach((lx, idx) => {
+        if (!useKitRides) {
+          P.push({ g: box(0.14, 1.95, 0.045), c: 0x3f9a2c, c2: 0x74d63c, p: pt(lx, 1.56, -0.94), r: [0, ry, 0.12] });
+          P.push({ g: cyl(0.022, 0.022, 1.45, 5), c: 0xff7a2f, p: pt(lx + 0.28, 1.45, -0.92), r: [0, ry, -0.06] });
+        } else {
+          P.push({ g: cyl(0.022, 0.022, 1.45, 5), c: 0xff7a2f, p: pt(idx === 0 ? -0.44 : -0.32, 1.45, -0.92), r: [0, ry, -0.05] });
+        }
       });
       // mounted snowboard + skates on rack
-      P.push(
-        { g: box(0.42, 1.65, 0.055), c: 0x17b8c9, c2: 0x6be8f2, p: pt(0.28, 1.58, -0.94), r: [0, ry, -0.14] },
-        { g: box(0.43, 0.2, 0.065), c: 0xffcf4a, p: pt(0.28, 1.58, -0.93), r: [0, ry, -0.14] }
-      );
+      if (!useKitRides) {
+        P.push(
+          { g: box(0.42, 1.65, 0.055), c: 0x17b8c9, c2: 0x6be8f2, p: pt(0.28, 1.58, -0.94), r: [0, ry, -0.14] },
+          { g: box(0.43, 0.2, 0.065), c: 0xffcf4a, p: pt(0.28, 1.58, -0.93), r: [0, ry, -0.14] }
+        );
+      }
       [-0.22, 0.22].forEach((dx) => {
         P.push(
           { g: box(0.14, 0.24, 0.24), c: 0x1d2b5e, c2: 0x3a4d9a, p: pt(0.95 + dx, 0.68, -0.76), r: [0, ry, 0] },
@@ -2097,34 +2102,34 @@
   }
 
   function buildFireplaceSparks() {
-    const NP = 22, seeds = new Float32Array(NP), pos = new Float32Array(NP * 3);
+    const NP = 30, seeds = new Float32Array(NP), pos = new Float32Array(NP * 3);
     for (let i = 0; i < NP; i++) {
-      seeds[i] = i / NP + U.rand(0, 0.04);
-      pos[i * 3] = Math.sin(i * 2.1) * 0.34;
-      pos[i * 3 + 1] = 0.65 + (i / NP) * 1.45;
-      pos[i * 3 + 2] = Math.cos(i * 1.7) * 0.14;
+      seeds[i] = i / NP + U.rand(0, 0.032);
+      pos[i * 3] = Math.sin(i * 2.1) * 0.36;
+      pos[i * 3 + 1] = 0.62 + (i / NP) * 1.55;
+      pos[i * 3 + 2] = Math.cos(i * 1.7) * 0.15;
     }
     const geo = new T3.BufferGeometry();
     geo.setAttribute("position", new T3.BufferAttribute(pos, 3));
     geo.setAttribute("seed", new T3.BufferAttribute(seeds, 1));
     const mat = E.fx ? getMat("lodge.sparkMat", () => new T3.ShaderMaterial({
-      uniforms: { uTime: E.uTime, uScale: E.uPointScale, uMotion: { value: E.reduceMotion ? 0 : 1 } },
+      uniforms: { uTime: E.uTime, uScale: E.uPointScale, uMotion: { value: isMotionSuppressed() ? 0 : 1 } },
       transparent: true, blending: T3.AdditiveBlending, depthWrite: false,
       vertexShader: [
         "uniform float uTime; uniform float uScale; uniform float uMotion; attribute float seed; varying float vA; varying float vKind;",
         "void main(){",
-        "  float sp = seed < 0.7 ? 0.38 : 0.18; float k = fract(uTime * uMotion * sp + seed * 4.1); vKind = seed < 0.7 ? 1.0 : 0.0;",
-        "  vec3 p = vec3(sin(k * 7.0 + seed * 24.0) * 0.34 * (0.35 + k), 0.58 + k * 2.1, cos(k * 6.0 + seed * 19.0) * 0.18);",
+        "  float sp = seed < 0.72 ? 0.36 : 0.17; float k = fract(uTime * uMotion * sp + seed * 4.1); vKind = seed < 0.72 ? 1.0 : 0.0;",
+        "  vec3 p = vec3(sin(k * 6.8 + seed * 24.0) * 0.36 * (0.35 + k), 0.56 + k * 2.2, cos(k * 5.8 + seed * 19.0) * 0.18);",
         "  vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;",
-        "  float sz = vKind > 0.5 ? (0.075 * (1.0 - k * 0.5)) : (0.16 + k * 0.26);",
+        "  float sz = vKind > 0.5 ? (0.08 * (1.0 - k * 0.5)) : (0.16 + k * 0.26);",
         "  gl_PointSize = min(40.0, sz * uScale / max(0.1, -mv.z));",
-        "  vA = smoothstep(0.0, 0.15, k) * (1.0 - k) * (vKind > 0.5 ? 0.82 : 0.24);",
+        "  vA = smoothstep(0.0, 0.14, k) * (1.0 - k) * (vKind > 0.5 ? 0.86 : 0.26);",
         "}"
       ].join("\n"),
       fragmentShader: [
         "varying float vA; varying float vKind;",
-        "void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.25, r) * vA;",
-        "  vec3 c = vKind > 0.5 ? mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.92, 0.45), 1.0 - r) : vec3(0.92, 0.88, 0.85);",
+        "void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.22, r) * vA;",
+        "  vec3 c = vKind > 0.5 ? mix(vec3(1.0, 0.48, 0.12), vec3(1.0, 0.94, 0.52), 1.0 - r) : vec3(0.95, 0.90, 0.85);",
         "  gl_FragColor = vec4(c, a); }"
       ].join("\n")
     })) : getMat("lodge.sparkBasicMat", () => new T3.PointsMaterial({
@@ -2241,11 +2246,109 @@
     }
   }
 
+  const PARLOR_SEED_STEP = 2.399963229728653;
+  const PARLOR_LIFE_CTX = {
+    ownerX: 0,
+    ownerZ: 0,
+    ownerFacing: 0,
+    ownerSpeed: 0,
+    ownerMoving: false,
+    petX: 0,
+    petZ: 0,
+    cameraX: 0,
+    cameraY: 2.0,
+    cameraZ: 0
+  };
+  const HEARTH_TARGETS = {
+    fireLight: null,
+    hearthHalo: null,
+    flickerHalos: null
+  };
+
+  function isCalmMode() {
+    return !!(SD.Access && typeof SD.Access.is === "function" && SD.Access.is("sensoryCalm"));
+  }
+
+  function isMotionSuppressed() {
+    return !!(E.reduceMotion || isCalmMode());
+  }
+
+  function isKitRidesReady() {
+    return !!(SD.Kit && SD.Kit.enabled && SD.KitLandmarks && typeof SD.KitLandmarks.buildRide === "function");
+  }
+
+  function applyParlorPoseFallback(pet, pose) {
+    if (!pet || !pose || pet.species === "none") return;
+    pet.lifePose = pose;
+    if (typeof pet.applyLifePose === "function") {
+      if (!pet.act) pet.applyLifePose(pose);
+    } else if (pet.body && !pet.act) {
+      const rm = isMotionSuppressed() ? 0.25 : 1;
+      const bY = typeof pose.bounceY === "number" && Number.isFinite(pose.bounceY) ? pose.bounceY : 0;
+      const bPitch = typeof pose.bodyPitch === "number" && Number.isFinite(pose.bodyPitch) ? pose.bodyPitch : 0;
+      const hYaw = typeof pose.headYaw === "number" && Number.isFinite(pose.headYaw) ? pose.headYaw : 0;
+      const hPitch = typeof pose.headPitch === "number" && Number.isFinite(pose.headPitch) ? pose.headPitch : 0;
+      const tZ = typeof pose.tiltZ === "number" && Number.isFinite(pose.tiltZ) ? pose.tiltZ : 0;
+      const sY = typeof pose.spinY === "number" && Number.isFinite(pose.spinY) ? pose.spinY : 0;
+      const scX = typeof pose.scaleX === "number" && Number.isFinite(pose.scaleX) ? pose.scaleX : 1;
+      const scY = typeof pose.scaleY === "number" && Number.isFinite(pose.scaleY) ? pose.scaleY : 1;
+      pet.body.position.y += bY * rm;
+      pet.body.rotation.x += (bPitch + hPitch * 0.35) * rm;
+      pet.body.rotation.y += (sY + hYaw * 0.55) * rm;
+      pet.body.rotation.z += tZ * rm;
+      const sxMul = U.clamp(1 + (scX - 1) * rm, 0.75, 1.3);
+      const syMul = U.clamp(1 + (scY - 1) * rm, 0.75, 1.3);
+      pet.body.scale.x *= sxMul;
+      pet.body.scale.y *= syMul;
+      pet.body.scale.z *= sxMul;
+      pet._lifeAppliedOnBody = true;
+    }
+    if (pet._kitWorld && SD.KitWorld && typeof SD.KitWorld.applyPetPose === "function") {
+      SD.KitWorld.applyPetPose(pet, pose);
+    }
+  }
+
+  function tickParlorPet(entry, dt, camPos) {
+    if (!entry || !entry.pet) return;
+    const pet = entry.pet;
+    const life = entry.life || pet.life || null;
+    if (pet._lifeCtx && camPos) {
+      pet._lifeCtx.cameraX = camPos.x;
+      pet._lifeCtx.cameraY = camPos.y;
+      pet._lifeCtx.cameraZ = camPos.z;
+    }
+    const prevT = life && typeof life._t === "number" ? life._t : -1;
+    pet.update(dt);
+    // Fallback driver if pet.update did not advance the attached SD.PetLife controller directly.
+    if (life && typeof life.update === "function" && life._t === prevT) {
+      PARLOR_LIFE_CTX.ownerX = pet.root.position.x;
+      PARLOR_LIFE_CTX.ownerZ = pet.root.position.z;
+      PARLOR_LIFE_CTX.ownerFacing = pet.facing || 0;
+      PARLOR_LIFE_CTX.ownerSpeed = 0;
+      PARLOR_LIFE_CTX.ownerMoving = false;
+      PARLOR_LIFE_CTX.petX = pet.root.position.x;
+      PARLOR_LIFE_CTX.petZ = pet.root.position.z;
+      if (camPos) {
+        PARLOR_LIFE_CTX.cameraX = camPos.x;
+        PARLOR_LIFE_CTX.cameraY = camPos.y;
+        PARLOR_LIFE_CTX.cameraZ = camPos.z;
+      }
+      const pose = life.update(dt, PARLOR_LIFE_CTX);
+      applyParlorPoseFallback(pet, pose);
+    }
+    // Keep grounded parlor pets seated cleanly on parlorBedsMesh & parlorPropsMesh (never sink into cushions).
+    if (pet.root) pet.root.position.y = entry.slotY;
+    if (!entry.flying && pet.body && pet.body.position.y < -0.025) {
+      pet.body.position.y = -0.025;
+    }
+  }
+
   function syncPreviewPets(s) {
     if (!SD.Pets || !SD.Pets.Pet) return;
     const root = s.root;
     if (!s.previewPets.length) {
-      PET_PARLOR_SPOTS.forEach((slot) => {
+      const suppressed = isMotionSuppressed();
+      PET_PARLOR_SPOTS.forEach((slot, idx) => {
         if (SD.Pets.get && !SD.Pets.get(slot.id)) return;
         try {
           const savedVar = getSavedPetVariant(slot.id);
@@ -2260,9 +2363,42 @@
           pet.place(slot.x, slot.z, slot.face);
           if (slot.y) pet.root.position.y = slot.y;
           applyPetVariant(pet, wantVar);
+          // Wire each parlor pet to an independent SD.PetLife controller with a staggered golden-angle seed
+          // so all 12 pets perform their 36 animal-matched random idle quirks asynchronously.
+          const seed = (idx + 1) * PARLOR_SEED_STEP;
+          let lifeCtrl = null;
+          if (SD.PetLife && typeof SD.PetLife.create === "function") {
+            lifeCtrl = SD.PetLife.create({ species: slot.id, seed: seed });
+            pet.life = lifeCtrl;
+            if (!suppressed) {
+              PARLOR_LIFE_CTX.ownerX = slot.x;
+              PARLOR_LIFE_CTX.ownerZ = slot.z;
+              PARLOR_LIFE_CTX.ownerFacing = slot.face;
+              PARLOR_LIFE_CTX.ownerSpeed = 0;
+              PARLOR_LIFE_CTX.ownerMoving = false;
+              PARLOR_LIFE_CTX.petX = slot.x;
+              PARLOR_LIFE_CTX.petZ = slot.z;
+              PARLOR_LIFE_CTX.cameraX = 14.2;
+              PARLOR_LIFE_CTX.cameraY = 2.6;
+              PARLOR_LIFE_CTX.cameraZ = 8.5;
+              const warmSteps = (idx + 1) * 19;
+              for (let w = 0; w < warmSteps; w++) {
+                lifeCtrl.update(0.05, PARLOR_LIFE_CTX);
+              }
+            }
+            pet.lifePose = lifeCtrl.getPose();
+          }
           pet.root.userData.stationId = "pets";
           s.hitTargets.push(pet.root);
           s.previewPets.push(pet);
+          s.parlorLife.push({
+            pet: pet,
+            life: lifeCtrl,
+            species: slot.id,
+            seed: seed,
+            slotY: slot.y || 0,
+            flying: slot.id === "owl" || slot.id === "cardinal"
+          });
         } catch (err) {
           console.error(err);
         }
@@ -2743,25 +2879,82 @@
     root.add(bMirMesh);
     s.hitTargets.push(bMirMesh);
 
-    // 9. Real 3D Candy-Red display Snowmobile on Ride Showroom platform (2 draw calls)
-    if (SD.Rides && typeof SD.Rides.build === "function") {
-      try {
-        const mob = SD.Rides.build("snowmobile", { paint: "gold" });
-        if (mob && Array.isArray(mob.root)) {
-          const mobGroup = new T3.Group();
-          mobGroup.position.set(3.90, 0.225, -5.36);
-          mobGroup.rotation.y = -1.04;
-          mobGroup.scale.setScalar(0.84);
-          mob.root.forEach((m) => mobGroup.add(m));
-          mobGroup.userData.stationId = "rides";
-          root.add(mobGroup);
-          s.hitTargets.push(mobGroup);
-          s.displaySnowmobile = mobGroup;
+    // 9. Ride Showroom Display (Pilot /: Candy-Red Snowmobile; ?kit=1: Sculpted Pixar Rides via SD.KitLandmarks.buildRide)
+    (function () {
+      const ridesGroup = new T3.Group();
+      ridesGroup.name = "lodgeRideDisplays";
+      ridesGroup.userData.stationId = "rides";
+
+      const addLegacySnowmobile = () => {
+        if (!SD.Rides || typeof SD.Rides.build !== "function") return false;
+        try {
+          const mob = SD.Rides.build("snowmobile", { paint: "gold" });
+          if (mob && Array.isArray(mob.root)) {
+            const mobGroup = new T3.Group();
+            mobGroup.position.set(3.90, 0.225, -5.36);
+            mobGroup.rotation.y = -1.04;
+            mobGroup.scale.setScalar(0.84);
+            mob.root.forEach((m) => {
+              if (m && m.userData && m.userData.kitRide) s.kitRideDisplays.push(m);
+              mobGroup.add(m);
+            });
+            mobGroup.userData.stationId = "rides";
+            ridesGroup.add(mobGroup);
+            return true;
+          }
+        } catch (e) {
+          console.error(e);
         }
-      } catch (e) {
-        console.error(e);
+        return false;
+      };
+
+      const addKitRide = (kind, opts, pos, rot, sc, order) => {
+        try {
+          const built = SD.KitLandmarks.buildRide(kind, opts);
+          if (!built || !Array.isArray(built.root) || !built.root.length) return false;
+          const wrap = new T3.Group();
+          wrap.name = "lodgeKitRide_" + kind;
+          wrap.position.set(pos[0], pos[1], pos[2]);
+          if (order) wrap.rotation.order = order;
+          wrap.rotation.set(rot[0], rot[1], rot[2]);
+          wrap.scale.setScalar(sc);
+          built.root.forEach((m) => {
+            if (m && m.userData && m.userData.kitRide) s.kitRideDisplays.push(m);
+            wrap.add(m);
+          });
+          wrap.userData.stationId = "rides";
+          ridesGroup.add(wrap);
+          return true;
+        } catch (e) {
+          console.error(e);
+          return false;
+        }
+      };
+
+      if (isKitRidesReady()) {
+        // Platform local space aligned with appendMainHallStations ([4.1, 0, -5.8], ry = -0.45)
+        const px = 4.1, pz = -5.8, pry = -0.45, pc = Math.cos(pry), psn = Math.sin(pry);
+        const rpt = (lx, y, lz) => [px + lx * pc + lz * psn, y, pz - lx * psn + lz * pc];
+
+        // Hero sculpted Pixar snowmobile (fallback-safe to legacy snowmobile if asset unavailable)
+        if (!addKitRide("snowmobile", { paint: "gold" }, rpt(-0.56, 0.225, 0.36), [0, -0.98, 0], 0.80)) {
+          addLegacySnowmobile();
+        }
+        // Sculpted Pixar wooden winter sled on right side of showroom deck
+        addKitRide("sled", {}, rpt(1.24, 0.225, 0.44), [0, -0.70, 0], 0.72);
+        // Sculpted Pixar skis & snowboard mounted upright against the timber showroom rack
+        addKitRide("skis", {}, rpt(-0.92, 1.34, -0.84), [-Math.PI / 2 + 0.12, pry + Math.PI, 0.06], 0.86, "YXZ");
+        addKitRide("snowboard", {}, rpt(0.26, 1.44, -0.84), [-Math.PI / 2 + 0.12, pry + Math.PI, -0.08], 0.82, "YXZ");
+      } else {
+        addLegacySnowmobile();
       }
-    }
+
+      if (ridesGroup.children.length) {
+        root.add(ridesGroup);
+        s.hitTargets.push(ridesGroup);
+        s.displaySnowmobile = ridesGroup;
+      }
+    })();
 
     // 10. Animated fireplace flames, rising sparks, additive orange-amber hearth light pool & chandelier bloom aura
     s.flames = buildFireplaceFlames();
@@ -3463,8 +3656,9 @@
         pp.z = U.clamp(pp.z, ROOM.z0 - 0.3, ROOM.z1 + 0.3);
       }
     }
-    for (let i = 0; i < s.previewPets.length; i++) {
-      s.previewPets[i].update(dt);
+    const camPos = E.camera ? E.camera.position : null;
+    for (let i = 0; i < s.parlorLife.length; i++) {
+      tickParlorPet(s.parlorLife[i], dt, camPos);
     }
     if (!s.visitedRudolph && Math.hypot(p.x - 14.4, p.z - 3.7) < 2.2) {
       s.visitedRudolph = true;
@@ -3472,12 +3666,23 @@
     }
 
     // animated shader-driven / layered organic fireplace flames, rising sparks, flickering hearth light & chandelier bloom aura
+    const calmOn = isCalmMode();
+    const steady = !!(E.reduceMotion || calmOn);
+    if (s.cozy && s.cozy.controller) {
+      const cc = s.cozy.controller;
+      if (typeof cc.isReduceMotion === "function" && cc.isReduceMotion() !== !!E.reduceMotion && typeof cc.setReduceMotion === "function") {
+        cc.setReduceMotion(!!E.reduceMotion);
+      }
+      if (typeof cc.isCalm === "function" && cc.isCalm() !== calmOn && typeof cc.setCalm === "function") {
+        cc.setCalm(calmOn);
+      }
+    }
     if (s.flames) {
       const fsm = s.flames.userData && s.flames.userData.flameShaderMat;
-      if (fsm && fsm.uniforms && fsm.uniforms.uMotion) fsm.uniforms.uMotion.value = E.reduceMotion ? 0 : 1;
+      if (fsm && fsm.uniforms && fsm.uniforms.uMotion) fsm.uniforms.uMotion.value = steady ? 0 : 1;
       const L = s.flames.userData && s.flames.userData.layers;
       if (L) {
-        if (!E.reduceMotion) {
+        if (!steady) {
           const mul = fsm ? 0.45 : 1.0;
           L.outer.scale.set(1 + mul * (-0.05 + 0.08 * Math.sin(t * 7.2)), 1 + mul * (-0.08 + 0.16 * Math.sin(t * 10.6 + 0.8)), 1 + mul * (-0.05 + 0.08 * Math.cos(t * 6.4)));
           L.outer.rotation.z = Math.sin(t * 5.2) * 0.06 * mul;
@@ -3494,7 +3699,7 @@
           L.core.scale.setScalar(1); L.core.rotation.set(0, 0, 0);
           L.embers.scale.setScalar(1);
         }
-      } else if (!E.reduceMotion) {
+      } else if (!steady) {
         s.flames.scale.set(
           1.24 * (0.95 + 0.09 * Math.sin(t * 9.5)),
           1.24 * (0.90 + 0.16 * Math.sin(t * 13.1 + 1.1)),
@@ -3506,23 +3711,38 @@
       }
     }
     if (s.sparks && s.sparks.userData && s.sparks.userData.sparkShaderMat && s.sparks.userData.sparkShaderMat.uniforms.uMotion) {
-      s.sparks.userData.sparkShaderMat.uniforms.uMotion.value = E.reduceMotion ? 0 : 1;
+      s.sparks.userData.sparkShaderMat.uniforms.uMotion.value = steady ? 0 : 1;
     }
-    if (s.fireLight) {
-      s.fireLight.intensity = s.cozy ? s.cozy.frame(dt, t, p.x, p.z) : E.reduceMotion ? 3.1 : 3.1 + 0.28 * Math.sin(t * 7.8) + 0.16 * Math.cos(t * 13.1);
-    }
-    if (s.hearthHalo) {
-      const f = E.reduceMotion ? 0.34 : 0.33 + 0.05 * Math.sin(t * 7.8) + 0.03 * Math.cos(t * 12.3);
-      s.hearthHalo.material.opacity = f;
+    let cozySample = null;
+    if (s.cozy) {
+      const cozyInt = s.cozy.frame(dt, t, p.x, p.z);
+      if (s.cozy.controller && typeof s.cozy.controller.sampleFire === "function") {
+        cozySample = s.cozy.controller.sampleFire(t);
+      }
+      if (cozySample && SD.LodgeCozy && typeof SD.LodgeCozy.applyHearth === "function") {
+        HEARTH_TARGETS.fireLight = s.fireLight;
+        HEARTH_TARGETS.hearthHalo = s.hearthHalo;
+        HEARTH_TARGETS.flickerHalos = s.flickerHalos;
+        SD.LodgeCozy.applyHearth(HEARTH_TARGETS, cozySample);
+      } else if (s.fireLight) {
+        s.fireLight.intensity = cozyInt;
+      }
+    } else {
+      if (s.fireLight) {
+        s.fireLight.intensity = steady ? 3.1 : 3.1 + 0.28 * Math.sin(t * 7.8) + 0.16 * Math.cos(t * 13.1);
+      }
+      if (s.hearthHalo) {
+        s.hearthHalo.material.opacity = steady ? 0.36 : 0.34 + 0.05 * Math.sin(t * 7.8) + 0.03 * Math.cos(t * 12.3);
+      }
+      if (s.flickerHalos) {
+        s.flickerHalos.material.opacity = steady ? 0.45 : 0.42 + 0.07 * Math.sin(t * 7.8) + 0.04 * Math.cos(t * 13.1);
+      }
     }
     if (s.chandHalo) {
-      s.chandHalo.material.opacity = E.reduceMotion ? 0.22 : 0.20 + 0.04 * Math.sin(t * 2.1);
+      s.chandHalo.material.opacity = steady ? 0.22 : 0.20 + 0.04 * Math.sin(t * 2.1);
     }
     if (s.bulbHalos) {
-      s.bulbHalos.material.opacity = E.reduceMotion ? 0.40 : 0.39 + 0.04 * Math.sin(t * 2.4);
-    }
-    if (s.flickerHalos) {
-      s.flickerHalos.material.opacity = E.reduceMotion ? 0.44 : 0.42 + 0.07 * Math.sin(t * 7.8) + 0.04 * Math.cos(t * 13.1);
+      s.bulbHalos.material.opacity = steady ? 0.40 : 0.39 + 0.04 * Math.sin(t * 2.4);
     }
 
     // woven station mats subtle active state (no harsh pulsing scale)
@@ -3687,6 +3907,8 @@
         signs: [],
         stationVis: [],
         previewPets: [],
+        parlorLife: [],
+        kitRideDisplays: [],
         playerPet: null,
         flames: null,
         sparks: null,
@@ -3851,6 +4073,28 @@
         try { pt.dispose(); } catch (e) { console.error(e); }
       });
       s.previewPets.length = 0;
+      if (s.parlorLife) s.parlorLife.length = 0;
+
+      // Release sculpted Pixar kit ride displays BEFORE E.dispose(s.root) so shared kit geometries stay intact.
+      if (s.kitRideDisplays && s.kitRideDisplays.length) {
+        for (let i = 0; i < s.kitRideDisplays.length; i++) {
+          const holder = s.kitRideDisplays[i];
+          try {
+            if (SD.KitLandmarks && typeof SD.KitLandmarks.releaseObject === "function") {
+              SD.KitLandmarks.releaseObject(holder);
+            } else if (holder && holder.parent) {
+              holder.parent.remove(holder);
+            }
+          } catch (e) {
+            console.error(e);
+          }
+        }
+        s.kitRideDisplays.length = 0;
+      }
+
+      HEARTH_TARGETS.fireLight = null;
+      HEARTH_TARGETS.hearthHalo = null;
+      HEARTH_TARGETS.flickerHalos = null;
 
       if (s.cozy) { s.cozy.dispose(); s.cozy = null; }
       if (s.root && s.root.parent) E.dispose(s.root);
@@ -4058,6 +4302,10 @@
           pet: s.playerPet ? s.playerPet.species : null,
           previewPets: s.previewPets.map((pt) => pt.species),
           petCount: s.previewPets.length,
+          parlorLifeCount: s.parlorLife ? s.parlorLife.filter((e) => !!e.life).length : 0,
+          parlorStates: s.parlorLife ? s.parlorLife.map((e) => (e.life && typeof e.life.getState === "function") ? e.life.getState() : "") : [],
+          parlorQuirks: s.previewPets.map((pt) => (pt.lifePose && pt.lifePose.quirkName) || ""),
+          kitRides: s.kitRideDisplays ? s.kitRideDisplays.length : 0,
           room: Object.assign({}, ROOM),
           calls: r.calls,
           triangles: r.triangles,
