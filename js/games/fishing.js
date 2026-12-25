@@ -1133,6 +1133,9 @@
         const isChar = !TEST && (Math.random() < 0.25 || (st.round >= 4 && !st.charCaught));
         if (isChar) st.charCaught++;
         const species = isChar ? "Arctic Char" : SPECIES[o.i % SPECIES.length];
+        if (SD.KeepsakeBooks && typeof SD.KeepsakeBooks.recordFishCatch === "function") {
+          try { SD.KeepsakeBooks.recordFishCatch(species, { player: ctx.player, streak: st.streak, round: st.round }); } catch (e) {}
+        }
         const gain = ctx.gain(), plus = ctx.money(gain);   // paid when the answer was recorded; the char is only a prettier fish
         burst(BUCKET.x, 0.9, BUCKET.z, isChar ? 34 : 26, "sparkle");
         if (isChar) burst(BUCKET.x, 1.0, BUCKET.z, 10, "auroraA");
@@ -1262,7 +1265,12 @@
         flyTo(gold, BUCKET.x, 0.75, BUCKET.z, 1.2, 3.0, true).then(() => {
           flyFish = null; lineState = "up"; hideFish(gold);
           if (isTreasure) treasureCaught = true;
-          else { goldCaught = true; peekBody.geometry = bodyGeoFor(GOLD); peekTail.geometry = tailGeoFor(GOLD); peek.visible = true; peekBounceT = 0; }
+          else {
+            goldCaught = true; peekBody.geometry = bodyGeoFor(GOLD); peekTail.geometry = tailGeoFor(GOLD); peek.visible = true; peekBounceT = 0;
+            if (SD.KeepsakeBooks && typeof SD.KeepsakeBooks.recordFishCatch === "function") {
+              try { SD.KeepsakeBooks.recordFishCatch("Golden Trout", { player: ctx.player, streak: st.streak, round: st.round, bonus: true }); } catch (e) {}
+            }
+          }
           burst(BUCKET.x, 1.0, BUCKET.z, 28, "sparkle");
           burst(BUCKET.x, 1.1, BUCKET.z, 10, "auroraA");
           burst(BUCKET.x, 1.1, BUCKET.z, 8, "auroraC");
