@@ -1107,6 +1107,7 @@
     const FENCE_SPANS = [5.6, 5.2, 5.6, 4.9, 5.5, 5.2, 5.4, 5.4, 5.6];
     const CABIN_ROOFS = [0x5b3a3a, 0x3b445e, 0x4e3b2f];
     const CABIN_DOORS = [0x2a6b59, 0xb9473b, 0x2f5f8f];
+    const kitHouses = (SD.Kit && SD.Kit.enabled && SD.KitBridge && SD.KitBridge.upgradeTownHouses) ? [] : null;
     HOUSES.forEach(([x, z, ry, hue], i) => {
       const [sx, sy, sz] = HOUSE_SCALES[i] || [1, 1, 1], variant = i % 3;
       const wc = new T3.Color(), lc = hue == null ? [0x93352f, 0xc9554a] : [wc.setHSL(hue, 0.42, 0.4).getHex(), wc.setHSL(hue, 0.42, 0.56).getHex()];
@@ -1118,11 +1119,15 @@
         h.scale.set(sx, sy, sz);
       }
       const hi = new T3.Group(), lo = new T3.Group(), Bh = Baker(hi), Bl = Baker(lo);
+      let kitBody = null;
       if (i > 0) {
         /* A cabin is the same near and far, apart from its chimney smoke (F-14): one body, drawn at any distance as
            before; only the smoke comes and goes; the window glow and the halos join the town's. */
         const halo = S.haloMat && S.haloMat(), lit = (c) => c.material === glow || c.material === halo, body = new T3.Group();
-        B.obj(h, x, z, ry, 0, lit); Bh.obj(h, x, z, ry, 0, (c) => !lit(c)); Bh.flush(body); root.add(body);
+        if (kitHouses) { Bh.obj(h, x, z, ry); Bh.flush(body); }
+        else { B.obj(h, x, z, ry, 0, lit); Bh.obj(h, x, z, ry, 0, (c) => !lit(c)); Bh.flush(body); }
+        root.add(body);
+        kitBody = body;
       } else {
       Bh.obj(h, x, z, ry); Bh.flush(hi);
       const farCab = S.cabin({ w: i === 0 ? 10 : 9.4, h: i === 0 ? 4.6 : 4.3, d: 5, lo: lc[0], hi: lc[1], roof: i === 0 ? 0x5b3a3a : CABIN_ROOFS[variant], rise: i === 0 ? 3.2 : (variant === 1 ? 4.4 : 3.1), door: i === 0 ? 0x2a6b59 : CABIN_DOORS[variant], wins: i === 0 ? [[-3.25, 2.75, 1.7, 1.4], [3.25, 2.75, 1.7, 1.4]] : [[-2.9, 2.5, 1.5, 1.28], [2.9, 2.5, 1.5, 1.28]], variant, noSmoke: true });
@@ -1131,6 +1136,7 @@
       }
       lo.visible = false;
       root.add(hi); root.add(lo); lods.push({ x, z, hi, lo });
+      if (kitHouses) kitHouses.push({ i, x, z, ry, hue, sx, sy, sz, hi, lo, body: kitBody });
       const f = Math.cos(ry);
       tall.push({ x, z: z + f * 0.6, hw: 6.4 * sx, hd: 4.2 * sz, h: 8.2 * sy });
       if (i === 0) {
@@ -1639,7 +1645,16 @@
     far.forEach(([x, z, sc]) => { const fy = Math.max(0, hillY(x, z) - 0.12); tall.push({ x, z, r: 1.1 * sc, h: 3.6 * sc }); BnoSh.parts(vm, farTree(), x, z, rnd(0, 6), sc, fy); shadows.push([x, z, 1.5 * sc]); });
     const binAt = (list, fn, cs) => { const m = new Map(); list.forEach((t) => { const k = Math.floor(t[0] / (cs || CHUNK)) + "|" + Math.floor(t[1] / (cs || CHUNK)); if (!m.has(k)) m.set(k, []); m.get(k).push(t); }); m.forEach((l) => B.objAt(fn(l), l[0][0], l[0][1])); };
     drifts.forEach((d) => { if (!underLamp(d)) BnoSh.objAt(S.drifts([d]), d[0], d[1]); });
-    binAt(trees, (l) => S.forest(l), 32);
+    if (kitHouses && kitHouses.length) {
+      SD.KitBridge.upgradeTownHouses(root, kitHouses);
+      if (SD.KitBridge.upgradeTownProps) SD.KitBridge.upgradeTownProps(root, SQUARE, HOME);
+    }
+    if (SD.Kit && SD.Kit.enabled && SD.KitBridge && SD.KitBridge.upgradeTownTrees) {
+      const forestGrp = new T3.Group(), Bf = Baker(forestGrp);
+      const fm = new Map(); trees.forEach((t) => { const k = Math.floor(t[0] / 32) + "|" + Math.floor(t[1] / 32); if (!fm.has(k)) fm.set(k, []); fm.get(k).push(t); });
+      fm.forEach((l) => Bf.objAt(S.forest(l), l[0][0], l[0][1])); Bf.flush(forestGrp); root.add(forestGrp);
+      SD.KitBridge.upgradeTownTrees(root, forestGrp, trees);
+    } else binAt(trees, (l) => S.forest(l), 32);
     binAt(shadows, (l) => S.shadows(l), 48);
 
     // batched contact AO shadow blobs (1 draw call) + twilight-reactive warm amber light pools (1 draw call)

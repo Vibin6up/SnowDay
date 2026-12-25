@@ -3047,6 +3047,7 @@
       this.setGrade(this.look.grade);
       this.colorize(); this.redrawFace(); this.solve();
       (opts.parent || E.scene).add(this.root);
+      if (SD.Kit && SD.Kit.enabled && SD.KitBridge && SD.KitBridge.attachKid) SD.KitBridge.attachKid(this);
     }
     /** Rebuild the merged, vertex-colored meshes that the current look changes (each mesh remembers what it shows). */
     colorize() { const p = LOD; LOD = this.lod; try { if (this.lod > 1) this.colorize2(); else this.colorize0(); } finally { LOD = p; } }
@@ -3762,9 +3763,10 @@
       if (this.look.grade !== prevG) this.setGrade(this.look.grade);
       this.colorize(); this.redrawFace();
       if (this.look.grade === prevG) this.setGrade(this.look.grade);
+      if (this._kit && SD.KitBridge && SD.KitBridge.syncKidLook) SD.KitBridge.syncKidLook(this);
     }
     /** Mouth override for a moment of feeling: "open", "o", "frown" or null. */
-    setExpr(e) { if (this.expr !== e) { this.expr = e; this.redrawFace(); } }
+    setExpr(e) { if (this.expr !== e) { this.expr = e; this.redrawFace(); if (this._kit && SD.KitBridge && SD.KitBridge.syncKidFace) SD.KitBridge.syncKidFace(this); } }
     place(x, z, face) {
       this.goal = null; this.root.position.set(x, 0, z); this.facing = this.faceTarget = face || 0; this.root.rotation.y = this.facing;
       this.sec.x = this.sec.y = this.sec.z = this.sec.vx = this.sec.vy = this.sec.vz = this.sec.lastY = 0; this.sec.lastF = this.facing;
@@ -4116,6 +4118,7 @@
         this.shadow.position.y = -air + 0.018;
         this.shadow.scale.set(this._baseShX * sAir, this._baseShY * sAir, 0.56);
       }
+      if (this._kit && SD.KitBridge && SD.KitBridge.updateKid) SD.KitBridge.updateKid(this, dt);
       this.solve();
     }
     /* ---------- Rides (catalog and models: SD.Rides in rides.js) ---------- */
@@ -4275,7 +4278,7 @@
       const th = Math.max(0.61, Math.acos(U.clamp(y / poleL, 0.3, 1))) + R.lift * 0.72;
       P.position.set(0, lerp(y, poleL * 0.94, e), lerp(z, 0.12, e)); P.scale.x = lerp(hx, 0.56, e) / POLE_X; P.rotation.x = lerp(th, 0.05, e);
     }
-    dispose() { E.dispose(this.root); if (this.faceTex) this.faceTex.dispose(); }
+    dispose() { if (this._kit && SD.KitBridge && SD.KitBridge.detachKid) SD.KitBridge.detachKid(this); E.dispose(this.root); if (this.faceTex) this.faceTex.dispose(); }
   }
 
   let angelTex = null;   // the soft edge: the same picture for every angel
