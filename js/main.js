@@ -176,9 +176,10 @@
     "js/net/stickers.js",
     "js/net/live.js",
     "js/net/arena_doors.js",
-    "js/net/session.js"
+    "js/net/session.js",
+    "js/net/neighborhood_ui.js"
   ];
-  let netLoad = null, netLiveUpd = null, netBound = false, netPeople = new Map(), netPeopleAt = 0, netPeopleBusy = false, netMounted = new Set(), netPrevPos = null;
+  let netLoad = null, netLiveUpd = null, netBound = false, netPeople = new Map(), netPeopleAt = 0, netPeopleBusy = false, netMounted = new Set(), netPrevPos = null, netTeacherMod = null;
   const netStamped = (file) => { const m = document.querySelector('meta[name="snowday-build"]'); return m ? `${file}?v=${m.content}` : file; };
   function netFlagMode() {
     const a = SD.Account;
@@ -211,8 +212,9 @@
     const name = (info && info.display_name) || r.name || "";
     const grade = (info && info.appearance_grade != null) ? info.appearance_grade : (r.grade != null ? r.grade : r.appearance_grade);
     const role = (info && info.role === "staff") || r.role === 1 || r.role === "staff" ? "staff" : "student";
-    SD.Town.addRemote("rt-" + r.slot, null, name, {
-      capsule: true,
+    const remoteLook = (info && info.look) || null;
+    SD.Town.addRemote("rt-" + r.slot, remoteLook, name, {
+      capsule: !(remoteLook && SD.Kit && SD.Kit.enabled),
       appearanceGrade: grade,
       role,
       vis: 0,
@@ -259,6 +261,10 @@
   }
   function stopLiveTown() {
     if (netLiveUpd && E.offLiveUpdate) { E.offLiveUpdate(netLiveUpd); netLiveUpd = null; }
+    if (SD.NeighborhoodUI && typeof SD.NeighborhoodUI.unmount === "function") SD.NeighborhoodUI.unmount();
+    if (netTeacherMod && typeof netTeacherMod.destroy === "function") { try { netTeacherMod.destroy(); } catch (e) {} }
+    netTeacherMod = null;
+    if (SD.Town && typeof SD.Town.setTeacherMod === "function") SD.Town.setTeacherMod(null);
     netPrevPos = null;
     netMounted.clear();
     if (SD.Live && typeof SD.Live.stop === "function" && SD.Live.isActive && SD.Live.isActive()) SD.Live.stop();
@@ -272,15 +278,35 @@
     loadNetScripts().then((ok) => {
       if (ok === false || mode !== "hub" || !SD.Live) return;
       bindNetToTown();
+      if (SD.TeacherMod && typeof SD.TeacherMod.createController === "function" && !netTeacherMod) {
+        const userRole = (SD.Account && SD.Account.user && SD.Account.user.role === "teacher") ? "staff" : "student";
+        netTeacherMod = SD.TeacherMod.createController({
+          role: userRole,
+          vis: 0,
+          hooks: {
+            playChime: () => { if (A.sfx && A.sfx.chime) A.sfx.chime(); },
+            speak: (txt) => { if (A.say) A.say(txt, true); },
+            onToast: (txt) => { if (UI.toast) UI.toast(txt); },
+            onSendHome: () => { if (mode === "hub") goTitle(true); }
+          }
+        });
+        if (SD.Town.setTeacherMod) SD.Town.setTeacherMod(netTeacherMod);
+      }
+      if (SD.NeighborhoodUI && typeof SD.NeighborhoodUI.mount === "function") {
+        SD.NeighborhoodUI.mount({ loop, flag, player: SD.save.player, town: SD.Town, live: SD.Live });
+      }
       const started = SD.Live.start({ flag, mode: loop ? "loop" : undefined });
       if (started && !loop) refreshNetPeople(true);
       if (started && E.onLiveUpdate && !netLiveUpd) {
         netLiveUpd = E.onLiveUpdate((dt) => {
           SD.Live.step(dt);
           if (mode !== "hub") return;
-          if (SD.Town.getLocalPose && SD.Live.sendMove) {
+          if (SD.Town.getLocalPose) {
             const lp = SD.Town.getLocalPose();
-            if (lp) {
+            if (lp && SD.NeighborhoodUI && typeof SD.NeighborhoodUI.update === "function") {
+              SD.NeighborhoodUI.update(dt, lp);
+            }
+            if (lp && SD.Live.sendMove) {
               let speed = 0;
               if (netPrevPos && dt > 0.001) {
                 speed = Math.min(12, Math.hypot(lp.x - netPrevPos.x, lp.z - netPrevPos.z) / dt);
@@ -676,8 +702,12 @@
   }
 
   /* ---------- Games ---------- */
-  async function startGame(id) {
+  async function startGame(id, skipArenaDoors) {
     if (mode !== "hub" || !SD.Games.get(id)) return;
+    if (id === "snowball" && !skipArenaDoors && SD.NeighborhoodUI && SD.NeighborhoodUI.shouldShowSnowballDoors && SD.NeighborhoodUI.shouldShowSnowballDoors()) {
+      SD.NeighborhoodUI.openSnowballDoors({ onStart: () => startGame("snowball", true) });
+      return;
+    }
     if (!brainBoostPending) resetRoam();
     mode = "game"; await UI.fade(true);
     cleanupAssistive();

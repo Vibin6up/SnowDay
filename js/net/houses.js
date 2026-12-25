@@ -506,7 +506,7 @@
     card.className += house.is_mine ? " is-mine" : " is-occupied";
     const ownerTag = document.createElement("p");
     ownerTag.className = "sd-lot-owner";
-    ownerTag.textContent = house.is_mine ? "Your house" : ("House " + String(house.owner_id || ""));
+    ownerTag.textContent = house.is_mine ? "Your house" : (house.owner_name ? (String(house.owner_name) + "'s house") : ("House " + String(house.owner_id || "")));
     card.appendChild(ownerTag);
 
     if (house.is_mine && house.stickers && typeof house.stickers.total === "number") {

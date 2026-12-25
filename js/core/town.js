@@ -5184,11 +5184,16 @@
       try { const r = s.teacherMod.handleEvent(ev); if (r && r.handled) return true; } catch (e) { SD.Diag.caught("teacher mod", e); }
     }
     const SE = SD.StreetEvents;
-    if (!SE || typeof SE.evaluateEvent !== "function") return false;
+    if (!SE) return false;
     const nowS = serverNowS != null ? serverNowS : (Date.now() / 1000);
     const kind = ev.kind || (SE.KIND_NAMES && SE.KIND_NAMES[ev.k]);
     if (kind === "flyby" && SD.save.player) { return startFlyby({ seed: ev.seed, ago: Math.max(0, nowS - (ev.t0 || nowS)) }); }
     if (kind === "squall") { if (!s.squall) startSquall(s); return true; }
+    if (kind === "aurora") { if (E.env) E.env("night"); SD.UI && SD.UI.toast && SD.UI.toast("Look up — the aurora is glowing!"); return true; }
+    if (kind === "lantern_walk") { SD.UI && SD.UI.toast && SD.UI.toast("Lantern walk is glowing along the lane!"); return true; }
+    if (kind === "group_snowman") { SD.UI && SD.UI.toast && SD.UI.toast("Neighbors are gathering at the snowman yard!"); return true; }
+    if (kind === "tree_lighting") { if (s.nbhd) Town.setNeighborhoodTree(ev.arg != null ? ev.arg : (s.nbhd.treeGoal || 20), s.nbhd.treeGoal || 20); SD.UI && SD.UI.toast && SD.UI.toast("The Neighborhood Tree is glowing bright!"); return true; }
+    if (kind === "goal_fireworks") { SD.UI && SD.UI.toast && SD.UI.toast("Hooray for our neighborhood goal!"); return true; }
     return false;
   };
   Town.setStreetLayout = function (layoutIdx) {
@@ -5202,7 +5207,8 @@
     const o = opts || {};
     if (o.vis === 1) { if (remotes.has(id)) Town.removeRemote(id); return null; }
     if (remotes.has(id)) Town.removeRemote(id);
-    const cap = !!o.capsule && capsulesOn();
+    const usePixar = !!(SD.Kit && SD.Kit.enabled && !o.forceCapsule && look && typeof SD.Kit.kid === "function");
+    const cap = !!o.capsule && !usePixar && capsulesOn();
     const r = { id, look: cap ? null : SD.Kid.normLook(look), name: String(name || "").slice(0, 14), x: PLACES.home.ent[0], z: PLACES.home.ent[1], f: 0, tx: 0, tz: 0, tf: 0, ox: 0, oz: 0, ph: remotes.size * 2.4 + 0.7, placed: false, kid: null, far: null, low: null, tier: -1, tag: null, full: false, emote: null, hop: 0, mv: 0, snowAngel: null,
       cap, capH: null, person: cap ? { role: o.role === "staff" || o.role === "teacher" ? "staff" : "student", appearance_grade: o.appearanceGrade != null ? o.appearanceGrade : o.appearance_grade, vis: o.vis === 1 ? 1 : 0, seated: !!o.seated } : null };
     r.tx = r.x; r.tz = r.z; remotes.set(id, r); if (st) mountRemote(r); return r;
@@ -5228,7 +5234,276 @@
     }
     return s.capKit;
   }
+  /* ---------------- 10-Lot Neighborhood & Shared Tree (multiplayer) ---------------- */
+  function freeSignTex(label) {
+    const t = E.canvasTex(256, 96, (g) => {
+      g.fillStyle = "#fdf8ec"; g.fillRect(6, 6, 244, 84);
+      g.strokeStyle = "#2f7a4d"; g.lineWidth = 8; g.strokeRect(10, 10, 236, 76);
+      g.fillStyle = "#1d2b4f"; g.font = '800 28px "Fredoka", "Andika", sans-serif';
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(label || "This lot is free!", 128, 48, 220);
+    });
+    t.minFilter = T3.LinearFilter; t.generateMipmaps = false; return t;
+  }
+  function noteSpriteTex() {
+    const t = E.canvasTex(64, 64, (g) => {
+      g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.fillStyle = "rgba(255,244,204,.94)"; g.fill();
+      g.lineWidth = 4; g.strokeStyle = "#1d2b4f"; g.stroke();
+      g.fillStyle = "#1d2b4f"; g.font = '800 34px system-ui, sans-serif';
+      g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("♪", 32, 35);
+    });
+    t.minFilter = T3.LinearFilter; t.generateMipmaps = false; return t;
+  }
+  function parseHexColor(val, fallback) {
+    if (typeof val === "number" && Number.isFinite(val)) return val;
+    if (typeof val === "string" && /^#[0-9a-fA-F]{6}$/.test(val)) return parseInt(val.slice(1), 16);
+    return fallback;
+  }
+  function buildOccupiedCabin(lot, house) {
+    const g = new T3.Group();
+    const gy = groundHeight(lot.x, lot.z);
+    g.position.set(lot.x, gy, lot.z);
+    g.rotation.y = lot.ry;
+    const look = (house && house.look) || {};
+    const wallCol = parseHexColor(look.colour, 0x4e8cd9);
+    const roofCol = look.roof === "candy" ? 0xc94f5d : look.roof === "aurora" ? 0x2f5f7a : look.roof === "star" ? 0x324268 : 0x5d4536;
+    const shutterCol = look.colour === "#3c9a68" ? 0x8f3f3a : 0x2f7d52;
+    const parts = [
+      // Stone plinth & timber cabin walls (uniform 10x5 lot footprint, front +Z)
+      { g: box(7.0, 0.42, 4.4), c: 0x8a95a8, p: [0, 0.21, -0.3] },
+      { g: box(6.6, 2.75, 4.0), c: wallCol, p: [0, 1.78, -0.3] },
+      // Gabled front & back wall triangles (simple pitched prism via rotated ridge cap + side slabs)
+      { g: box(6.6, 1.15, 2.0), c: wallCol, p: [0, 3.65, -0.3] },
+      { g: box(6.6, 0.65, 1.0), c: wallCol, p: [0, 4.45, -0.3] },
+      // Pitched cozy roof slabs with generous snowy eaves (matches town's home cabin aesthetic)
+      { g: box(7.5, 0.24, 3.3), c: roofCol, p: [0, 3.72, -1.62], r: [-0.62, 0, 0] },
+      { g: box(7.5, 0.24, 3.3), c: roofCol, p: [0, 3.72, 1.02], r: [0.62, 0, 0] },
+      { g: box(7.6, 0.24, 3.35), c: 0xf4f8ff, p: [0, 3.92, -1.66], r: [-0.62, 0, 0] },
+      { g: box(7.6, 0.24, 3.35), c: 0xf4f8ff, p: [0, 3.92, 1.06], r: [0.62, 0, 0] },
+      // Rounded snow ridge beam along peak
+      { g: cyl(0.24, 0.24, 7.62, 8), c: 0xffffff, p: [0, 4.88, -0.3], r: [0, 0, Math.PI / 2] },
+      // Brick chimney with snow collar
+      { g: box(0.76, 1.85, 0.76), c: 0x8f4d43, p: [2.1, 4.55, -1.1] },
+      { g: box(0.92, 0.22, 0.92), c: 0xeff5ff, p: [2.1, 5.52, -1.1] },
+      // Corner trim boards
+      { g: box(0.18, 2.75, 0.18), c: 0xf5efe2, p: [-3.28, 1.78, 1.68] },
+      { g: box(0.18, 2.75, 0.18), c: 0xf5efe2, p: [3.28, 1.78, 1.68] },
+      { g: box(0.18, 2.75, 0.18), c: 0xf5efe2, p: [-3.28, 1.78, -2.28] },
+      { g: box(0.18, 2.75, 0.18), c: 0xf5efe2, p: [3.28, 1.78, -2.28] },
+      // Wooden front porch deck, posts, steps, awning with snow cap
+      { g: box(4.6, 0.28, 1.95), c: 0x8f623d, p: [0, 0.14, 2.68] },
+      { g: box(1.9, 0.18, 0.85), c: 0x8f623d, p: [0, 0.09, 4.02] },
+      { g: cyl(0.11, 0.11, 2.22, 6), c: 0x6f4b2f, p: [-2.05, 1.25, 3.45] },
+      { g: cyl(0.11, 0.11, 2.22, 6), c: 0x6f4b2f, p: [2.05, 1.25, 3.45] },
+      { g: box(4.8, 0.18, 2.1), c: roofCol, p: [0, 2.38, 2.62], r: [0.16, 0, 0] },
+      { g: box(4.9, 0.18, 2.15), c: 0xf4f8ff, p: [0, 2.52, 2.64], r: [0.16, 0, 0] },
+      // Front door (+Z) with wreath
+      { g: box(1.22, 2.02, 0.16), c: house && house.is_mine ? 0x2f8a57 : 0xb33f3f, p: [0, 1.26, 1.72] },
+      { g: new T3.TorusGeometry(0.28, 0.08, 6, 12), c: 0x2f7d4d, p: [0, 1.68, 1.84] },
+      // Window shutters + sills
+      { g: box(0.24, 1.0, 0.14), c: shutterCol, p: [-2.68, 1.98, 1.72] },
+      { g: box(0.24, 1.0, 0.14), c: shutterCol, p: [-1.34, 1.98, 1.72] },
+      { g: box(1.48, 0.14, 0.24), c: 0xf5efe2, p: [-2.01, 1.44, 1.76] },
+      { g: box(0.24, 1.0, 0.14), c: shutterCol, p: [1.34, 1.98, 1.72] },
+      { g: box(0.24, 1.0, 0.14), c: shutterCol, p: [2.68, 1.98, 1.72] },
+      { g: box(1.48, 0.14, 0.24), c: 0xf5efe2, p: [2.01, 1.44, 1.76] },
+      // Cozy side bushes dusted with snow
+      { g: ball(0.55, 7, 5), c: 0x2b7048, p: [-3.4, 0.48, 2.35], s: [1.1, 0.85, 1.0] },
+      { g: ball(0.46, 7, 5), c: 0xf4f8ff, p: [-3.4, 0.72, 2.35], s: [1.0, 0.45, 0.9] },
+      { g: ball(0.52, 7, 5), c: 0x2b7048, p: [3.35, 0.45, 2.25], s: [1.1, 0.85, 1.0] },
+      { g: ball(0.43, 7, 5), c: 0xf4f8ff, p: [3.35, 0.68, 2.25], s: [1.0, 0.45, 0.9] },
+      // Mailbox
+      { g: cyl(0.06, 0.06, 1.0, 5), c: 0x5f3d24, p: [2.4, 0.5, 4.55] },
+      { g: box(0.38, 0.26, 0.52), c: 0xd93a48, p: [2.4, 1.05, 4.55] }
+    ];
+    const shell = E.mesh(E.merge(parts), VM());
+    g.add(shell);
+    // Warm glowing front windows with cross mullions
+    const winMat = new T3.MeshBasicMaterial({ color: 0xffe494 });
+    const mulMat = new T3.MeshBasicMaterial({ color: 0xf5efe2 });
+    [-2.01, 2.01].forEach((wx) => {
+      const w = new T3.Mesh(box(1.06, 0.92, 0.14), winMat);
+      w.position.set(wx, 1.98, 1.71);
+      g.add(w);
+      const vBar = new T3.Mesh(box(0.07, 0.92, 0.17), mulMat); vBar.position.set(wx, 1.98, 1.71); g.add(vBar);
+      const hBar = new T3.Mesh(box(1.06, 0.07, 0.17), mulMat); hBar.position.set(wx, 1.98, 1.71); g.add(hBar);
+    });
+    // Owner nameplate sprite
+    const label = (house && house.is_mine) ? "My House" : String((house && (house.owner_name || house.owner_id)) || ("Lot " + (lot.lot_no + 1))).slice(0, 14);
+    const nameSp = new T3.Sprite(new T3.SpriteMaterial({ map: tagTex(label), transparent: true, depthWrite: false }));
+    nameSp.scale.set(2.8, 0.7, 1); nameSp.position.set(0, 5.95, 0); nameSp.renderOrder = 5;
+    g.add(nameSp);
+    // Floating ♪ porch jingle indicator clearly above the porch roof edge
+    let noteSp = null;
+    if (house && house.jingle) {
+      noteSp = new T3.Sprite(new T3.SpriteMaterial({ map: noteSpriteTex(), transparent: true, depthWrite: false }));
+      noteSp.scale.set(1.05, 1.05, 1); noteSp.position.set(2.6, 3.45, 3.55); noteSp.renderOrder = 6;
+      g.add(noteSp);
+    }
+    // Optional Pixar home kit shell upgrade when ?kit=1 is active
+    if (SD.Kit && SD.Kit.enabled && typeof SD.Kit.asset === "function") {
+      const roofId = "home_roof." + (["plain", "woolhat", "candy", "star", "aurora", "rainbow", "toadstool", "icecrown"].includes(look.roof) ? look.roof : "plain");
+      Promise.all([
+        SD.Kit.asset("home_body.s" + (look.tier >= 3 ? "2" : "1")),
+        SD.Kit.asset(roofId),
+        SD.Kit.asset("home_porch.lit")
+      ]).then((assets) => {
+        if (!g.parent) return;
+        const kitGrp = new T3.Group();
+        assets.forEach((a) => { if (a && a.scene) kitGrp.add(a.scene.clone(true)); });
+        kitGrp.position.set(0, 0, -0.3);
+        g.add(kitGrp);
+        shell.visible = false;
+      }).catch(() => { /* keep procedural cabin */ });
+    }
+    return { group: g, nameSp, noteSp, baseNoteY: 3.45 };
+  }
+  function buildFreePlot(lot) {
+    const g = new T3.Group();
+    const gy = groundHeight(lot.x, lot.z);
+    g.position.set(lot.x, gy, lot.z);
+    g.rotation.y = lot.ry;
+    const parts = [
+      // Soft snowy pad marking the free yard
+      { g: box(9.8, 0.14, 4.9), c: 0xe6f2ff, p: [0, 0.05, 0] },
+      // Post-and-rail fence with open front gate (matches SD.TownLayouts.EMPTY_PLOT_BASE)
+      { g: box(10.0, 0.1, 0.12), c: 0x8f623d, p: [0, 0.42, -2.5] },
+      { g: box(10.0, 0.1, 0.12), c: 0x8f623d, p: [0, 0.86, -2.5] },
+      { g: box(0.12, 0.1, 5.0), c: 0x8f623d, p: [-5.0, 0.42, 0] },
+      { g: box(0.12, 0.1, 5.0), c: 0x8f623d, p: [-5.0, 0.86, 0] },
+      { g: box(0.12, 0.1, 5.0), c: 0x8f623d, p: [5.0, 0.42, 0] },
+      { g: box(0.12, 0.1, 5.0), c: 0x8f623d, p: [5.0, 0.86, 0] },
+      { g: box(3.7, 0.1, 0.12), c: 0x8f623d, p: [-3.15, 0.42, 2.5] },
+      { g: box(3.7, 0.1, 0.12), c: 0x8f623d, p: [-3.15, 0.86, 2.5] },
+      { g: box(3.7, 0.1, 0.12), c: 0x8f623d, p: [3.15, 0.42, 2.5] },
+      { g: box(3.7, 0.1, 0.12), c: 0x8f623d, p: [3.15, 0.86, 2.5] },
+      // Sign post
+      { g: cyl(0.08, 0.08, 1.5, 6), c: 0x6f4b2f, p: [0, 0.75, 2.5] }
+    ];
+    [[-5, -2.5], [0, -2.5], [5, -2.5], [-5, 0], [5, 0], [-5, 2.5], [-1.3, 2.5], [1.3, 2.5], [5, 2.5]].forEach(([px, pz]) => {
+      parts.push({ g: box(0.18, 1.05, 0.18), c: 0x734e30, p: [px, 0.525, pz] });
+    });
+    g.add(E.mesh(E.merge(parts), VM()));
+    const signSp = new T3.Sprite(new T3.SpriteMaterial({ map: freeSignTex("This lot is free!"), transparent: true, depthWrite: false }));
+    signSp.scale.set(2.9, 1.08, 1); signSp.position.set(0, 1.95, 2.65); signSp.renderOrder = 5;
+    g.add(signSp);
+    return { group: g, signSp };
+  }
+  function buildNeighborhoodTree(lights, goal) {
+    // Positioned cleanly on the north-east neighborhood green so Town Square's central tree stays iconic and uncrowded.
+    const tx = SQUARE.x + 12.0, tz = SQUARE.z - 16.5;
+    const g = new T3.Group();
+    g.position.set(tx, groundHeight(tx, tz), tz);
+    const parts = [
+      { g: cyl(0.45, 0.62, 1.9, 8), c: 0x6b472b, p: [0, 0.95, 0] },
+      { g: cone(3.0, 3.1, 10), c: 0x1f613d, p: [0, 2.7, 0] },
+      { g: cone(2.72, 1.2, 10), c: 0xeef5ff, p: [0, 3.55, 0] },
+      { g: cone(2.35, 2.7, 10), c: 0x267349, p: [0, 4.5, 0] },
+      { g: cone(2.12, 1.05, 10), c: 0xf2f7ff, p: [0, 5.25, 0] },
+      { g: cone(1.65, 2.3, 10), c: 0x2e8555, p: [0, 6.2, 0] },
+      { g: cone(1.42, 0.85, 10), c: 0xf6faff, p: [0, 6.85, 0] },
+      { g: new T3.TorusGeometry(2.05, 0.08, 6, 18), c: 0xffd24d, p: [0, 2.55, 0], r: [Math.PI / 2, 0, 0] },
+      { g: new T3.TorusGeometry(1.52, 0.07, 6, 16), c: 0xffd24d, p: [0, 4.35, 0], r: [Math.PI / 2, 0, 0] },
+      { g: new T3.TorusGeometry(1.0, 0.06, 6, 14), c: 0xffd24d, p: [0, 6.0, 0], r: [Math.PI / 2, 0, 0] },
+      { g: cyl(3.1, 3.25, 0.25, 14), c: 0xe4edf8, p: [0, 0.12, 0] }
+    ];
+    g.add(E.mesh(E.merge(parts), VM()));
+    g.add(E.blobShadow(3.1));
+    const starMat = new T3.MeshBasicMaterial({ color: lights >= goal ? 0xffe866 : 0xffcf4a });
+    const star = new T3.Mesh(new T3.OctahedronGeometry(0.56, 0), starMat);
+    star.position.set(0, 7.85, 0);
+    g.add(star);
+    const starRim = new T3.Mesh(new T3.OctahedronGeometry(0.64, 0), new T3.MeshBasicMaterial({ color: 0x1d2b4f, side: T3.BackSide }));
+    starRim.position.set(0, 7.85, 0);
+    g.add(starRim);
+    const bulbGeo = new T3.SphereGeometry(0.19, 7, 6);
+    const bulbs = [];
+    const total = Math.max(6, Math.min(30, goal || 20));
+    const onColors = [0xffd966, 0xff5f6b, 0x5cc4ff, 0x73e084];
+    for (let i = 0; i < total; i++) {
+      const f = i / total;
+      const y = 2.0 + f * 4.8;
+      const rad = 2.48 * (1 - f * 0.68);
+      const ang = i * 2.39996;
+      const mat = new T3.MeshBasicMaterial({ color: i < lights ? onColors[i % onColors.length] : 0x62738c });
+      const b = new T3.Mesh(bulbGeo, mat);
+      b.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+      g.add(b);
+      bulbs.push(b);
+    }
+    return { group: g, star, starMat, bulbs, lights: lights || 0, goal: total };
+  }
+  function unmountNeighborhood(s) {
+    s = s || st;
+    const n = s && s.nbhd;
+    if (!n) return;
+    n.tags.forEach((sp) => { try { disposeTag(sp); } catch (e) { /* ignore */ } });
+    n.tags.length = 0;
+    if (n.root) { try { E.dispose(n.root); } catch (e) { /* ignore */ } }
+    s.nbhd = null;
+  }
+  /** Render all 10 neighborhood house lots + Shared Neighborhood Tree when neighborhoods !== "off" or ?rt=loop. */
+  Town.mountNeighborhood = function (lots, houses, opts) {
+    const s = st, L = SD.TownLayouts;
+    if (!s || !L) return false;
+    unmountNeighborhood(s);
+    const o = opts || {};
+    const layoutIdx = L.normalizeLayoutIdx(o.layoutIdx || 0);
+    const layout = L.getLayout(layoutIdx);
+    const root = new T3.Group();
+    root.name = "sdNeighborhood";
+    const tags = [], noteSprites = [];
+    let cabins = 0, freePlots = 0;
+    const byLot = {};
+    const src = Array.isArray(lots) && lots.length ? lots : (Array.isArray(houses) ? houses : []);
+    for (let i = 0; i < src.length; i++) {
+      const e = src[i];
+      if (!e) continue;
+      const k = e.lot != null ? e.lot : (e.lot_no != null ? e.lot_no : i);
+      byLot[k] = e;
+    }
+    for (let lotNo = 0; lotNo < layout.lots.length; lotNo++) {
+      const geom = layout.lots[lotNo];
+      const entry = byLot[lotNo];
+      const occ = !!(entry && entry.occupied && entry.house);
+      if (occ) {
+        const c = buildOccupiedCabin(geom, entry.house);
+        root.add(c.group);
+        tags.push(c.nameSp);
+        if (c.noteSp) { tags.push(c.noteSp); noteSprites.push({ sp: c.noteSp, y0: c.baseNoteY, ph: lotNo * 0.9 }); }
+        cabins++;
+      } else {
+        const fp = buildFreePlot(geom);
+        root.add(fp.group);
+        tags.push(fp.signSp);
+        freePlots++;
+      }
+    }
+    const tree = buildNeighborhoodTree(o.treeLights || 0, o.treeGoal || 20);
+    root.add(tree.group);
+    s.dyn.add(root);
+    s.nbhd = { root, tags, noteSprites, tree, layoutIdx, cabins, freePlots, treeLights: tree.lights, treeGoal: tree.goal };
+    return true;
+  };
+  Town.unmountNeighborhood = function () { unmountNeighborhood(st); };
+  Town.setNeighborhoodTree = function (lights, goal) {
+    const n = st && st.nbhd; if (!n || !n.tree) return false;
+    const onColors = [0xffd966, 0xff6b6b, 0x6bc5ff, 0x7be08a];
+    const lit = Math.max(0, Math.floor(Number(lights) || 0));
+    const g = Math.max(1, Math.floor(Number(goal) || n.treeGoal || 20));
+    n.treeLights = lit; n.treeGoal = g;
+    n.tree.bulbs.forEach((b, i) => { b.material.color.setHex(i < lit ? onColors[i % onColors.length] : 0x5c6b82); });
+    n.tree.starMat.color.setHex(lit >= g ? 0xffe866 : 0xffcf4a);
+    return true;
+  };
+  Town.neighborhoodState = function () {
+    const n = st && st.nbhd;
+    if (!n) return { mounted: false, cabins: 0, freePlots: 0, treeLights: 0, treeGoal: 0 };
+    return { mounted: true, layoutIdx: n.layoutIdx, cabins: n.cabins, freePlots: n.freePlots, treeLights: n.treeLights, treeGoal: n.treeGoal };
+  };
+
   function dropCapKit(s) {
+    unmountNeighborhood(s);
     const k = s && s.capKit; if (!k) return;
     try { k.atlas.dispose(); } catch (e) { SD.Diag.caught("tag atlas", e); }
     try { k.pool.dispose(); } catch (e) { SD.Diag.caught("capsules", e); }
@@ -5331,6 +5606,12 @@
       }
     });
     if (kit) { kit.items.length = tags; kit.atlas.update(dt, kit.items, projectTag, window.innerWidth, window.innerHeight); }
+    if (s.nbhd && s.nbhd.noteSprites && s.nbhd.noteSprites.length && !E.reduceMotion) {
+      for (let i = 0; i < s.nbhd.noteSprites.length; i++) {
+        const ns = s.nbhd.noteSprites[i];
+        ns.sp.position.y = ns.y0 + Math.sin(t * 2.2 + ns.ph) * 0.14;
+      }
+    }
   }
 
   Town.stats = function () { const i = E.renderer.info.render; let full = 0; remotes.forEach((r) => { if (r.full) full++; }); return { calls: i.calls, triangles: i.triangles, remotes: remotes.size, full }; };
