@@ -409,6 +409,10 @@ $db->exec("INSERT INTO gift_recipients (gift_id, user_id, week_start, amount) SE
 $db->exec("INSERT INTO gift_week_totals (user_id, week_start, given) SELECT user_id, '2027-01-10', 10 FROM enrollments WHERE class_id = $class");
 $db->exec("INSERT INTO student_gift_week_totals (user_id, week_start, given) VALUES ($student, '2027-01-10', 2)");
 $db->exec("INSERT INTO class_invites (class_id, email_hmac, staff_role, token_hash, invited_by, created_at, expires_at) VALUES ($class, UNHEX(SHA2('a', 256)), 'viewer', UNHEX(SHA2('b', 256)), $teacher, '$now', '$now')");
+// 0014: neighborhoods, houses, and porch stickers (delete rules: CASCADE).
+$db->exec("INSERT INTO neighborhoods (id, class_id, seq, layout_idx, name_key, tree_lights, tree_goal, created_at) VALUES (900001, $class, 1, 1, 'street_1', 0, 20, '$now')");
+$db->exec("INSERT INTO houses (id, neighborhood_id, lot_no, user_id, tier, updated_at) VALUES (900001, 900001, 1, $student, 0, '$now')");
+$db->exec("INSERT INTO house_stickers (house_id, giver_user_id, sticker, local_day, created_at) VALUES (900001, $student, 'snowflake', '$today', '$now')");
 $db->exec("INSERT INTO audit_log (actor_id, actor_role, action, class_id, target_type, target_id, created_at) VALUES ($teacher, 'teacher', 'student.override', $class, 'user', $student, '$now')");
 // The owner pre-set a role for this child's address after the account existed: the same fingerprint in two places.
 $db->exec("UPDATE users SET email_hmac = UNHEX(SHA2('kid-one', 256)), email_domain = 'school.example' WHERE id = $student");

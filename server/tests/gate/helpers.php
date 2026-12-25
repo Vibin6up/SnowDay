@@ -69,13 +69,13 @@ final class Desk
         $this->pdo->exec('DELETE FROM audit_log WHERE id > ' . $this->lastAudit);
         $this->pdo->exec('DELETE FROM data_requests WHERE id > ' . $this->lastRequest);
         $this->pdo->exec('DELETE FROM sessions WHERE id > ' . $this->lastSession);          // a half signed in one belongs to nobody
-        foreach (['role_preassignments', 'client_errors', 'teacher_codes', 'domain_rules', 'schools'] as $t) {
+        foreach (['role_preassignments', 'client_errors', 'teacher_codes', 'domain_rules', 'schools', 'neighborhoods'] as $t) {
             $this->pdo->exec("DELETE FROM $t WHERE id $range");
         }
         $this->pdo->exec("DELETE FROM parent_agreements WHERE child_no $range");
         $this->pdo->exec("DELETE FROM rate_limits WHERE bucket LIKE '%:u772%' OR bucket LIKE 'desk:%'");
         $this->pdo->exec('DELETE FROM app_kv');
-        foreach (['users', 'classes', 'role_preassignments', 'client_errors', 'gifts', 'teacher_codes', 'domain_rules', 'teacher_alerts', 'level_suggestions'] as $t) {
+        foreach (['users', 'classes', 'role_preassignments', 'client_errors', 'gifts', 'teacher_codes', 'domain_rules', 'teacher_alerts', 'level_suggestions', 'neighborhoods', 'houses', 'house_stickers'] as $t) {
             $this->pdo->exec("ALTER TABLE $t AUTO_INCREMENT = 1");
         }
     }

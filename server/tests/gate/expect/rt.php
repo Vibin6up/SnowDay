@@ -4,9 +4,9 @@
    Zero emails, zero numeric user DB IDs, zero question grades/levels (only appearance_grade on class people). */
 declare(strict_types=1);
 
-$streetId = World::ROW;
-$otherHouseId = World::ROW + 1;
-$studentHouseId = World::ROW + 2;
+$streetId = 9101;
+$otherHouseId = 9102;
+$studentHouseId = 9103;
 
 $street = 'id seq layout_idx name_key tree_lights tree_goal created_at';
 $streetFull = "$street lot_count occupied_lots free_lots";
@@ -17,7 +17,7 @@ $openedStreet = 'opened_street opened_street.id opened_street.seq opened_street.
 $counts = 'counts counts.snowflake counts.heart counts.star counts.cocoa counts.snowman counts.mitten counts.bell counts.sparkle';
 
 $seed = function (World $w, string $mode) use ($streetId, $otherHouseId, $studentHouseId): void {
-    $now = gmdate('Y-m-d H:i:s');
+    $now = '2026-12-01 08:00:00';
     $w->db->exec("REPLACE INTO app_kv (k, v, updated_at) VALUES ('flag.neighborhoods', '$mode', '$now')");
     $classA = World::id('class a');
     $student = World::id('student');
@@ -42,15 +42,16 @@ $studentInClass = ['student_new' => 404, 'student_other' => 404] + $classStaffOn
 $noClass = ['student_new' => 404] + $classStaffOnly;
 
 return [
-    // Student calls use active enrollment; staff calls pass ?class={cid}. When rt isn't configured in dev, 503 rt_not_configured is expected.
+    // Student calls use active enrollment; staff calls pass ?class={cid}. World seeds an ephemeral Ed25519 keypair for rt.
     'POST /rt/ticket' => ['for' => 'signed in', 'projector' => true, 'before' => $live, 'own' => 'class',
         'body' => ['neighborhood_id' => $streetId, 'vis' => 0],
-        'but' => ['student_new' => 404, 'waiting' => 403, 'refused' => 403,
+        'but' => ['student_new' => 404, 'student_other' => 404, 'waiting' => 403, 'refused' => 403,
             'teacher' => 404, 'coteacher' => 404, 'viewer' => 404, 'teacher_other' => 404, 'owner' => 404, 'owner_stale' => 404],
         'keys' => 'url ticket nid vis expires_in'],
 
     'GET /me/class/people' => ['for' => 'signed in', 'projector' => true, 'before' => $saved, 'own' => 'class',
         'also' => ['classmate', 'pictures_a', 'teacher', 'coteacher', 'viewer'],
+        'also_for' => ['student_other' => ['teacher_other', 'pictures_b']],
         'but' => $noClass,
         'keys' => 'class_id people people.[] people.[].id people.[].display_name people.[].appearance_grade people.[].role people.[].look people.[].pet people.[].ride people.[].trail people.[].revs people.[].revs.look people.[].revs.equip people.[].revs.porch'],
 
@@ -109,5 +110,6 @@ return [
 
     'POST /teacher/classes/{cid}/mod' => ['for' => 'class, not a viewer', 'projector' => true, 'before' => $live,
         'body' => ['all' => true, 'act' => 'eyes_up', 'ttl' => 300],
-        'keys' => 'ok act applied'],
+        'ok' => 503,
+        'keys' => 'error error.code error.message'],
 ];

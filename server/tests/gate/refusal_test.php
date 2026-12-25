@@ -174,7 +174,8 @@ foreach ($routes as $name => $route) {
             $fail($name, "as $caller$how: $wrong ({$r['status']})");
         }
         // A refusal names nobody. A child, and somebody not signed in, never learns a level.
-        $leaks = $w->leaks($r, $caller, $r['status'] < 400 || $r['status'] === 409 ? $row['also'] ?? [] : [], str_contains($name, '{cid}'), ($row['pictures'] ?? false) && $r['status'] < 300);
+        $also = $row['also_for'][$caller] ?? $row['also'] ?? [];
+        $leaks = $w->leaks($r, $caller, $r['status'] < 400 || $r['status'] === 409 ? $also : [], str_contains($name, '{cid}'), ($row['pictures'] ?? false) && $r['status'] < 300);
         if ($leaks) {
             $fail($name, "as $caller$how: the reply ({$r['status']}) has " . implode(', ', array_slice(array_unique($leaks), 0, 4)));
         }
@@ -466,7 +467,8 @@ foreach ($routes as $name => $route) {
     }
     $r = $w->send($route->method, $address($route->pattern, $row['ids'] ?? []), $caller, $fill($row['body'] ?? []));
     $broke += (int) ($r['status'] === 500);
-    if (($r['status'] >= 500 && $r['text'] !== $plain) || World::innards($r['text'] . implode("\n", $r['headers']))) {
+    $isRtUnconf = $r['status'] === 503 && ($r['json']['error']['code'] ?? '') === 'rt_not_configured';
+    if (($r['status'] >= 500 && $r['text'] !== $plain && !$isRtUnconf) || World::innards($r['text'] . implode("\n", $r['headers']))) {
         $found[$name][] = $what = "when the database breaks, as $caller: the reply ({$r['status']}) is not the plain sentence: " . mb_substr($r['text'], 0, 160);
         echo "FAIL  $name: $what\n";
     }

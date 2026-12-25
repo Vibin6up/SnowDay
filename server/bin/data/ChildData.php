@@ -101,7 +101,7 @@ final class ChildData
         // A link to an account that is neither the child's own row nor "the grown-up who did it".
         foreach ($pdo->query("SELECT table_name AS t, column_name AS c FROM information_schema.key_column_usage
             WHERE table_schema = DATABASE() AND referenced_table_name = 'users'") as $r) {
-            if (!preg_match('/^user_id$|_by$|^from_user_id$|^owner_user_id$|^gone_user_id$/', $r['c'])) {
+            if (!preg_match('/^user_id$|_by$|^from_user_id$|^owner_user_id$|^gone_user_id$|^giver_user_id$/', $r['c'])) {
                 $bad["{$r['t']}.{$r['c']}"] = "column {$r['t']}.{$r['c']}";
             }
         }

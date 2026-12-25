@@ -150,8 +150,8 @@ mt_ok($verStaff['ok'] === true && $verStaff['claims']['vis'] === 1 && $verStaff[
 mt_same(false, TicketSigner::verify($staffTicket, ['k1' => $kp['public']], 1, $tNow + 61)['ok'], 'ticket rejected after 60s expiry');
 mt_same(false, TicketSigner::verify($staffTicket . 'x', ['k1' => $kp['public']], 1, $tNow + 5)['ok'], 'tampered ticket rejected');
 
-// Cross-verify PHP-signed ticket using Node + wt-mp-relay/server/rt/ticket.js (read-only).
-$ticketJsPath = dirname(__DIR__, 4) . '/wt-mp-relay/server/rt/ticket.js';
+// Cross-verify PHP-signed ticket using Node + in-repo server/rt/ticket.js.
+$ticketJsPath = dirname(__DIR__, 2) . '/rt/ticket.js';
 if (is_file($ticketJsPath)) {
     $spki = TicketSigner::publicKeySpkiBase64($kp['public']);
     $nodeScript = 'import { createTicketVerifier } from ' . json_encode($ticketJsPath) . ';'
@@ -179,7 +179,7 @@ if (is_file($ticketJsPath)) {
     mt_ok(($res['t']['ok'] ?? false) === true && ($res['t']['claims']['vis'] ?? -1) === 1 && ($res['t']['claims']['watch'] ?? false) === true, 'node ticket.js accepts PHP staff invisible ticket');
     mt_same('replayed_jti', $res['r']['reason'] ?? '', 'node ticket.js blocks replayed jti');
 } else {
-    mt_ok(false, "wt-mp-relay ticket.js found at $ticketJsPath");
+    mt_ok(false, "server/rt/ticket.js found at $ticketJsPath");
 }
 
 echo "- 10-lot auto-rotation across 3 layouts & 409 claim race\n";
