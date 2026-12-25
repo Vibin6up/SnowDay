@@ -45,6 +45,19 @@ def part_line(f, x=0.0, z0=0.16, z1=-0.10, w=0.010):
     return cut(0.008, f, cap((x, 0.415, z0), (x, 0.435, z1), w))
 
 
+def clump_groove(f, pts, r=0.012, k=0.008):
+    """Carve a soft rounded clump separation groove along pts (zero extra triangles)."""
+    return cut(k, f, path(pts, r))
+
+
+def temple_wisp(x=0.168, y0=0.228, y1=0.072, z0=0.128, z1=0.098, r0=0.028, r1=0.013):
+    """A soft tapered sideburn/temple lock framing the cheek in front of the ear."""
+    xm = x + 0.014
+    ym = 0.52 * y0 + 0.48 * y1
+    zm = 0.55 * z0 + 0.45 * z1 + 0.008
+    return path([(x, y0, z0), (xm, ym, zm), (x + 0.006, y1, z1)], [r0, 0.55 * r0 + 0.45 * r1, r1])
+
+
 def zone(variant):
     """> 0 where this variant must be pressed flat; -> (zone function, thickness left) or None."""
     e = K.HEAD_ANCHORS["earL"]
@@ -63,7 +76,7 @@ def zone(variant):
     return None
 
 
-def make(f, variant, lod, tris=(1380, 600, 108), seed=11, bumpy=0.0025, grain=0.12, ties=(), light=0.55, lo=(-0.36, -0.17, -0.36), hi=(0.36, 0.58, 0.30)):
+def make(f, variant, lod, tris=(1380, 600, 108), seed=11, bumpy=0.0025, grain=0.12, ties=(), light=0.58, ao_strength=0.68, lo=(-0.36, -0.17, -0.36), hi=(0.36, 0.58, 0.30)):
     z = zone(variant)
     if z:
         f0, zf, th = f, z[0], z[1]
@@ -80,14 +93,21 @@ def make(f, variant, lod, tris=(1380, 600, 108), seed=11, bumpy=0.0025, grain=0.
         over = np.maximum(d - lim, 0.0) * (zf(p["v"]) > 0.010)
         p["v"] = p["v"] - g * over[:, None]
     v = p["v"]
-    lightness = sstep(0.10, 0.42, v[:, 1]) * np.clip(p["n"][:, 1] * 0.7 + 0.5, 0, 1)        # lighter where a form turns up to the light
+    paint(p, slot="hair", fam="hair")
+    bake_ao(p, dist=0.075, rays=Q(32, 24, 16), strength=ao_strength)
+    smooth_ao(p, 1)
+    p["ao"] = np.maximum(p["ao"], 0.36)                            # rich warm-dark sculpted grooves, never muddy black
+    # Pixar hair value hierarchy: crown sheen + upward-facing ridges + open AO crests shift toward hair_light
+    crown = sstep(0.06, 0.41, v[:, 1])
+    up = np.clip(p["n"][:, 1] * 0.68 + 0.48, 0, 1)
+    ridge = sstep(0.56, 0.96, p["ao"])
+    rim_front = sstep(-0.08, 0.22, v[:, 2]) * 0.16 * up            # subtle lively sheen on forehead/temple fringe tips
+    lightness = np.clip((crown * up * (0.45 + 0.55 * ridge) + rim_front * ridge), 0, 1)
     paint(p, slot="hair", slot2="hair_light", mix=lightness * light, fam="hair")
     for c, r in ties:                                              # hair ties and beads: the scarf colour
         for s in (1, -1):
             near = np.linalg.norm(v - A(c[0] * s, c[1], c[2]), axis=1) < r
             paint(p, slot="accent", fam="wool", where=near)
-    bake_ao(p, dist=0.07, rays=Q(32, 24, 16), strength=0.60)       # the grooves between the forms
-    smooth_ao(p, 1)
     return fix_winding(p)
 
 
