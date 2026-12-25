@@ -6478,6 +6478,43 @@
     "handR"
    ]
   },
+  "npc_santa": {
+   "class": "prop_small",
+   "version": 1,
+   "contract": "1.4.0",
+   "title": "Jolly waving Santa Claus",
+   "file": "npc_santa.glb",
+   "bytes": 32540,
+   "gzip": 14005,
+   "sha256": "6d4f3372d8ed690ddaa4e608ebaea1fb1190673caa834c1e924f661201b9a291",
+   "tris": [
+    752,
+    358,
+    144
+   ],
+   "verts": [
+    596,
+    321,
+    134
+   ],
+   "lo": [
+    -0.4975,
+    0.0,
+    -0.2789
+   ],
+   "hi": [
+    0.4471,
+    1.2578,
+    0.38
+   ],
+   "sockets": [
+    "hold",
+    "top"
+   ],
+   "shapes": [],
+   "source": "art/props/npc_santa.py",
+   "source_hash": "a749ab99e8cacb4a"
+  },
   "pack_rucksack": {
    "class": "pack",
    "version": 1,
@@ -8671,10 +8708,10 @@
   }
  },
  "totals": {
-  "files": 124,
-  "bytes": 5773188,
-  "gzip": 2506586,
-  "tris_lod0": 153032,
+  "files": 125,
+  "bytes": 5805728,
+  "gzip": 2520591,
+  "tris_lod0": 153784,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656

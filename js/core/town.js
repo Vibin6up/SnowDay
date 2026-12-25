@@ -2333,10 +2333,19 @@
   function fadeGifts(s, which) {
     s.gifts.forEach((g) => { if (!g.gone && which(g)) { g.gone = true; if (g.landed) burst(s, g.x, 0.5, g.z, 9, 0.8, 0.7); s.mapGiftsOld = true; } });
   }
+  function disposeFlyer(obj) {
+    if (!obj) return;
+    obj.userData._kitDisposed = true;
+    if (obj.userData._kitSantaSleigh && SD.KitLandmarks && typeof SD.KitLandmarks.releaseObject === "function") {
+      SD.KitLandmarks.releaseObject(obj.userData._kitSantaSleigh);
+      obj.userData._kitSantaSleigh = null;
+    }
+    E.dispose(obj);
+  }
   function clearSantaAndGifts(s) {
-    if (s.santa && s.santa.obj.parent) E.dispose(s.santa.obj);
+    if (s.santa && s.santa.obj.parent) disposeFlyer(s.santa.obj);
     if (s.giftRig) E.dispose(s.giftRig.root);
-    if (s.sled) E.dispose(s.sled.obj);
+    if (s.sled) disposeFlyer(s.sled.obj);
     s.santa = s.giftRig = s.sled = null; s.gifts.length = 0; s.flySeed = 0;
     if (s.asking) {   // leaving town with the offer or its question open
       if (s.asking === "offer") $("confirm").hidden = true;
@@ -2346,7 +2355,33 @@
     }
   }
 
-  const makeSled = () => { const plane = !santaOn(); return { plane, obj: plane ? makeMailPlane() : typeof S.santaSleigh === "function" ? S.santaSleigh() : makeFallbackSleigh() }; };
+  const makeSled = () => {
+    const plane = !santaOn();
+    const obj = plane ? makeMailPlane() : typeof S.santaSleigh === "function" ? S.santaSleigh() : makeFallbackSleigh();
+    if (!plane && SD.Kit && SD.Kit.enabled && SD.KitLandmarks && typeof SD.KitLandmarks.buildSantaSleigh === "function") {
+      SD.KitLandmarks.buildSantaSleigh({ scale: 1.38 }).then((kitGrp) => {
+        if (!kitGrp) return;
+        if (obj.userData._kitDisposed) {
+          if (typeof SD.KitLandmarks.releaseObject === "function") SD.KitLandmarks.releaseObject(kitGrp);
+          return;
+        }
+        const host = obj.userData.bob || obj;
+        if (obj.userData.bob) {
+          if (host.children[0]) host.children[0].visible = false;
+          if (obj.userData.santaWaveArm) obj.userData.santaWaveArm.visible = false;
+        } else {
+          host.children.forEach((c) => {
+            if (!obj.userData.reindeerLegs || obj.userData.reindeerLegs.indexOf(c) < 0) c.visible = false;
+          });
+        }
+        kitGrp.position.set(0, 0.02, -0.05);
+        host.add(kitGrp);
+        obj.userData._kitSantaSleigh = kitGrp;
+        obj.userData.kitSantaHolder = kitGrp.userData && kitGrp.userData.santa ? kitGrp.userData.santa : null;
+      });
+    }
+    return { plane, obj };
+  };
   /* Building the sleigh and drawing the presents for the first time took a quarter of a second on a slow computer. While
      a visit is on its way this does one part every few frames: the box, the sleigh, then each mesh drawn once at size 0. */
   const WARM_PARTS = 5;
@@ -2364,7 +2399,7 @@
   function mountFlyby(s) {
     const x = santaRec(), plan = flybyPlan(x.fly.seed), t = x.p - x.fly.at;
     s.flySeed = x.fly.seed;
-    if (s.santa) { E.dispose(s.santa.obj); s.santa = null; }
+    if (s.santa) { disposeFlyer(s.santa.obj); s.santa = null; }
     s.gifts = s.gifts.filter((g) => g.key === "door");
     if (x.took !== x.fly.seed) plan.spots.forEach((p, k) => addGift(s, k, p, plan.drops[k]));
     if (t >= plan.dur) return;
@@ -2461,12 +2496,13 @@
       if (ud.prop) ud.prop.rotation.z += dt * (calm ? 4 : 22);
       if (!calm) {
         if (ud.santaWaveArm) { ud.santaWaveArm.rotation.z = 0.48 + Math.sin(t * 7.5) * 0.38; ud.santaWaveArm.rotation.x = 0.12 + Math.cos(t * 3.75) * 0.12; }
+        if (ud.kitSantaHolder) { ud.kitSantaHolder.rotation.z = Math.sin(t * 6.5) * 0.10; ud.kitSantaHolder.rotation.x = Math.cos(t * 3.25) * 0.05; }
         if (ud.bob) ud.bob.position.y = Math.sin(t * 3.8) * 0.06;
         sn.trailT += dt;
         if (sn.trailT >= 0.06) { sn.trailT = 0; emitSkySparkle(s, santaTmpPos.x - santaTmpTan.x * 2.2, santaTmpPos.y - 0.15, santaTmpPos.z - santaTmpTan.z * 2.2, 2); }
       }
       if (tt >= sn.tellAt && s.live() && !s.card) { sn.tellAt = Infinity; tellFlyby(s); }
-      if (u >= 1 || !x.fly) { E.dispose(sn.obj); s.santa = null; s.lookUp = false; }
+      if (u >= 1 || !x.fly) { disposeFlyer(sn.obj); s.santa = null; s.lookUp = false; }
     }
     if (!s.gifts.length) { if (s.giftRig) s.giftRig.root.visible = s.warm > 2 && s.warmT < 2; return; }
     const R = giftRig(s), p = s.kid.root.position; let falling = false;
