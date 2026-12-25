@@ -34,6 +34,7 @@ FAMILY_KIDS = [
     ("lanclover003", "Clover", ["owl", "tree", "cocoa"]),
     ("lanmilo00004", "Milo",   ["mitten", "fish", "gift"]),
 ]
+PIN_LABELS = {"gift": "shovel", "cocoa": "cup of cocoa"}
 
 def private_dir(path):
     os.makedirs(path, mode=0o700, exist_ok=True)
@@ -423,7 +424,7 @@ def print_summary(st):
         print(f"  Class code:           {FAMILY_CODE_SHOW}")
         print("  Picture-login cards:")
         for _, name, pins in FAMILY_KIDS:
-            print(f"    - {name:<7}  {' -> '.join(pins)}")
+            print(f"    - {name:<7}  {' -> '.join(PIN_LABELS.get(p, p) for p in pins)}")
         print()
         print(f"Note: if your PC firewall (e.g. ufw) is active, allow TCP {wp} and {rp} from your home LAN.")
         print("Stop with: python3 server/dev_lan.py down")
