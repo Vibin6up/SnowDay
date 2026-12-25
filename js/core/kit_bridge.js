@@ -999,8 +999,13 @@
       ".kit-incl-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;font-size:.95rem;font-weight:800;color:#1d2b4f;}" +
       ".kit-incl-badge{font-size:.74rem;font-weight:800;padding:3px 9px;border-radius:999px;background:#1f7a48;color:#fff;}" +
       ".kit-incl-row{display:flex;flex-wrap:wrap;gap:8px;}" +
-      ".kit-incl-btn{flex:1 1 130px;min-height:46px;padding:8px 12px;border-radius:14px;border:2px solid rgba(29,43,79,.18);background:#fff;color:#1d2b4f;font:700 .92rem/1.2 inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s ease,border-color .12s ease,background .12s ease;}" +
-      ".kit-incl-btn[aria-pressed='true']{background:#e6f6ee;border-color:#1f7a48;color:#145230;box-shadow:0 2px 0 rgba(31,122,72,.22);}" +
+      ".kit-incl-btn{position:relative;flex:1 1 130px;min-height:46px;padding:8px 12px;border-radius:14px;border:2px solid rgba(29,43,79,.18);background:#fff;color:#1d2b4f;font:700 .92rem/1.2 inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s ease,border-color .12s ease,background .12s ease;}" +
+      ".kit-incl-btn[aria-pressed='true']{background:#e6f6ee;border:2.5px solid #1f7a48;color:#145230;box-shadow:0 2px 0 rgba(31,122,72,.22);}" +
+      ".kit-incl-check{display:none;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:#1f7a48;color:#fff;font:800 .8rem/1 inherit;flex:none;margin-left:2px;}" +
+      ".kit-incl-btn[aria-pressed='true'] .kit-incl-check{display:inline-flex;}" +
+      "body.a11y-contrast .kit-incl-btn[aria-pressed='true'],body.a11y-colorblind .kit-incl-btn[aria-pressed='true']{border:3px solid #145230;outline:2px solid #145230;outline-offset:1px;}" +
+      "body.a11y-contrast .kit-incl-check,body.a11y-colorblind .kit-incl-check{background:#145230;color:#fff;border:1.5px solid #fff;}" +
+      "@media (forced-colors:active){.kit-incl-btn[aria-pressed='true']{border:3px solid ButtonText;outline:2px solid Highlight;}.kit-incl-check{border:1px solid ButtonText;}}" +
       ".kit-incl-btn:active{transform:scale(.97);}";
     (document.head || document.documentElement).appendChild(st);
   }
@@ -1020,8 +1025,8 @@
     sec.innerHTML =
       "<div class='kit-incl-head'><span>Mobility &amp; Hearing</span><span class='kit-incl-badge'>Always Free</span></div>" +
       "<div class='kit-incl-row'>" +
-      "<button type='button' class='kit-incl-btn' data-incl='wheelchair' aria-pressed='" + String(!!state.wheelchair) + "'><span aria-hidden='true'>♿</span><span>Wheelchair</span></button>" +
-      "<button type='button' class='kit-incl-btn' data-incl='hearingAid' aria-pressed='" + String(!!state.hearingAid) + "'><span aria-hidden='true'>🦻</span><span>Hearing Aids</span></button>" +
+      "<button type='button' class='kit-incl-btn' data-incl='wheelchair' aria-pressed='" + String(!!state.wheelchair) + "'><span aria-hidden='true'>♿</span><span>Wheelchair</span><span class='kit-incl-check' aria-hidden='true'" + (state.wheelchair ? "" : " hidden") + ">✓</span></button>" +
+      "<button type='button' class='kit-incl-btn' data-incl='hearingAid' aria-pressed='" + String(!!state.hearingAid) + "'><span aria-hidden='true'>🦻</span><span>Hearing Aids</span><span class='kit-incl-check' aria-hidden='true'" + (state.hearingAid ? "" : " hidden") + ">✓</span></button>" +
       "</div>";
     sec.querySelectorAll(".kit-incl-btn").forEach(function (btn) {
       btn.onclick = function () {
@@ -1031,6 +1036,8 @@
         patch[key] = next;
         var cur = Bridge.setInclusivity(patch);
         btn.setAttribute("aria-pressed", String(!!cur[key]));
+        var ck = btn.querySelector(".kit-incl-check");
+        if (ck) ck.hidden = !cur[key];
         if (SD.A && SD.A.sfx && SD.A.sfx.tap) SD.A.sfx.tap();
         if (SD.UI && SD.UI.toast) {
           SD.UI.toast(key === "wheelchair"

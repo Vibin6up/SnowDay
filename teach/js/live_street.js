@@ -22,13 +22,26 @@ export function layoutLabel(idx) {
   return found ? found[1] : `Layout ${clean + 1}`;
 }
 
+export const EVENT_ACTIONS = [
+  { act: "aurora", label: "Aurora", icon: "eye", ttl: 180 },
+  { act: "tree_lighting", label: "Tree Lighting", icon: "home", ttl: 90 },
+  { act: "goal_fireworks", label: "Fireworks", icon: "play", ttl: 120 },
+  { act: "lantern_walk", label: "Lantern Walk", icon: "people", ttl: 240 },
+  { act: "class_blizzard", label: "Class Blizzard", icon: "flake", ttl: 180 }
+];
+
 export const MOD_ACTIONS = [
   "eyes_up",
   "release",
   "quiet",
   "unquiet",
   "send_home",
-  "gather"
+  "gather",
+  "aurora",
+  "tree_lighting",
+  "goal_fireworks",
+  "lantern_walk",
+  "class_blizzard"
 ];
 
 const DEFAULT_TTL = {
@@ -37,7 +50,12 @@ const DEFAULT_TTL = {
   quiet: 300,
   unquiet: 0,
   send_home: 0,
-  gather: 60
+  gather: 60,
+  aurora: 180,
+  tree_lighting: 90,
+  goal_fireworks: 120,
+  lantern_walk: 240,
+  class_blizzard: 180
 };
 
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,32}$/;
@@ -357,7 +375,12 @@ export function LiveStreet({
         quiet: target === "all" ? "Quiet mode is on for the street." : "Quiet mode is on for that student.",
         unquiet: target === "all" ? "Quiet mode is off for the street." : "Quiet mode is off for that student.",
         gather: "Gather at the Neighborhood Tree sent.",
-        send_home: "Sent home."
+        send_home: "Sent home.",
+        aurora: "Aurora event started on the street!",
+        tree_lighting: "Tree Lighting started on the street!",
+        goal_fireworks: "Fireworks started on the street!",
+        lantern_walk: "Lantern Walk started on the street!",
+        class_blizzard: "Class Blizzard started on the street!"
       }[act];
       didIt(msg);
     } catch (e) {
@@ -527,6 +550,17 @@ export function LiveStreet({
           style=${TAP_TARGET_STYLE}
           onClick=${() => sendMod("gather", "all")}
         >Gather at Tree</${Button}>
+      </div>
+
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px" role="group" aria-label="Class events">
+        ${EVENT_ACTIONS.map((ev) => html`<${Button}
+          key=${ev.act}
+          kind=${ev.act === "class_blizzard" ? "main" : ""}
+          icon=${ev.icon}
+          disabled=${!canEdit || !isLive}
+          style=${TAP_TARGET_STYLE}
+          onClick=${() => sendMod(ev.act, "all", ev.ttl)}
+        >${ev.label}</${Button}>`)}
       </div>
 
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px">

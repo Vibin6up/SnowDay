@@ -79,6 +79,9 @@ function makeFakeDom() {
   const dock = new El("nav", "dock");
   const hud = new El("header", "hud");
   const soundBtn = new El("button", "soundBtn");
+  const townPins = new El("div");
+  townPins.className = "town-pins";
+  townPins.hidden = false;
   const yardSpotModal = new El("section", "yardSpotModal");
   yardSpotModal.hidden = true;
   const ysHead = new El("div"); ysHead.className = "ys-head";
@@ -88,7 +91,16 @@ function makeFakeDom() {
   body.appendChild(dock);
   body.appendChild(hud);
   body.appendChild(soundBtn);
+  body.appendChild(townPins);
   body.appendChild(yardSpotModal);
+  body.querySelectorAll = (sel) => {
+    const cls = sel.startsWith(".") ? sel.slice(1) : null;
+    const out = [];
+    for (const c of body.children) {
+      if (cls && (c.className.split(/\s+/).includes(cls) || c.classList.contains(cls))) out.push(c);
+    }
+    return out;
+  };
 
   const listeners = {};
   const doc = {
@@ -97,6 +109,7 @@ function makeFakeDom() {
     body,
     documentElement: body,
     getElementById: (id) => byId.get(id) || null,
+    querySelectorAll: (sel) => body.querySelectorAll(sel),
     createElement: (tag) => new El(tag),
     addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); }
   };
@@ -221,8 +234,11 @@ test("home_decorate.js is a classic script, inert on load, and meets >= 44px tou
   assert.match(SRC, /\.hd-tab\{[^}]*min-height:44px/);
   assert.match(SRC, /\.hd-orb\{[^}]*min-width:44px;min-height:44px/);
   assert.match(SRC, /\.hd-done\{[^}]*min-height:44px/);
-  assert.match(SRC, /\.hd-card\{[^}]*min-height:84px/);
+  assert.match(SRC, /\.hd-card\{[^}]*min-height:92px/);
+  assert.match(SRC, /\.hd-card-nm\{[^}]*white-space:normal/);
+  assert.doesNotMatch(SRC, /text-overflow:ellipsis/);
   assert.match(SRC, /\.hd-spot-btn\{[^}]*min-height:44px/);
+  assert.match(SRC, /body\.sd-hd-open \.town-pins/);
 
   const { HD, doc } = loadHomeDecorate({ kitEnabled: false });
   assert.equal(HD.isOpen(), false);
@@ -239,6 +255,8 @@ test("open/orbit/Escape/Done cleanly frames cabin, swaps controls, and restores 
   assert.equal(doc.getElementById("homeDecorateTray").hidden, false);
   assert.equal(doc.getElementById("dock").hidden, true);
   assert.equal(doc.getElementById("hud").hidden, true);
+  assert.equal(doc.body.classList.contains("sd-hd-open"), true, "body class hides stray left-edge pins during decorate");
+  assert.equal(doc.body.querySelectorAll(".town-pins")[0].hidden, true, ".town-pins hidden during decorate");
   assert.notEqual(win.SD.E.pointerHandler, origPtr, "pointerHandler swapped to orbit drag");
   assert.equal(updaters.length, 1);
   assert.ok(camCalls.length >= 1, "camera framed on open");
@@ -259,6 +277,8 @@ test("open/orbit/Escape/Done cleanly frames cabin, swaps controls, and restores 
   assert.equal(doc.getElementById("homeDecorateTray").hidden, true);
   assert.equal(doc.getElementById("dock").hidden, false);
   assert.equal(doc.getElementById("hud").hidden, false);
+  assert.equal(doc.body.classList.contains("sd-hd-open"), false, "body class removed cleanly on close");
+  assert.equal(doc.body.querySelectorAll(".town-pins")[0].hidden, false, ".town-pins restored cleanly on close");
   assert.equal(win.SD.E.pointerHandler, origPtr);
   assert.equal(updaters.length, 0);
   assert.equal(keyListeners.length, 0);
@@ -313,4 +333,15 @@ test("attach preserves #yardSpotModal contract while framing cabin and adding Fu
   modal.hidden = true;
   assert.equal(updaters[0](0.016), "done");
   assert.equal(modal.classList.contains("sd-hd-live"), false);
+});
+
+test("kit_bridge.js renders explicit active checkmark badges on Wheelchair and Hearing Aids buttons", () => {
+  const kbSrc = fs.readFileSync(path.join(ROOT, "js/core/kit_bridge.js"), "utf8");
+  assert.match(kbSrc, /kit-incl-check/);
+  assert.match(kbSrc, /data-incl='wheelchair' aria-pressed=.*>✓<\/span>/);
+  assert.match(kbSrc, /data-incl='hearingAid' aria-pressed=.*>✓<\/span>/);
+  assert.match(kbSrc, /a11y-contrast/);
+  assert.match(kbSrc, /a11y-colorblind/);
+  assert.match(kbSrc, /forced-colors:active/);
+  assert.match(kbSrc, /ck\.hidden = !cur\[key\]/);
 });

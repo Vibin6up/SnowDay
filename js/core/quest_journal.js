@@ -567,6 +567,39 @@ window.SD = window.SD || {};
     };
   }
 
+  /** Build a gentle lifetime keepsake stamp album view of all postcards (zero FOMO, zero grade/level text). */
+  function keepsakeAlbum(stateOrPlayer) {
+    const st = readState(stateOrPlayer);
+    let earnedCount = 0;
+    const stamps = CATALOG.map((c) => {
+      const count = clampInt(st.stamps[c.id] || 0, 0, MAX_STAMP_COUNT);
+      const earned = count > 0;
+      if (earned) earnedCount++;
+      const statusText = earned ? "Collected" : "Ready to explore";
+      return {
+        id: c.id,
+        title: c.title,
+        stampLabel: c.stampLabel,
+        icon: c.icon,
+        alt: c.alt,
+        cheer: c.cheer,
+        earned,
+        stampCount: count,
+        statusText,
+        ariaLabel: c.stampLabel + " (" + c.title + "): " + statusText + (count > 1 ? ", collected " + count + " times." : ".")
+      };
+    });
+    return {
+      title: "Keepsake Stamp Album",
+      subtitle: "Every stamp you collect stays right here.",
+      note: "Wander at your own pace — every postcard can be collected anytime.",
+      earnedCount,
+      totalCount: CATALOG.length,
+      totalStamps: st.totalStamps,
+      stamps
+    };
+  }
+
   SD.QuestJournal = {
     VERSION,
     CARDS_PER_DAY,
@@ -579,6 +612,7 @@ window.SD = window.SD || {};
     stampCount,
     todayStampCount,
     deckState,
+    keepsakeAlbum,
     serialize,
     hydrate,
     setPayoutHook

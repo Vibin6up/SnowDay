@@ -12,17 +12,19 @@ export const FEW_STUDENTS = 5;
 
 export const BUCKET_FILTERS = [
   { key: "all", label: "All" },
+  { key: "needs_me", label: "Needs Me Today" },
   { key: "reteach", label: "Needs Reteach" },
   { key: "enrichment", label: "Ready for Enrichment" },
   { key: "rushing", label: "Rushing Check-in" },
   { key: "growing", label: "Steady Growth" }
 ];
 
-const BUCKET_LABELS = Object.fromEntries(BUCKET_FILTERS.filter((b) => b.key !== "all").map((b) => [b.key, b.label]));
-const SAFE_BUCKET_LABELS = { all: "All", reteach: "Group A", enrichment: "Group B", rushing: "Group C", growing: "Group D" };
+const NEEDS_ME_BUCKETS = new Set(["reteach", "rushing"]);
+const BUCKET_LABELS = Object.fromEntries(BUCKET_FILTERS.filter((b) => b.key !== "all" && b.key !== "needs_me").map((b) => [b.key, b.label]));
+const SAFE_BUCKET_LABELS = { all: "All", needs_me: "Priority", reteach: "Group A", enrichment: "Group B", rushing: "Group C", growing: "Group D" };
 const VALID_BUCKET_KEYS = new Set(BUCKET_FILTERS.map((b) => b.key));
 const ACTION_TYPES = new Set(["focus", "review", "extra", "level_nudge"]);
-const bucketLabel = (key, safe) => (safe ? SAFE_BUCKET_LABELS[key] || "Group" : BUCKET_LABELS[key] || key);
+const bucketLabel = (key, safe) => (safe ? SAFE_BUCKET_LABELS[key] || "Group" : BUCKET_LABELS[key] || (key === "needs_me" ? "Needs Me Today" : key));
 
 const BUCKET_ICONS = {
   reteach: "alert",
@@ -40,7 +42,24 @@ export function normalizeBucketFilter(key) {
 export function filterBuckets(data, activeKey = "all") {
   const buckets = Array.isArray(data && data.buckets) ? data.buckets : [];
   const key = normalizeBucketFilter(activeKey);
-  return key === "all" ? buckets : buckets.filter((b) => b && b.bucket === key);
+  if (key === "all") return buckets;
+  if (key === "needs_me") return buckets.filter((b) => b && NEEDS_ME_BUCKETS.has(b.bucket));
+  return buckets.filter((b) => b && b.bucket === key);
+}
+
+/** Build a crisp plain-English action rationale explaining why to act on a bucket today (always safe for suppressed/projector views). */
+export function actionRationale(bucket, safe = false) {
+  if (!bucket || typeof bucket !== "object" || bucket.suppressed) {
+    return safe ? PROJECTOR_FEW_TEXT : "";
+  }
+  const byBucket = {
+    reteach: "Check in today with a brief small-group reteach before moving on.",
+    rushing: "Quick pacing check-in today helps slow down guesswork and build confidence.",
+    enrichment: "Ready for a stretch challenge while keeping core mastery strong.",
+    growing: "Making steady progress — keep current practice rhythm."
+  };
+  if (safe) return bucket.next_step || "";
+  return bucket.rationale || byBucket[bucket.bucket] || bucket.next_step || "";
 }
 
 /** Return flat roster rows matching the filter; always empty in projector-safe mode. */
@@ -329,18 +348,21 @@ export function Sparkline({ series, width = 120, height = 28, label = "14-day ac
   </svg>`;
 }
 
-/** Filter pills for the 4 differentiation buckets plus All. */
+/** Filter pills for the 4 differentiation buckets plus All and Needs Me Today. */
 export function BucketPills({ active = "all", counts = {}, safe = false, onSelect }) {
   const current = normalizeBucketFilter(active);
-  const totalKnown = Object.values(counts || {}).every((c) => c !== null && c !== undefined);
-  const total = totalKnown ? Object.values(counts || {}).reduce((acc, n) => acc + (Number(n) || 0), 0) : null;
+  const c = counts || {};
+  const totalKnown = Object.values(c).every((n) => n !== null && n !== undefined);
+  const total = totalKnown ? Object.values(c).reduce((acc, n) => acc + (Number(n) || 0), 0) : null;
+  const needsMeKnown = c.reteach !== null && c.reteach !== undefined && c.rushing !== null && c.rushing !== undefined;
+  const needsMeCount = needsMeKnown ? (Number(c.reteach) || 0) + (Number(c.rushing) || 0) : null;
   return html`<div class="row rp-diff-pills" role="group" aria-label="Filter differentiation buckets">
     ${BUCKET_FILTERS.map(({ key, label }) => {
-      const n = key === "all" ? total : counts ? counts[key] : null;
+      const n = key === "all" ? total : key === "needs_me" ? needsMeCount : c[key];
       const badge = n === null || n === undefined ? (safe ? "some" : "–") : String(n);
       const selected = current === key;
       const text = safe ? SAFE_BUCKET_LABELS[key] || label : label;
-      return html`<button key=${key} type="button" class=${"btn quiet rp-pill" + (selected ? " on" : "")} aria-pressed=${String(selected)} onClick=${() => onSelect && onSelect(key)}>
+      return html`<button key=${key} type="button" class=${"btn quiet rp-pill" + (selected ? " on" : "") + (key === "needs_me" ? " rp-pill-priority" : "")} style="min-height:44px" aria-pressed=${String(selected)} onClick=${() => onSelect && onSelect(key)}>
         ${text} <span class="rp-chip">${badge}</span>
       </button>`;
     })}
@@ -420,6 +442,7 @@ export function DifferentiationCard({ a, o, bucket: b, safe, levels, onFocus, on
       <${Sparkline} series=${b.trend} label=${`${shownLabel} 14-day first-try trend`} cls=${`b-${b.bucket}`} />
       <div>
         <p class="small"><b>Next step:</b> ${b.next_step}</p>
+        ${!safe && actionRationale(b, false) && html`<p class="small rp-diff-why"><b>Why act now:</b> ${actionRationale(b, false)}</p>`}
         ${b.rushed_pct !== null && b.bucket === "rushing" && html`<p class="small">${b.rushed_pct}% rushed across ${num(b.questions + b.rushed)} tries</p>`}
       </div>
     </div>

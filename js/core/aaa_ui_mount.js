@@ -17,6 +17,7 @@
     emoteWheel: null,
     journalEl: null,
     journalOpen: false,
+    journalTab: "today",
     journalIndex: 0,
     journalPrevFocus: null,
     journalKeyFn: null,
@@ -215,13 +216,36 @@
     const btn = $("journalBtn");
     if (!btn || !SD.QuestJournal) return;
     const st = loadJournalState();
-    const n = SD.QuestJournal.todayStampCount(null, st);
+    const n = SD.QuestJournal.todayStampCount(st, null);
     const total = SD.QuestJournal.CARDS_PER_DAY || 3;
     btn.setAttribute("aria-label", "Postcards (" + n + " of " + total + " stamped today)");
   }
 
+  function ensureJournalStyles() {
+    if (!doc || doc.getElementById("sdQJAlbumStyle")) return;
+    const st = doc.createElement("style");
+    st.id = "sdQJAlbumStyle";
+    st.textContent =
+      ".qj-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}" +
+      ".qj-tab{min-height:44px;min-width:44px;padding:8px 16px;border-radius:999px;border:2.5px solid rgba(29,43,79,.22);background:#fff;color:#1d2b4f;font:700 15px/1.1 var(--display,inherit);cursor:pointer;display:inline-flex;align-items:center;gap:6px;}" +
+      ".qj-tab[aria-selected='true']{background:#1d2b4f;color:#fff;border-color:#1d2b4f;box-shadow:0 3px 0 rgba(29,43,79,.25);}" +
+      ".qj-album{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;}" +
+      ".qj-tile{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:12px 10px;border-radius:16px;border:2.5px dashed rgba(29,43,79,.22);background:rgba(255,255,255,.72);color:#355182;box-sizing:border-box;min-height:118px;}" +
+      ".qj-tile.is-earned{border-style:solid;border-color:#b45309;background:linear-gradient(180deg,#fffbef 0%,#fef3c7 100%);color:#1d2b4f;box-shadow:0 3px 0 rgba(180,83,9,.22);}" +
+      ".qj-tile-ic{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:24px;line-height:1;background:#f1f6fd;border:2px solid rgba(29,43,79,.16);flex:none;}" +
+      ".qj-tile.is-earned .qj-tile-ic{background:#fff;border-color:#b45309;}" +
+      ".qj-tile-nm{font:700 13.5px/1.2 var(--display,inherit);color:inherit;margin:0;}" +
+      ".qj-tile-st{font:700 12px/1.1 var(--read,inherit);padding:3px 9px;border-radius:999px;background:#eef5fc;color:#355182;}" +
+      ".qj-tile.is-earned .qj-tile-st{background:#fde68a;color:#78350f;}" +
+      "#qjClose,#qjPrev,#qjNext{min-width:44px;min-height:44px;}" +
+      ".qj-postcard .qj-stamp{white-space:normal;text-align:center;line-height:1.15;}" +
+      "@media (max-width:520px){.qj-deck{grid-template-columns:1fr;}.qj-album{grid-template-columns:repeat(2,minmax(0,1fr));}}";
+    (doc.head || doc.documentElement).appendChild(st);
+  }
+
   function ensureJournalDom() {
     if (STATE.journalEl || !doc || !doc.body) return STATE.journalEl;
+    ensureJournalStyles();
     const sec = doc.createElement("section");
     sec.id = "journalModal";
     sec.className = "screen dim";
@@ -238,10 +262,15 @@
       '      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' +
       '    </button>' +
       '  </div>' +
+      '  <div class="qj-tabs" role="tablist" aria-label="Postcard views">' +
+      '    <button type="button" class="qj-tab" id="qjTabToday" role="tab" aria-selected="true" data-tab="today"><span aria-hidden="true">📮</span><span>Postcards</span></button>' +
+      '    <button type="button" class="qj-tab" id="qjTabAlbum" role="tab" aria-selected="false" data-tab="album"><span aria-hidden="true">★</span><span>Stamp Album</span></button>' +
+      '  </div>' +
       '  <div class="qj-summary" id="qjSummary" aria-live="polite"></div>' +
       '  <div class="qj-deck" id="qjDeck" role="region" aria-label="Today\'s postcard deck"></div>' +
+      '  <div class="qj-album" id="qjAlbum" role="region" aria-label="Keepsake stamp album" hidden></div>' +
       '  <div class="qj-foot">' +
-      '    <div class="qj-nav">' +
+      '    <div class="qj-nav" id="qjNav">' +
       '      <button type="button" class="btn white small" id="qjPrev" aria-label="Previous postcard">◀</button>' +
       '      <button type="button" class="btn white small" id="qjNext" aria-label="Next postcard">▶</button>' +
       '    </div>' +
@@ -255,9 +284,13 @@
     const closeBtn = $("qjClose");
     const prevBtn = $("qjPrev");
     const nextBtn = $("qjNext");
+    const tabToday = $("qjTabToday");
+    const tabAlbum = $("qjTabAlbum");
     if (closeBtn) closeBtn.onclick = () => closeJournal();
     if (prevBtn) prevBtn.onclick = () => stepJournal(-1);
     if (nextBtn) nextBtn.onclick = () => stepJournal(1);
+    if (tabToday) tabToday.onclick = () => setJournalTab("today");
+    if (tabAlbum) tabAlbum.onclick = () => setJournalTab("album");
     sec.addEventListener("click", (e) => { if (e && e.target === sec) closeJournal(); });
 
     STATE.journalKeyFn = (e) => {
@@ -265,16 +298,22 @@
       if (e.key === "Escape") {
         e.preventDefault();
         closeJournal();
-      } else if (e.key === "ArrowLeft") {
+      } else if (STATE.journalTab === "today" && e.key === "ArrowLeft") {
         e.preventDefault();
         stepJournal(-1);
-      } else if (e.key === "ArrowRight") {
+      } else if (STATE.journalTab === "today" && e.key === "ArrowRight") {
         e.preventDefault();
         stepJournal(1);
       }
     };
     if (root.addEventListener) root.addEventListener("keydown", STATE.journalKeyFn, true);
     return sec;
+  }
+
+  function setJournalTab(tab) {
+    STATE.journalTab = tab === "album" ? "album" : "today";
+    if (SD.A && SD.A.sfx && typeof SD.A.sfx.tap === "function") SD.A.sfx.tap();
+    renderJournal();
   }
 
   function stepJournal(delta) {
@@ -296,13 +335,47 @@
     const sec = ensureJournalDom();
     if (!sec || !SD.QuestJournal) return;
     const st = loadJournalState();
-    const deck = SD.QuestJournal.deckState(st, null, { activeIndex: STATE.journalIndex });
+    const isAlbum = STATE.journalTab === "album" && typeof SD.QuestJournal.keepsakeAlbum === "function";
 
+    const title = $("qjTitle");
     const sub = $("qjSub");
     const sum = $("qjSummary");
     const box = $("qjDeck");
+    const albumBox = $("qjAlbum");
+    const nav = $("qjNav");
     const foot = $("qjFootNote");
+    const tabToday = $("qjTabToday");
+    const tabAlbum = $("qjTabAlbum");
 
+    if (tabToday) tabToday.setAttribute("aria-selected", String(!isAlbum));
+    if (tabAlbum) tabAlbum.setAttribute("aria-selected", String(isAlbum));
+    if (box) box.hidden = isAlbum;
+    if (albumBox) albumBox.hidden = !isAlbum;
+    if (nav) nav.hidden = isAlbum;
+
+    if (isAlbum) {
+      const album = SD.QuestJournal.keepsakeAlbum(st);
+      if (title) title.textContent = album.title || "Keepsake Stamp Album";
+      if (sub) sub.textContent = album.subtitle || "";
+      if (sum) sum.textContent = album.earnedCount + " of " + album.totalCount + " stamps collected · Total keepsakes: " + album.totalStamps;
+      if (foot) foot.textContent = album.note || "";
+      if (!albumBox) return;
+      albumBox.innerHTML = album.stamps.map((s) => {
+        const cls = "qj-tile" + (s.earned ? " is-earned" : "");
+        const stTxt = s.earned ? (s.stampCount > 1 ? "★ ×" + s.stampCount : "★ Collected") : "Ready";
+        return (
+          '<article class="' + cls + '" role="article" aria-label="' + escHtml(s.ariaLabel) + '">' +
+          '  <span class="qj-tile-ic" aria-hidden="true">' + escHtml(s.icon) + '</span>' +
+          '  <h3 class="qj-tile-nm">' + escHtml(s.stampLabel) + '</h3>' +
+          '  <span class="qj-tile-st">' + escHtml(stTxt) + '</span>' +
+          '</article>'
+        );
+      }).join("");
+      return;
+    }
+
+    const deck = SD.QuestJournal.deckState(st, null, { activeIndex: STATE.journalIndex });
+    if (title) title.textContent = deck.title || "Winter Postcards";
     if (sub) sub.textContent = deck.subtitle || "";
     if (sum) sum.textContent = deck.summary + " · Total keepsake stamps: " + deck.totalStamps;
     if (foot) foot.textContent = deck.footerNote || "";
@@ -311,7 +384,7 @@
     box.innerHTML = deck.cards.map((c, idx) => {
       const cls = "qj-postcard" + (c.active ? " is-active" : "") + (c.stamped ? " is-stamped" : "");
       const badge = c.stamped ? "★ " + c.stampLabel : "Open to try";
-      const note = c.stamped ? c.celebration : "";
+      const note = c.stamped ? (c.cheer || c.celebration || "") : "";
       return (
         '<article class="' + cls + '" role="article" aria-label="' + escHtml(c.ariaLabel) + '" data-card="' + idx + '">' +
         '  <div class="qj-pc-top">' +
