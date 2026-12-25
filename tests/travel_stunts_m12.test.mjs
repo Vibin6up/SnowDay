@@ -152,14 +152,18 @@ function loadPetsEnv({ withFlightAssist = true } = {}) {
   return { win, SD: win.SD, Pets: win.SD.Pets };
 }
 
-test("index.html loads travel_stunts.js immediately after winter_world_events.js with zero pilot DOM side effects", () => {
+test("index.html loads travel_stunts.js after winter_world_events.js (and before home_decorate.js) with zero pilot DOM side effects", () => {
   const evTag = '<script src="js/core/winter_world_events.js"></script>';
   const tsTag = '<script src="js/core/travel_stunts.js"></script>';
+  const hdTag = '<script src="js/core/home_decorate.js"></script>';
   const idxEv = INDEX_HTML.indexOf(evTag);
   const idxTs = INDEX_HTML.indexOf(tsTag);
+  const idxHd = INDEX_HTML.indexOf(hdTag);
   assert.ok(idxEv > 0, "winter_world_events.js script tag present");
-  assert.ok(idxTs > idxEv, "travel_stunts.js loads right after winter_world_events.js");
-  assert.equal(INDEX_HTML.slice(idxEv + evTag.length, idxTs).trim(), "");
+  assert.ok(idxTs > idxEv, "travel_stunts.js loads after winter_world_events.js");
+  assert.ok(idxHd > idxTs, "travel_stunts.js loads before home_decorate.js");
+  const between = INDEX_HTML.slice(idxEv + evTag.length, idxTs).trim();
+  assert.ok(between === "" || between === '<script src="js/core/skill_badges.js"></script>', "only skill_badges.js may sit between winter_world_events.js and travel_stunts.js");
 
   const { FlightAssist, TravelStunts } = loadEnv();
   assert.equal(typeof FlightAssist.stepFlight, "function");
