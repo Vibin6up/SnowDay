@@ -27,21 +27,21 @@
     ponytail: "hair_puffs", buns: "hair_puffs", puffs: "hair_puffs", spacebuns: "hair_puffs",
     braids: "hair_braids", locs: "hair_braids", cornrows: "hair_braids"
   };
-  var EAR_HATS = { earmuffs: 1, headphones: 1, kitty_ears: 1 };
+  var EAR_HATS = { earmuffs: "ear_muffs", headphones: "ear_phones", kitty_ears: "ear_phones" };
   var JACKET_MAP = {
     puffer: "coat_puffer",
-    vest: "coat_puffer",
-    candy_coat: "coat_puffer",
+    vest: "coat_vest",
+    candy_coat: "coat_candy",
     sweater: "coat_sweater",
     snowflake_sweater: "coat_sweater",
     cape: "coat_cape",
-    star_cloak: "coat_cape",
-    aurora_cape: "coat_cape",
+    star_cloak: "coat_star_cloak",
+    aurora_cape: "coat_aurora_cape",
     parka: "coat_parka",
-    hoodie: "coat_parka",
+    hoodie: "coat_hoodie",
     santa_coat: "coat_santa",
     elf_tunic: "coat_elf",
-    gingerbread: "coat_parka",
+    gingerbread: "coat_gingerbread",
     sporty: "coat_varsity",
     block: "coat_varsity",
     varsity: "coat_varsity"
@@ -69,9 +69,9 @@
   var EYE_ITEMS = {
     glasses: "dev_glasses",
     shades: "dev_shades",
-    starglasses: "dev_glasses",
+    starglasses: "dev_starglasses",
     goggles: "dev_goggles",
-    monocle: "dev_glasses"
+    monocle: "dev_monocle"
   };
   var PACK_MAP = {
     classic: "pack_rucksack",
@@ -297,9 +297,9 @@
     } else if (hatName && hatName !== "none") {
       if (hatName === "beanie_muffs") {
         wear.head_top = pickAsset("hat_beanie", "hat_wool");
-        wear.ears = "ear_phones";
+        wear.ears = pickAsset("ear_muffs", "ear_phones");
       } else if (EAR_HATS[hatName]) {
-        wear.ears = "ear_phones";
+        wear.ears = pickAsset(EAR_HATS[hatName], "ear_phones");
       } else {
         wear.head_top = pickAsset(HAT_MAP[hatName] || "hat_wool", "hat_wool");
       }
@@ -353,6 +353,8 @@
         mainCol = "#2A7B52"; trimCol = "#D94448"; metalCol = "#F2C14E";
       } else if (jacketStyle === "gingerbread") {
         mainCol = "#A8693E"; trimCol = "#FFF0D8";
+      } else if (jacketStyle === "candy_coat") {
+        mainCol = "#D93A48"; trimCol = "#FFF3E4";
       } else if (jacketStyle === "star_cloak" || jacketStyle === "aurora_cape") {
         mainCol = "#2B468C"; trimCol = jacketStyle === "aurora_cape" ? "#5DF2B4" : "#FFC54D"; metalCol = "#F4BE3D";
       } else if (jacketStyle === "cape") {
@@ -380,7 +382,7 @@
       }
     }
 
-    if (faceItem === "starglasses") {
+    if (faceItem === "starglasses" || faceItem === "monocle") {
       metalCol = "#F4BE3D";
     } else if (faceItem === "shades" && metalCol === "#B8C4D6") {
       metalCol = "#2D3556";
@@ -418,6 +420,7 @@
   Bridge.bandForGrade = bandForGrade;
   Bridge.JACKET_MAP = JACKET_MAP;
   Bridge.HAT_MAP = HAT_MAP;
+  Bridge.EAR_HATS = EAR_HATS;
   Bridge.EYE_ITEMS = EYE_ITEMS;
   Bridge.PACK_MAP = PACK_MAP;
   Bridge.SUIT_HOOD_MAP = SUIT_HOOD_MAP;

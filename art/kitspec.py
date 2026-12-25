@@ -248,7 +248,7 @@ HOUSE_SPOTS = {       # socket: (x, y, z), the same in every home and every them
 HOUSE_SPOT_TOL = 0.02
 HOUSE_STEPS = ("cabin", "porch_lights", "big_porch", "star_roof", "two_storey", "castle_trim")      # D49, in ladder order
 HOUSE_ROOFS = ("plain", "star", "candy", "rainbow", "toadstool", "aurora", "icecrown", "woolhat")     # star comes with the Star Roof step; the six after it are bought (D99)
-HOUSE_THEMES = ("cat", "dog", "snowfort", "icecastle", "workshop", "aquarium")                        # D101
+HOUSE_THEMES = ("cat", "dog", "snowfort", "icecastle", "workshop", "aquarium", "gingerbread", "loglodge", "observatory", "treehouse")  # D101
 HOUSE_PARTS = dict(   # which module a set of owned steps asks for: SDKit.house() in art/viewer/homes.js is the reference reading
     body=dict(two_storey="home_body.s2", otherwise="home_body.s1"),
     porch=dict(big_porch="home_porch.big", porch_lights="home_porch.lit", otherwise="home_porch.stoop"),
