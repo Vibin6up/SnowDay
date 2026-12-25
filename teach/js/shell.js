@@ -13,11 +13,11 @@ const Help = lazy(() => withLooks(import("./help.js")).then((m) => m.Help));
 const ChildDay = lazy(() => withLooks(import("./family.js")).then((m) => m.ChildDay)), FamilyStart = lazy(() => import("./family.js").then((m) => m.FamilyStart));
 const ClassPage = lazy(() => import("./classpage.js").then((m) => m.ClassPage));
 
-// ---------- addresses: #/ , #/new , #/c/<class id>[/start|/settings|/setup|/reports] ----------
+// ---------- addresses: #/ , #/new , #/c/<class id>[/start|/settings|/setup|/reports|/street] ----------
 function route() {
   const [a, b, c] = location.hash.replace(/^#\/?/, "").split("/");
   if (a === "c" && b && c === "start") return { page: "start", cid: b };
-  return a === "c" && b ? { page: "class", cid: b, tab: /^(settings|setup|reports)$/.test(c) ? c : "students" } : { page: a === "new" ? "new" : "home" };
+  return a === "c" && b ? { page: "class", cid: b, tab: /^(settings|setup|reports|street)$/.test(c) ? c : "students" } : { page: a === "new" ? "new" : "home" };
 }
 const where = () => (/^#\/(tour|help)$/.test(location.hash) ? { page: location.hash.slice(2) } : route());
 export function Shell() {
