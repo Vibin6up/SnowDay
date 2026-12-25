@@ -1,0 +1,21 @@
+{
+  "name": "Snow Day",
+  "short_name": "Snow Day",
+  "description": "A cozy winter village for grades 1 to 5 math and reading practice.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1c5faf",
+  "background_color": "#e4effb",
+  "categories": ["education", "games", "kids"],
+  "icons": [
+    {
+      "src": "teach/img/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

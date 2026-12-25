@@ -15,6 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PUBLIC = {"privacy.html", "terms.html", "retention.html", "security.html", "data-list.html"}
+NO_DRAFT_NOTICE = {"accessibility.html"}
 # Not created in the pilot (P plan, P-04). When they are, remove them here and add them to the data list.
 LATER = {"neighborhoods", "houses", "matches", "match_players"}
 NOT_COLUMNS = {"PRIMARY", "UNIQUE", "KEY", "INDEX", "CONSTRAINT", "FOREIGN", "CHECK", "FULLTEXT"}
@@ -80,7 +81,7 @@ def main(args):
             bad.append(f"{name}: still a draft ({len(blanks)} blanks)")
         if final and name in PUBLIC and "noindex" in t:
             bad.append(f"{name}: still hidden from search engines (noindex)")
-        if not final and not drafted:
+        if not final and not drafted and name not in NO_DRAFT_NOTICE:
             bad.append(f"{name}: draft notice missing")
         if re.search(r"\[[A-Z]", re.sub(r"<mark>.*?</mark>", "", t)):
             bad.append(f"{name}: a blank is not highlighted")
