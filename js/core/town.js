@@ -3479,8 +3479,11 @@
       }
     }
   }
-  /** Rebuild custom Home porch & yard accents inside Town.porchAnchor. */
-  Town.refreshPorch = function (player) { if (st || front) buildPorch(st || front, player); };
+  /** Rebuild custom Home porch & yard accents inside Town.porchAnchor (and claimed neighborhood lot cabin when mounted). */
+  Town.refreshPorch = function (player) {
+    if (st || front) buildPorch(st || front, player);
+    if (st && st.nbhd && st.nbhd.myLot != null) refreshMineNeighborhoodCabin(st, player);
+  };
   /** The child's own door, wreath, lights, mat and porch for the house in the dress-up view (hub.js). null = that view is over. */
   let front = null;
   Town.homeFront = function (player) {
@@ -3625,6 +3628,7 @@
       jumpY: 0, jumpVy: 0, groundY: 0, coyote: 0, jumpBuf: 0, landSquash: 0, grounded: true, rampCd: 0,
       santa: null, gifts: [], giftRig: null, flySeed: 0, asking: null, santaWait: null, outside: 0, doorTell: 0, giftHold: 0, sayNext: null, askEnd: null, sled: null, warm: 0, warmT: 0, lookAuto: 0, giftSparkT: 0, mapGiftsOld: false,
       busy: false, intro: false, tour: false, walked: false, fakeT: null, snowAngel: null, squall: null, surface: "snow", lastFire: 0, lastJingle: 0, lastJinglePat: null,
+      liveEvents: { aurora: null, treeLighting: null, fireworks: null, lanternWalk: null }, fwPts: null, fwV: null, fwI: 0, fallbackAurora: null, lanternAnchorsAdded: false,
       live() { return st === s && !s.cine && !s.busy && $("townMap").hidden; }
     };
     const lub = $("lookUpBtn");
@@ -3816,6 +3820,10 @@
     if (s.fakeT) clearInterval(s.fakeT);
     remotes.forEach((r) => unmountRemote(r));
     dropCapKit(s);
+    if (STATIC && STATIC.lightPoolMat) {
+      STATIC.lightPoolMat.color.setHex(0xffffff);
+    }
+    s.liveEvents = null; s.fwPts = null; s.fwV = null; s.fallbackAurora = null;
     if (s.porchAudio) { try { s.porchAudio.dispose(); } catch (e) { SD.Diag.caught("porch audio", e); } s.porchAudio = null; }
     s.teacherMod = null;
     if (STATIC.root.parent) STATIC.root.parent.remove(STATIC.root);
@@ -4553,10 +4561,14 @@
 
     // door, twilight-reactive light pools, per-portal rings & status badges, pins, marker
     s.door.rotation.y += (s.doorGoal - s.door.rotation.y) * Math.min(1, dt * 4);
+    updateLiveEvents(s, dt, t);
     if (STATIC && STATIC.lightPoolMat) {
       const nf = (E.nightFactor && E.nightFactor.value) || 0;
-      STATIC.lightPoolMat.opacity = 0.02 + 0.74 * nf * (0.4 + 0.6 * nf) + (E.reduceMotion ? 0 : 0.025 * Math.sin(t * 7.2) * nf);
-      STATIC.lightPool.visible = !(E.lite && nf <= 0);   // Fastest: by day the pools are a fiftieth of their light, and are not drawn (F-14)
+      const lw = s.liveEvents && s.liveEvents.lanternWalk && s.liveEvents.lanternWalk.active;
+      const baseOp = 0.02 + 0.74 * nf * (0.4 + 0.6 * nf) + (E.reduceMotion ? 0 : 0.025 * Math.sin(t * 7.2) * nf);
+      STATIC.lightPoolMat.opacity = lw ? Math.max(baseOp, 0.58 + (E.reduceMotion ? 0 : 0.06 * Math.sin(t * 4.5))) : baseOp;
+      STATIC.lightPoolMat.color.setHex(lw ? 0xffd27a : 0xffffff);
+      STATIC.lightPool.visible = lw || !(E.lite && nf <= 0);   // Fastest: by day the pools are a fiftieth of their light, and are not drawn (F-14)
     }
     const nfT = (E.nightFactor && E.nightFactor.value) || 0; for (let i = 0; i < pathMats.length; i++) pathMats[i].color.copy(PATH_DAY).lerp(PATH_NIGHT, nfT);
     s.feet.material.color.setRGB(1 - 0.62 * nfT, 1 - 0.56 * nfT, 1 - 0.36 * nfT);   // unlit prints darken with the snow
@@ -5220,6 +5232,251 @@
   };
   /** Attach a live moderation controller (SD.TeacherMod) so porch audio & events respect Eyes Up / Ghost Mode. */
   Town.setTeacherMod = function (ctrl) { if (st) st.teacherMod = ctrl || null; return !!ctrl; };
+  const NBHD_TREE_POS = { x: SQUARE.x + 6.0, z: SQUARE.z - 19.0 };
+  const FW_PALETTE = [0xffd94a, 0xff5a7a, 0x4de0ff, 0x5ce68a, 0xb47cff, 0xfff6d6];
+  const fwColTmp = new T3.Color();
+
+  function ensureFireworkPool(s) {
+    if (!s || !s.dyn) return null;
+    if (s.fwPts) return s.fwPts;
+    const NF = 180;
+    const pos = new Float32Array(NF * 3), sa = new Float32Array(NF * 2), col = new Float32Array(NF * 3);
+    const geo = new T3.BufferGeometry();
+    geo.setAttribute("position", new T3.BufferAttribute(pos, 3));
+    geo.setAttribute("sa", new T3.BufferAttribute(sa, 2));
+    geo.setAttribute("col", new T3.BufferAttribute(col, 3));
+    const pts = new T3.Points(geo, new T3.ShaderMaterial({
+      uniforms: { uScale: E.uPointScale },
+      transparent: true,
+      depthWrite: false,
+      blending: T3.NormalBlending,
+      vertexShader: "uniform float uScale; attribute vec2 sa; attribute vec3 col; varying float vA; varying vec3 vC; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = sa.x * uScale / max(0.1, -mv.z); vA = sa.y; vC = col; }",
+      fragmentShader: "varying float vA; varying vec3 vC; void main(){ vec2 d = abs(gl_PointCoord - 0.5) * 2.0; float r = length(d); float star = max(0.0, 1.0 - (d.x + d.y) * 1.35 - min(d.x, d.y) * 4.2); float core = smoothstep(0.55, 0.02, r); float halo = smoothstep(1.0, 0.25, r) * 0.45; float a = clamp(core + star * 0.95 + halo, 0.0, 1.0) * vA; if (a < 0.02) discard; gl_FragColor = vec4(mix(vC, vec3(1.0), core * 0.35), a); }"
+    }));
+    pts.frustumCulled = false;
+    pts.renderOrder = 6;
+    pts.visible = false;
+    s.fwPts = pts;
+    s.fwV = [];
+    for (let i = 0; i < NF; i++) s.fwV.push({ life: 0, max: 1, vx: 0, vy: 0, vz: 0, grav: 3.4, size: 0.9 });
+    s.fwI = 0;
+    s.dyn.add(pts);
+    return pts;
+  }
+
+  function launchFireworkBurst(s, cx, cy, cz, count, paletteOverride) {
+    const pts = ensureFireworkPool(s);
+    if (!pts || !s.fwV) return;
+    const calm = !!(E.reduceMotion || (SD.save && SD.save.settings && SD.save.settings.calmMode));
+    const n = calm ? Math.max(10, Math.floor((count || 32) * 0.45)) : (count || 36);
+    const pa = pts.geometry.attributes.position, ca = pts.geometry.attributes.col, sa = pts.geometry.attributes.sa;
+    const pal = Array.isArray(paletteOverride) && paletteOverride.length ? paletteOverride : FW_PALETTE;
+    const baseHex = pal[Math.floor(Math.random() * pal.length)];
+    const altHex = pal[(pal.indexOf(baseHex) + 1 + Math.floor(Math.random() * Math.max(1, pal.length - 1))) % pal.length];
+    for (let i = 0; i < n; i++) {
+      const k = s.fwI = (s.fwI + 1) % s.fwV.length;
+      const v = s.fwV[k];
+      const theta = (i / n) * Math.PI * 2 + U.rand(-0.1, 0.1);
+      const elev = ((i % 5) - 2) * 0.34 + U.rand(-0.14, 0.14);
+      const ring = (i % 3 === 0) ? 1.15 : 0.72 + (i % 2) * 0.25;
+      const spd = (calm ? U.rand(3.0, 5.2) : U.rand(6.8, 11.4)) * ring;
+      v.life = v.max = calm ? U.rand(1.6, 2.2) : U.rand(1.6, 2.5);
+      v.vx = Math.cos(theta) * Math.cos(elev) * spd;
+      v.vy = Math.sin(elev) * spd + (calm ? 0.5 : 1.4);
+      v.vz = Math.sin(theta) * Math.cos(elev) * spd;
+      v.grav = calm ? 0.9 : 2.3;
+      v.size = calm ? U.rand(0.65, 1.0) : U.rand(0.75, 1.25);
+      pa.setXYZ(k, cx + Math.cos(theta) * 0.6, cy + Math.sin(elev) * 0.5, cz + Math.sin(theta) * 0.6);
+      sa.setXY(k, v.size, 1.0);
+      fwColTmp.setHex(i % 2 === 0 ? baseHex : altHex);
+      ca.setXYZ(k, fwColTmp.r, fwColTmp.g, fwColTmp.b);
+    }
+    pa.needsUpdate = true; ca.needsUpdate = true; sa.needsUpdate = true;
+    pts.visible = true;
+    if (SD.WinterVFX && typeof SD.WinterVFX.burstStars === "function") {
+      try { SD.WinterVFX.burstStars(cx, cy, cz, calm ? 6 : 16); } catch (e) { /* optional */ }
+    }
+  }
+
+  function emitTreeSparkles(s, tx, ty, tz, count) {
+    const pts = ensureFireworkPool(s);
+    if (!pts || !s.fwV) return;
+    const pa = pts.geometry.attributes.position, ca = pts.geometry.attributes.col, sa = pts.geometry.attributes.sa;
+    const n = count || 24;
+    for (let i = 0; i < n; i++) {
+      const k = s.fwI = (s.fwI + 1) % s.fwV.length;
+      const v = s.fwV[k];
+      const f = i / n;
+      const ang = f * Math.PI * 6 + U.rand(-0.25, 0.25);
+      const h = 1.8 + f * 6.8;
+      const rad = 2.75 * (1 - f * 0.72) + U.rand(-0.2, 0.35);
+      v.life = v.max = U.rand(1.1, 1.9);
+      v.vx = Math.cos(ang) * U.rand(0.4, 1.3);
+      v.vy = U.rand(0.6, 1.8);
+      v.vz = Math.sin(ang) * U.rand(0.4, 1.3);
+      v.grav = 0.35;
+      v.size = U.rand(0.55, 0.95);
+      pa.setXYZ(k, tx + Math.cos(ang) * rad, ty + h, tz + Math.sin(ang) * rad);
+      sa.setXY(k, v.size, 1.0);
+      fwColTmp.setHex(i % 3 === 0 ? 0xfff6cc : 0xffd24d);
+      ca.setXYZ(k, fwColTmp.r, fwColTmp.g, fwColTmp.b);
+    }
+    pa.needsUpdate = true; ca.needsUpdate = true; sa.needsUpdate = true;
+    pts.visible = true;
+  }
+
+  function emitLanternGlow(s, count) {
+    const pts = ensureFireworkPool(s);
+    if (!pts || !s.fwV || !s.kid) return;
+    const kp = s.kid.root.position;
+    const pa = pts.geometry.attributes.position, ca = pts.geometry.attributes.col, sa = pts.geometry.attributes.sa;
+    let emitted = 0;
+    for (let i = 0; i < LAMPS.length && emitted < (count || 10); i++) {
+      const l = LAMPS[i];
+      if (Math.hypot(l[0] - kp.x, l[1] - kp.z) > 65) continue;
+      const k = s.fwI = (s.fwI + 1) % s.fwV.length;
+      const v = s.fwV[k];
+      v.life = v.max = U.rand(1.6, 2.8);
+      v.vx = U.rand(-0.22, 0.22); v.vy = U.rand(0.45, 1.05); v.vz = U.rand(-0.22, 0.22);
+      v.grav = -0.05; v.size = U.rand(0.65, 1.05);
+      pa.setXYZ(k, l[0] + U.rand(-0.6, 0.6), groundHeight(l[0], l[1]) + 3.1 + U.rand(-0.3, 0.4), l[1] + U.rand(-0.6, 0.6));
+      sa.setXY(k, v.size, 0.92);
+      fwColTmp.setHex(0xffc95c).lerp(trailColB.setHex(0xfff4c2), Math.random());
+      ca.setXYZ(k, fwColTmp.r, fwColTmp.g, fwColTmp.b);
+      emitted++;
+    }
+    if (emitted > 0) {
+      pa.needsUpdate = true; ca.needsUpdate = true; sa.needsUpdate = true;
+      pts.visible = true;
+    }
+  }
+
+  function ensureFallbackAurora(s) {
+    if (!s || !s.dyn) return null;
+    if (s.fallbackAurora) { s.fallbackAurora.visible = true; return s.fallbackAurora; }
+    const g = new T3.Group();
+    g.name = "sdFallbackAurora";
+    const cols = [0x2ee8a6, 0x3ecfff, 0x9b6eff];
+    const tex = E.canvasTex(256, 64, (c) => {
+      const grd = c.createLinearGradient(0, 64, 0, 0);
+      grd.addColorStop(0, "rgba(255,255,255,0)");
+      grd.addColorStop(0.28, "rgba(255,255,255,0.85)");
+      grd.addColorStop(0.65, "rgba(255,255,255,0.45)");
+      grd.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = grd;
+      c.fillRect(0, 0, 256, 64);
+      const mask = c.createLinearGradient(0, 0, 256, 0);
+      mask.addColorStop(0, "rgba(0,0,0,1)");
+      mask.addColorStop(0.14, "rgba(0,0,0,0)");
+      mask.addColorStop(0.86, "rgba(0,0,0,0)");
+      mask.addColorStop(1, "rgba(0,0,0,1)");
+      c.globalCompositeOperation = "destination-out";
+      c.fillStyle = mask;
+      c.fillRect(0, 0, 256, 64);
+    });
+    for (let i = 0; i < 3; i++) {
+      const geo = new T3.PlaneGeometry(180, 22, 24, 1);
+      const pos = geo.attributes.position;
+      for (let vi = 0; vi < pos.count; vi++) {
+        const vx = pos.getX(vi);
+        pos.setZ(vi, Math.sin(vx * 0.045 + i * 1.4) * 14);
+        pos.setY(vi, pos.getY(vi) + Math.cos(vx * 0.032 + i) * 4.5);
+      }
+      const mat = new T3.MeshBasicMaterial({ map: tex, color: cols[i], transparent: true, opacity: 0.42 - i * 0.08, side: T3.DoubleSide, blending: T3.AdditiveBlending, depthWrite: false, fog: false });
+      const m = new T3.Mesh(geo, mat);
+      m.position.set(i * 14 - 8, 25 + i * 6, 98 + i * 16);
+      m.renderOrder = -1;
+      g.add(m);
+    }
+    s.dyn.add(g);
+    s.fallbackAurora = g;
+    return g;
+  }
+
+  function updateLiveEvents(s, dt, t) {
+    if (!s || !s.liveEvents) return;
+    const ev = s.liveEvents;
+    const calm = !!(E.reduceMotion || (SD.save && SD.save.settings && SD.save.settings.calmMode));
+    const tx = s.nbhd && s.nbhd.tree ? s.nbhd.tree.group.position.x : NBHD_TREE_POS.x;
+    const tz = s.nbhd && s.nbhd.tree ? s.nbhd.tree.group.position.z : NBHD_TREE_POS.z;
+    const ty = groundHeight(tx, tz);
+
+    if (ev.aurora && ev.aurora.active) {
+      ev.aurora.t += dt;
+      if (s.fallbackAurora && s.fallbackAurora.visible && !calm) {
+        s.fallbackAurora.children.forEach((m, i) => { m.position.y = 25 + i * 6 + Math.sin(t * 0.7 + i * 1.3) * 1.8; });
+      }
+      if (ev.aurora.t >= ev.aurora.dur) {
+        ev.aurora.active = false;
+        if (s.fallbackAurora) s.fallbackAurora.visible = false;
+      }
+    }
+
+    if (ev.treeLighting && ev.treeLighting.active) {
+      ev.treeLighting.t += dt;
+      ev.treeLighting.sparkT -= dt;
+      if (s.nbhd && s.nbhd.tree && s.nbhd.tree.star && !calm) {
+        const sc = 1.0 + 0.16 * Math.abs(Math.sin(t * 6.5));
+        s.nbhd.tree.star.scale.setScalar(sc);
+      }
+      if (!calm && ev.treeLighting.sparkT <= 0) {
+        ev.treeLighting.sparkT = 0.22;
+        const ang = t * 4.2;
+        const h = 2.0 + ((ev.treeLighting.t * 2.4) % 6.4);
+        const rad = 2.6 * (1 - (h - 2.0) / 8.5);
+        emitSkySparkle(s, tx + Math.cos(ang) * rad, ty + h, tz + Math.sin(ang) * rad, 5);
+      }
+      if (ev.treeLighting.t >= ev.treeLighting.dur) {
+        ev.treeLighting.active = false;
+        if (s.nbhd && s.nbhd.tree && s.nbhd.tree.star) s.nbhd.tree.star.scale.setScalar(1);
+      }
+    }
+
+    if (ev.fireworks && ev.fireworks.active) {
+      ev.fireworks.t += dt;
+      ev.fireworks.nextBurst -= dt;
+      if (ev.fireworks.nextBurst <= 0) {
+        ev.fireworks.nextBurst = calm ? 2.2 : 1.05;
+        const bx = SQUARE.x + U.rand(-16, 18);
+        const by = U.rand(9.5, 14.5);
+        const bz = SQUARE.z + U.rand(6, 26);
+        launchFireworkBurst(s, bx, by, bz, calm ? 16 : 34);
+        if (A.sfx && A.sfx.sparkle && Math.random() < 0.45) try { A.sfx.sparkle(); } catch (e) {}
+      }
+      if (ev.fireworks.t >= ev.fireworks.dur) ev.fireworks.active = false;
+    }
+
+    if (ev.lanternWalk && ev.lanternWalk.active) {
+      ev.lanternWalk.t += dt;
+      ev.lanternWalk.sparkT -= dt;
+      if (!calm && ev.lanternWalk.sparkT <= 0) {
+        ev.lanternWalk.sparkT = 0.35;
+        emitLanternGlow(s, 6);
+      }
+      if (ev.lanternWalk.t >= ev.lanternWalk.dur) ev.lanternWalk.active = false;
+    }
+
+    if (s.fwPts && s.fwV) {
+      const pa = s.fwPts.geometry.attributes.position, sa = s.fwPts.geometry.attributes.sa;
+      let any = false;
+      for (let i = 0; i < s.fwV.length; i++) {
+        const v = s.fwV[i];
+        if (v.life <= 0) { sa.setXY(i, 0, 0); continue; }
+        v.life -= dt;
+        if (v.life <= 0) { sa.setXY(i, 0, 0); continue; }
+        any = true;
+        v.vy -= v.grav * dt;
+        v.vx *= Math.max(0.85, 1 - dt * 0.9);
+        v.vz *= Math.max(0.85, 1 - dt * 0.9);
+        pa.setXYZ(i, pa.getX(i) + v.vx * dt, Math.max(0.15, pa.getY(i) + v.vy * dt), pa.getZ(i) + v.vz * dt);
+        const k = Math.max(0, v.life / v.max);
+        sa.setXY(i, v.size * (0.45 + 0.55 * k), k);
+      }
+      if (any) { pa.needsUpdate = true; sa.needsUpdate = true; }
+      s.fwPts.visible = any;
+    }
+  }
+
   /** Apply a signed 0x8B street or moderation event via SD.TeacherMod / SD.StreetEvents (no coin payout client-side). */
   Town.applyLiveEvent = function (ev, serverNowS) {
     const s = st; if (!s || !ev) return false;
@@ -5227,17 +5484,106 @@
       try { const r = s.teacherMod.handleEvent(ev); if (r && r.handled) return true; } catch (e) { SD.Diag.caught("teacher mod", e); }
     }
     const SE = SD.StreetEvents;
-    if (!SE) return false;
     const nowS = serverNowS != null ? serverNowS : (Date.now() / 1000);
-    const kind = ev.kind || (SE.KIND_NAMES && SE.KIND_NAMES[ev.k]);
+    const kind = ev.kind || (SE && SE.KIND_NAMES && SE.KIND_NAMES[ev.k]);
+    if (!kind) return false;
+    if (!s.liveEvents) s.liveEvents = { aurora: null, treeLighting: null, fireworks: null, lanternWalk: null };
+    const tx = s.nbhd && s.nbhd.tree ? s.nbhd.tree.group.position.x : NBHD_TREE_POS.x;
+    const tz = s.nbhd && s.nbhd.tree ? s.nbhd.tree.group.position.z : NBHD_TREE_POS.z;
+    const ty = groundHeight(tx, tz);
+
     if (kind === "flyby" && SD.save.player) { return startFlyby({ seed: ev.seed, ago: Math.max(0, nowS - (ev.t0 || nowS)) }); }
     if (kind === "squall") { if (!s.squall) startSquall(s); return true; }
-    if (kind === "aurora") { if (E.env) E.env("night"); SD.UI && SD.UI.toast && SD.UI.toast("Look up — the aurora is glowing!"); return true; }
-    if (kind === "lantern_walk") { SD.UI && SD.UI.toast && SD.UI.toast("Lantern walk is glowing along the lane!"); return true; }
-    if (kind === "group_snowman") { SD.UI && SD.UI.toast && SD.UI.toast("Neighbors are gathering at the snowman yard!"); return true; }
-    if (kind === "tree_lighting") { if (s.nbhd) Town.setNeighborhoodTree(ev.arg != null ? ev.arg : (s.nbhd.treeGoal || 20), s.nbhd.treeGoal || 20); SD.UI && SD.UI.toast && SD.UI.toast("The Neighborhood Tree is glowing bright!"); return true; }
-    if (kind === "goal_fireworks") { SD.UI && SD.UI.toast && SD.UI.toast("Hooray for our neighborhood goal!"); return true; }
+    if (kind === "aurora") {
+      if (E.cycleTimeOfDay) E.cycleTimeOfDay(false);
+      if (E.env) E.env("twilight");
+      if (SD.WeatherDirector) {
+        try {
+          if (typeof SD.WeatherDirector.setTimeOfDay === "function") SD.WeatherDirector.setTimeOfDay("twilight");
+          if (typeof SD.WeatherDirector.setMood === "function") SD.WeatherDirector.setMood("aurora_twilight", 0.15);
+        } catch (e) { /* optional */ }
+      }
+      let usedVfx = false;
+      if (SD.WinterVFX && typeof SD.WinterVFX.setMood === "function") {
+        try {
+          const stats = typeof SD.WinterVFX.getStats === "function" ? SD.WinterVFX.getStats() : null;
+          if ((!stats || !stats.mounted) && typeof SD.WinterVFX.mount === "function" && E.world) {
+            SD.WinterVFX.mount(E.world, { mood: "aurora", instantMood: true });
+          }
+          SD.WinterVFX.setMood("aurora", { instant: true });
+          usedVfx = !(stats && stats.lite) && !E.lite;
+        } catch (e) { /* fallback below */ }
+      }
+      // Complement WinterVFX northern dome with a soft southern-horizon aurora curtain so aurora reads vividly facing south from spawn too.
+      ensureFallbackAurora(s);
+      s.liveEvents.aurora = { active: true, t: 0, dur: Math.max(10, Number(ev.dur) || 180), via: usedVfx ? "WinterVFX" : "fallback" };
+      if (A.sfx) { if (A.sfx.sparkle) try { A.sfx.sparkle(); } catch (e) {} else if (A.sfx.chime) try { A.sfx.chime(); } catch (e) {} }
+      SD.UI && SD.UI.toast && SD.UI.toast("Look up — the aurora is glowing!");
+      return true;
+    }
+    if (kind === "lantern_walk") {
+      s.liveEvents.lanternWalk = { active: true, t: 0, dur: Math.max(12, Number(ev.dur) || 240), sparkT: 0 };
+      if (!s.lanternAnchorsAdded && SD.WinterVFX && typeof SD.WinterVFX.addGlowAnchor === "function") {
+        s.lanternAnchorsAdded = true;
+        for (let i = 0; i < LAMPS.length; i++) {
+          const l = LAMPS[i];
+          try { SD.WinterVFX.addGlowAnchor(l[0], groundHeight(l[0], l[1]) + 3.15, l[1], 2.2, 0xffc85c); } catch (e) { /* optional */ }
+        }
+      }
+      emitLanternGlow(s, 12);
+      if (A.sfx && A.sfx.chime) try { A.sfx.chime(); } catch (e) {}
+      SD.UI && SD.UI.toast && SD.UI.toast("Lantern walk is glowing along the lane!");
+      return true;
+    }
+    if (kind === "group_snowman") {
+      SD.UI && SD.UI.toast && SD.UI.toast("Neighbors are gathering at the snowman yard!");
+      return true;
+    }
+    if (kind === "tree_lighting") {
+      const goal = (s.nbhd && s.nbhd.treeGoal) || 20;
+      const lit = ev.arg != null ? ev.arg : goal;
+      if (s.nbhd) Town.setNeighborhoodTree(lit, goal);
+      for (let tier = 0; tier < 5; tier++) {
+        const ang = tier * 1.25;
+        const rad = 2.4 * (1 - tier * 0.16);
+        emitSkySparkle(s, tx + Math.cos(ang) * rad, ty + 2.2 + tier * 1.5, tz + Math.sin(ang) * rad, 8);
+      }
+      emitTreeSparkles(s, tx, ty, tz, 26);
+      if (SD.WinterVFX && typeof SD.WinterVFX.burstStars === "function") {
+        try { SD.WinterVFX.burstStars(tx, ty + 6.8, tz, 24); } catch (e) { /* optional */ }
+      }
+      s.liveEvents.treeLighting = { active: true, t: 0, dur: 4.5, sparkT: 0.15 };
+      if (A.sfx) {
+        if (A.sfx.chime) try { A.sfx.chime(); } catch (e) {}
+        if (A.sfx.sparkle) try { A.sfx.sparkle(); } catch (e) {}
+      }
+      SD.UI && SD.UI.toast && SD.UI.toast("The Neighborhood Tree is glowing bright!");
+      return true;
+    }
+    if (kind === "goal_fireworks") {
+      launchFireworkBurst(s, SQUARE.x + 11.5, ty + 11.2, SQUARE.z + 10, 36, [0xffd94a, 0xff5a7a]);
+      launchFireworkBurst(s, SQUARE.x - 10.5, ty + 12.0, SQUARE.z + 16, 36, [0x4de0ff, 0xb47cff]);
+      launchFireworkBurst(s, SQUARE.x + 1.5, ty + 13.0, SQUARE.z + 22, 34, [0x5ce68a, 0xffd94a]);
+      s.liveEvents.fireworks = { active: true, t: 0, dur: Math.min(30, Math.max(8, Number(ev.dur) || 18)), nextBurst: 1.0 };
+      if (A.sfx) {
+        if (A.sfx.cheer) try { A.sfx.cheer(); } catch (e) {}
+        if (A.sfx.sparkle) try { A.sfx.sparkle(); } catch (e) {}
+      }
+      SD.UI && SD.UI.toast && SD.UI.toast("Hooray for our neighborhood goal!");
+      return true;
+    }
     return false;
+  };
+  Town.liveEventState = function () {
+    const ev = st && st.liveEvents;
+    if (!ev) return { aurora: false, treeLighting: false, fireworks: false, lanternWalk: false };
+    return {
+      aurora: !!(ev.aurora && ev.aurora.active),
+      auroraVia: ev.aurora ? ev.aurora.via : null,
+      treeLighting: !!(ev.treeLighting && ev.treeLighting.active),
+      fireworks: !!(ev.fireworks && ev.fireworks.active),
+      lanternWalk: !!(ev.lanternWalk && ev.lanternWalk.active)
+    };
   };
   Town.setStreetLayout = function (layoutIdx) {
     const L = SD.TownLayouts;
@@ -5258,8 +5604,18 @@
   };
   Town.updateRemote = function (id, x, z, facing, emote) {
     const r = remotes.get(id); if (!r) return;
-    r.tx = x; r.tz = z; if (facing != null) r.tf = facing; if (emote) r.emote = emote;
-    if (!r.placed) { r.placed = true; r.x = x; r.z = z; r.f = r.tf; if (r.kid) r.kid.place(x, z, r.f); if (r.far) r.far.place(x, z, r.f); }
+    if (x != null && z != null) { r.tx = x; r.tz = z; }
+    if (facing != null) r.tf = facing;
+    if (emote) r.emote = emote;
+    if (!r.placed && x != null && z != null) {
+      r.placed = true; r.x = x; r.z = z; r.f = r.tf;
+      if (r.kid) r.kid.place(x, z, r.f);
+      if (r.far) r.far.place(x, z, r.f);
+    }
+  };
+  Town.remoteState = function (id) {
+    const r = remotes.get(id); if (!r) return null;
+    return { id: r.id, x: r.x, z: r.z, f: r.f, emote: r.emote, lastEmote: r.lastEmote || null, hop: r.hop || 0 };
   };
   Town.removeRemote = function (id) { const r = remotes.get(id); if (!r) return; unmountRemote(r); remotes.delete(id); };
   Town.remoteIds = () => Array.from(remotes.keys());
@@ -5302,15 +5658,36 @@
     if (typeof val === "string" && /^#[0-9a-fA-F]{6}$/.test(val)) return parseInt(val.slice(1), 16);
     return fallback;
   }
-  function buildOccupiedCabin(lot, house) {
+  const MINE_DOOR_COLS = { classic: 0x2f8a57, holly: 0xb82938, gold: 0xdf9f28, starry: 0x243e80, candy: 0xd93a48 };
+  const MINE_WREATH_COLS = { classic: 0x2f7d4d, berry: 0x24644a, gold: 0xffe270, snowflake: 0x82bde8, lights: 0x2f7d4d };
+  const MINE_MAILBOX_COLS = { classic: 0x3a82d4, snowman: 0xe6f2ff, cocoa: 0xc83040, rocket: 0x7a4ff0 };
+
+  function resolveCabinPorch(house, player) {
+    if (!house || !house.is_mine) return (house && house.porch) || null;
+    const raw = (player && player.porch) || (SD.save && SD.save.player && SD.save.player.porch) || (house && house.porch) || {};
+    return SD.save && typeof SD.save.normPorch === "function" ? SD.save.normPorch(raw) : Object.assign({}, raw);
+  }
+
+  function buildOccupiedCabin(lot, house, player) {
     const g = new T3.Group();
     const gy = groundHeight(lot.x, lot.z);
     g.position.set(lot.x, gy, lot.z);
     g.rotation.y = lot.ry;
     const look = (house && house.look) || {};
+    const isMine = !!(house && house.is_mine);
+    const porch = resolveCabinPorch(house, player);
+    const doorStyle = (isMine && porch && porch.door) || "classic";
+    const wreathStyle = (isMine && porch && porch.wreath) || "classic";
+    const lightsStyle = (isMine && porch && porch.lights) || (porch && porch.lights === true ? "warm" : null);
+    const lanternStyle = (isMine && porch && porch.lantern) || "classic";
+    const mailboxStyle = (isMine && porch && porch.mailbox) || "classic";
+    const iciclesStyle = (isMine && porch && porch.icicles) || "none";
     const wallCol = parseHexColor(look.colour, 0x4e8cd9);
     const roofCol = look.roof === "candy" ? 0xc94f5d : look.roof === "aurora" ? 0x2f5f7a : look.roof === "star" ? 0x324268 : 0x5d4536;
     const shutterCol = look.colour === "#3c9a68" ? 0x8f3f3a : 0x2f7d52;
+    const doorCol = isMine ? (MINE_DOOR_COLS[doorStyle] || 0x2f8a57) : 0xb33f3f;
+    const wreathCol = isMine ? (MINE_WREATH_COLS[wreathStyle] || 0x2f7d4d) : 0x2f7d4d;
+    const mbCol = isMine ? (MINE_MAILBOX_COLS[mailboxStyle] || 0x3a82d4) : 0xd93a48;
     const parts = [
       // Stone plinth & timber cabin walls (uniform 10x5 lot footprint, front +Z)
       { g: box(7.0, 0.42, 4.4), c: 0x8a95a8, p: [0, 0.21, -0.3] },
@@ -5340,9 +5717,9 @@
       { g: cyl(0.11, 0.11, 2.22, 6), c: 0x6f4b2f, p: [2.05, 1.25, 3.45] },
       { g: box(4.8, 0.18, 2.1), c: roofCol, p: [0, 2.38, 2.62], r: [0.16, 0, 0] },
       { g: box(4.9, 0.18, 2.15), c: 0xf4f8ff, p: [0, 2.52, 2.64], r: [0.16, 0, 0] },
-      // Front door (+Z) with wreath
-      { g: box(1.22, 2.02, 0.16), c: house && house.is_mine ? 0x2f8a57 : 0xb33f3f, p: [0, 1.26, 1.72] },
-      { g: new T3.TorusGeometry(0.28, 0.08, 6, 12), c: 0x2f7d4d, p: [0, 1.68, 1.84] },
+      // Front door (+Z) with wreath (reflects player.porch on is_mine lot)
+      { g: box(1.22, 2.02, 0.16), c: doorCol, p: [0, 1.26, 1.72] },
+      { g: new T3.TorusGeometry(0.28, 0.08, 6, 12), c: wreathCol, p: [0, 1.68, 1.84] },
       // Window shutters + sills
       { g: box(0.24, 1.0, 0.14), c: shutterCol, p: [-2.68, 1.98, 1.72] },
       { g: box(0.24, 1.0, 0.14), c: shutterCol, p: [-1.34, 1.98, 1.72] },
@@ -5357,10 +5734,43 @@
       { g: ball(0.43, 7, 5), c: 0xf4f8ff, p: [3.35, 0.68, 2.25], s: [1.0, 0.45, 0.9] },
       // Mailbox
       { g: cyl(0.06, 0.06, 1.0, 5), c: 0x5f3d24, p: [2.4, 0.5, 4.55] },
-      { g: box(0.38, 0.26, 0.52), c: 0xd93a48, p: [2.4, 1.05, 4.55] }
+      { g: box(0.38, 0.26, 0.52), c: mbCol, p: [2.4, 1.05, 4.55] }
     ];
+    if (isMine && doorStyle === "candy") {
+      parts.push({ g: box(0.22, 1.88, 0.18), c: 0xfff8f5, p: [-0.26, 1.26, 1.72] }, { g: box(0.22, 1.88, 0.18), c: 0xfff8f5, p: [0.26, 1.26, 1.72] });
+    }
     const shell = E.mesh(E.merge(parts), VM());
     g.add(shell);
+    // Porch lights, flanking lanterns, and icicles (always visible, including over Kit shell)
+    const porchGlow = [];
+    if (lightsStyle && PORCH_LIGHT_COLS[lightsStyle]) {
+      const pal = PORCH_LIGHT_COLS[lightsStyle];
+      for (let li = 0; li < 9; li++) {
+        const lx = -2.1 + li * 0.525;
+        const sag = Math.sin((li / 8) * Math.PI) * 0.08;
+        porchGlow.push({ g: new T3.OctahedronGeometry(0.095, 0), c: pal[li % pal.length], p: [lx, 2.18 - sag, 3.68] });
+      }
+    }
+    if (isMine) {
+      const lc = LANTERN_COLS[lanternStyle] || LANTERN_COLS.classic;
+      [-0.95, 0.95].forEach((lx) => {
+        porchGlow.push({ g: box(0.2, 0.28, 0.2), c: lc[2], c2: lc[3], p: [lx, 1.88, 1.88] });
+      });
+      if (iciclesStyle === "ice" || iciclesStyle === "rainbow") {
+        const rCols = [0xff4d6d, 0xff9e3d, 0xffe64d, 0x52e07c, 0x45c4ff, 0xa270ff];
+        for (let ii = 0; ii < 9; ii++) {
+          const ix = -2.0 + ii * 0.5;
+          const ic = iciclesStyle === "rainbow" ? rCols[ii % rCols.length] : 0xb6e4ff;
+          porchGlow.push({ g: cone(0.048, 0.28, 5), c: ic, p: [ix, 2.04, 3.64], r: [Math.PI, 0, 0] });
+        }
+      }
+    }
+    if (porchGlow.length) {
+      const porchMesh = E.mesh(E.merge(porchGlow), GLOW());
+      porchMesh.name = "sdCabinPorchLights";
+      g.add(porchMesh);
+    }
+    g.userData.porchApplied = isMine ? { door: doorStyle, wreath: wreathStyle, lights: lightsStyle, lantern: lanternStyle, icicles: iciclesStyle, mailbox: mailboxStyle } : null;
     // Warm glowing front windows with cross mullions
     const winMat = new T3.MeshBasicMaterial({ color: 0xffe494 });
     const mulMat = new T3.MeshBasicMaterial({ color: 0xf5efe2 });
@@ -5459,8 +5869,8 @@
     return g;
   }
   function buildNeighborhoodTree(lights, goal) {
-    // Positioned cleanly on the north-east neighborhood green so Town Square's central tree stays iconic and uncrowded.
-    const tx = SQUARE.x + 12.0, tz = SQUARE.z - 16.5;
+    // Positioned cleanly on the open north-east snow green with an unobstructed sightline from spawn view (clear of foreground pine at 16.2,-15.6).
+    const tx = NBHD_TREE_POS.x, tz = NBHD_TREE_POS.z;
     const g = new T3.Group();
     g.position.set(tx, groundHeight(tx, tz), tz);
     // Layered evergreen pine with tucked natural snow tufts + soft drift dome base (matches town's pine silhouette).
@@ -5533,6 +5943,46 @@
     if (STATIC && STATIC.pilotNeighbors) STATIC.pilotNeighbors.visible = true;
     if (s && s.player) refreshMap(s);
   }
+  function refreshMineNeighborhoodCabin(s, player) {
+    const n = s && s.nbhd;
+    if (!n || n.myLot == null || !n.root) return false;
+    const L = SD.TownLayouts;
+    const entry = n.byLot && n.byLot[n.myLot];
+    if (!L || !entry || !entry.occupied || !entry.house || !entry.house.is_mine) return false;
+    const old = n.myCabin;
+    if (old) {
+      if (old.kitRefs) {
+        for (let i = 0; i < old.kitRefs.length; i++) {
+          const kg = old.kitRefs[i];
+          if (kg && kg.parent) kg.parent.remove(kg);
+        }
+        old.kitRefs.length = 0;
+      }
+      if (old.nameSp) {
+        const ti = n.tags.indexOf(old.nameSp);
+        if (ti >= 0) n.tags.splice(ti, 1);
+        try { disposeTag(old.nameSp); } catch (e) {}
+      }
+      if (old.noteSp) {
+        const ni = n.tags.indexOf(old.noteSp);
+        if (ni >= 0) n.tags.splice(ni, 1);
+        for (let k = n.noteSprites.length - 1; k >= 0; k--) {
+          if (n.noteSprites[k] && n.noteSprites[k].sp === old.noteSp) n.noteSprites.splice(k, 1);
+        }
+        try { disposeTag(old.noteSp); } catch (e) {}
+      }
+      if (old.group && old.group.parent) { try { E.dispose(old.group); } catch (e) {} }
+    }
+    const geom = L.getLot(n.layoutIdx, n.myLot);
+    const rebuilt = buildOccupiedCabin(geom, entry.house, player || s.player);
+    n.root.add(rebuilt.group);
+    n.myCabin = rebuilt;
+    n.myPorchApplied = rebuilt.group.userData.porchApplied || null;
+    if (rebuilt.nameSp) n.tags.push(rebuilt.nameSp);
+    if (rebuilt.kitRefs) n.kitGroups.push(rebuilt.kitRefs);
+    if (rebuilt.noteSp) { n.tags.push(rebuilt.noteSp); n.noteSprites.push({ sp: rebuilt.noteSp, y0: rebuilt.baseNoteY, ph: n.myLot * 0.9 }); }
+    return true;
+  }
   /** Render all 10 neighborhood house lots + Shared Neighborhood Tree when neighborhoods !== "off" or ?rt=loop. */
   Town.mountNeighborhood = function (lots, houses, opts) {
     const s = st, L = SD.TownLayouts;
@@ -5540,12 +5990,13 @@
     unmountNeighborhood(s);
     if (STATIC && STATIC.pilotNeighbors) STATIC.pilotNeighbors.visible = false;
     const o = opts || {};
+    const curPlayer = o.player || s.player || (SD.save && SD.save.player) || null;
     const layoutIdx = L.normalizeLayoutIdx(o.layoutIdx || 0);
     const layout = L.getLayout(layoutIdx);
     const root = new T3.Group();
     root.name = "sdNeighborhood";
     const tags = [], noteSprites = [], kitGroups = [];
-    let cabins = 0, freePlots = 0;
+    let cabins = 0, freePlots = 0, myLot = null, myCabin = null, myPorchApplied = null;
     const byLot = {};
     const src = Array.isArray(lots) && lots.length ? lots : (Array.isArray(houses) ? houses : []);
     for (let i = 0; i < src.length; i++) {
@@ -5559,11 +6010,16 @@
       const entry = byLot[lotNo];
       const occ = !!(entry && entry.occupied && entry.house);
       if (occ) {
-        const c = buildOccupiedCabin(geom, entry.house);
+        const c = buildOccupiedCabin(geom, entry.house, curPlayer);
         root.add(c.group);
         tags.push(c.nameSp);
         if (c.kitRefs) kitGroups.push(c.kitRefs);
         if (c.noteSp) { tags.push(c.noteSp); noteSprites.push({ sp: c.noteSp, y0: c.baseNoteY, ph: lotNo * 0.9 }); }
+        if (entry.house.is_mine) {
+          myLot = lotNo;
+          myCabin = c;
+          myPorchApplied = c.group.userData.porchApplied || null;
+        }
         cabins++;
       } else {
         const fp = buildFreePlot(geom);
@@ -5575,7 +6031,7 @@
     const tree = buildNeighborhoodTree(o.treeLights || 0, o.treeGoal || 20);
     root.add(tree.group);
     s.dyn.add(root);
-    s.nbhd = { root, tags, noteSprites, kitGroups, tree, layoutIdx, cabins, freePlots, treeLights: tree.lights, treeGoal: tree.goal, byLot };
+    s.nbhd = { root, tags, noteSprites, kitGroups, tree, layoutIdx, cabins, freePlots, treeLights: tree.lights, treeGoal: tree.goal, byLot, myLot, myCabin, myPorchApplied };
     if (s.player) refreshMap(s);
     return true;
   };
@@ -5598,8 +6054,18 @@
   };
   Town.neighborhoodState = function () {
     const n = st && st.nbhd;
-    if (!n) return { mounted: false, cabins: 0, freePlots: 0, treeLights: 0, treeGoal: 0 };
-    return { mounted: true, layoutIdx: n.layoutIdx, cabins: n.cabins, freePlots: n.freePlots, treeLights: n.treeLights, treeGoal: n.treeGoal };
+    if (!n) return { mounted: false, cabins: 0, freePlots: 0, treeLights: 0, treeGoal: 0, treePos: { x: NBHD_TREE_POS.x, z: NBHD_TREE_POS.z }, myLot: null, myPorchApplied: null };
+    return {
+      mounted: true,
+      layoutIdx: n.layoutIdx,
+      cabins: n.cabins,
+      freePlots: n.freePlots,
+      treeLights: n.treeLights,
+      treeGoal: n.treeGoal,
+      treePos: { x: n.tree.group.position.x, z: n.tree.group.position.z },
+      myLot: n.myLot != null ? n.myLot : null,
+      myPorchApplied: n.myPorchApplied || null
+    };
   };
 
   function dropCapKit(s) {
@@ -5678,14 +6144,20 @@
         if (d > 12) K.place(gx, gz, r.tf);
         else if (d > 0.15) { K.speed = U.clamp(d / 0.3, 2.2, 9.5); if (!K.goal) K.goal = { x: gx, z: gz, r: NOOP }; else { K.goal.x = gx; K.goal.z = gz; } }
         else if (!K.goal) K.faceTo(r.tf);
-        if (r.emote) { if (typeof K.emote === "function") K.emote(r.emote); else K.react(/^(cheer|hop|wave|oops|sad)$/.test(r.emote) ? r.emote : "wave"); r.emote = null; }
+        if (r.emote) { r.lastEmote = r.emote; if (typeof K.emote === "function") K.emote(r.emote); else K.react(/^(cheer|hop|wave|oops|sad)$/.test(r.emote) ? r.emote : "wave"); r.emote = null; }
         K.update(dt); r.x = K.root.position.x; r.z = K.root.position.z; r.f = K.facing;
         K.root.position.y = groundHeight(r.x, r.z);
       } else {
         if (d > 12) { r.x = gx; r.z = gz; } else { const k = Math.min(1, dt * 5); r.x += dx * k; r.z += dz * k; }
         if (d > 0.15) r.f += angDiff(Math.atan2(dx, dz), r.f) * Math.min(1, dt * 8); else r.f += angDiff(r.tf, r.f) * Math.min(1, dt * 8);
         r.mv += ((d > 0.15 ? 1 : 0) - r.mv) * Math.min(1, dt * 8);
-        if (r.emote) { r.hop = 0.5; r.emote = null; } if (r.hop > 0) r.hop -= dt;
+        if (r.emote) {
+          r.lastEmote = r.emote;
+          r.hop = 0.55;
+          if (!E.reduceMotion) emitSkySparkle(s, r.x, groundHeight(r.x, r.z) + 2.1, r.z, 5);
+          r.emote = null;
+        }
+        if (r.hop > 0) r.hop -= dt;
         const ry = groundHeight(r.x, r.z), hopY = r.hop > 0 ? Math.sin((0.5 - r.hop) / 0.5 * Math.PI) * 0.5 : 0;
         if (r.capH) {
           C.updateCapsuleTransform(r.capH, r.x, ry, r.z, r.f, E.reduceMotion ? 0 : r.mv, hopY, t);

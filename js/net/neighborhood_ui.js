@@ -295,12 +295,16 @@
       savedMode: savedMode,
       flag: String(o.flag || "off"),
       mpSnowball: readMpSnowballFlag(o),
+      player: o.player || (SD.save && SD.save.player) || null,
       street: null,
       streets: [],
       peopleById: {},
       nearest: null,
       drawerOpen: null, // null | "switcher" | "porch" | "doors"
       activeSession: null,
+      pendingLaunch: null,
+      treeBonus: Math.max(0, Math.floor(Number(o.treeBonus) || 0)),
+      celebratedStreets: {},
       tree: null,
       promptKey: "",
       pillKey: ""
@@ -373,9 +377,30 @@
       if (state.drawerOpen === "switcher") renderSwitcherModal();
     }
 
+    function currentPlayer() {
+      return (SD.save && SD.save.player) || state.player || null;
+    }
+
+    function applyPlayerPorchToMine(street) {
+      if (!street || !Array.isArray(street.lots)) return;
+      var pl = currentPlayer();
+      if (!pl || !pl.porch) return;
+      var norm = (SD.save && typeof SD.save.normPorch === "function")
+        ? SD.save.normPorch(pl.porch)
+        : Object.assign({}, pl.porch);
+      for (var i = 0; i < street.lots.length; i++) {
+        var e = street.lots[i];
+        if (e && e.occupied && e.house && e.house.is_mine) {
+          e.house.porch = Object.assign({}, e.house.porch || {}, norm);
+        }
+      }
+    }
+
     function applyStreetToTown(street) {
       if (!street || !town) return;
       var layoutIdx = street.layout_idx || 0;
+      var pl = currentPlayer();
+      applyPlayerPorchToMine(street);
       if (typeof town.setStreetLayout === "function") town.setStreetLayout(layoutIdx);
       if (typeof town.mountNeighborhood === "function") {
         town.mountNeighborhood(street.lots || [], street.lots || [], {
@@ -383,6 +408,7 @@
           treeLights: street.tree_lights || 0,
           treeGoal: street.tree_goal || 20,
           readOnly: state.savedMode,
+          player: pl,
           onLotTap: function (lotNo, lotEntry) {
             if (!lotEntry || !lotEntry.occupied) doClaimLot(lotNo);
             else openPorch(lotNo);
@@ -594,9 +620,56 @@
         SD.UI.toast(res.ok ? ("Lot " + (lotNo + 1) + " is yours!") : (res.message || "Could not claim this lot."));
       }
       if (res.ok && state.street && town && typeof town.refreshPorch === "function") {
-        if (SD.save && SD.save.player) town.refreshPorch(SD.save.player);
+        var pl = currentPlayer();
+        if (pl) town.refreshPorch(pl);
       }
       return res;
+    }
+
+    function advanceTreeProgress(delta) {
+      if (!state.mounted || !state.street) {
+        return { lights: 0, goal: 0, reachedGoal: false, celebrated: false };
+      }
+      var step = Math.max(1, Math.floor(Number(delta) || 1));
+      var goal = Math.max(1, Math.floor(Number(state.street.tree_goal) || 20));
+      var prev = Math.max(0, Math.floor(Number(state.street.tree_lights) || 0));
+      var next = Math.min(goal, prev + step);
+      state.street.tree_lights = next;
+      state.street.tree_goal = goal;
+      if (api && Array.isArray(api.streets)) {
+        for (var i = 0; i < api.streets.length; i++) {
+          if (String(api.streets[i].id) === String(state.street.neighborhood_id)) {
+            api.streets[i].tree_lights = next;
+            break;
+          }
+        }
+      }
+      if (town && typeof town.setNeighborhoodTree === "function") {
+        town.setNeighborhoodTree(next, goal);
+      }
+      if (SD.StreetEvents && typeof SD.StreetEvents.createNeighborhoodTree === "function") {
+        var resCount = Math.max(3, Math.min(10, state.street.occupied_lots || 3));
+        state.tree = SD.StreetEvents.createNeighborhoodTree({
+          residentCount: resCount,
+          lights: next
+        });
+      }
+      syncPill();
+      if (state.drawerOpen === "switcher") renderSwitcherModal();
+      var sid = String(state.street.neighborhood_id || 0);
+      var reachedGoal = next >= goal;
+      var celebrated = false;
+      if (reachedGoal && !state.celebratedStreets[sid]) {
+        state.celebratedStreets[sid] = true;
+        celebrated = true;
+        if (town && typeof town.applyLiveEvent === "function") {
+          town.applyLiveEvent({ kind: "tree_lighting", arg: next });
+          town.applyLiveEvent({ kind: "goal_fireworks", arg: next });
+        }
+      } else if (SD.UI && typeof SD.UI.toast === "function") {
+        SD.UI.toast("🎄 Neighborhood Tree: " + next + "/" + goal + " lights!");
+      }
+      return { lights: next, goal: goal, reachedGoal: reachedGoal, celebrated: celebrated };
     }
 
     async function switchStreet(nid) {
@@ -668,36 +741,84 @@
       return transport === "ws" || transport === "loop";
     }
 
+    function gatherDoorPlayers(d) {
+      if (d && Array.isArray(d.players) && d.players.length) return d.players.slice();
+      if (live && typeof live.getRemotes === "function") {
+        var rem = live.getRemotes() || [];
+        var list = [];
+        for (var i = 0; i < rem.length && list.length < 3; i++) {
+          var r = rem[i];
+          if (!r || r.invisible || r.vis === 1) continue;
+          var nm = (r.uid && state.peopleById[String(r.uid)]) || r.name || LOOP_NAMES[i % LOOP_NAMES.length];
+          list.push({ slot: r.slot, id: "rt-" + r.slot, name: nm, calmMode: false });
+        }
+        if (list.length) return list;
+      }
+      if (state.loop) {
+        return [
+          { slot: 1, id: "rt-1", name: "Maple", calmMode: false },
+          { slot: 2, id: "rt-2", name: "Pine", calmMode: false }
+        ];
+      }
+      return [];
+    }
+
     function openSnowballDoors(doorOpts) {
       var d = doorOpts || {};
       var AD = SD.ArenaDoors;
       if (!AD || typeof AD.mount !== "function") {
-        if (typeof d.onStart === "function") d.onStart("solo", { solo: true, mode: "coop" });
+        var fallbackRes = { solo: true, mode: "coop", autoSteered: false, notice: "" };
+        if (typeof d.onStart === "function") d.onStart("solo", fallbackRes, { session: null, mode: "coop", res: fallbackRes, solo: true, players: [] });
         return null;
       }
       var bd = openModalBackdrop("Snowball Arena");
       if (!bd) return null;
       state.drawerOpen = "doors";
       var localCalm = !!(SD.save && SD.save.settings && SD.save.settings.calmMode);
+      var doorPlayers = gatherDoorPlayers(d);
       doorsCtrl = AD.mount(bd, {
         flag: readMpSnowballFlag({ loop: state.loop, mpSnowball: state.mpSnowball }),
         live: live,
         calmMode: localCalm,
-        players: d.players || (state.loop ? [{ slot: 1, calmMode: false }, { slot: 2, calmMode: false }] : []),
+        players: doorPlayers,
         reduceMotion: detectReduceMotion(SD),
         onClose: function () { closeModal(); if (typeof d.onClose === "function") d.onClose(); },
         onSelect: function (selMode, res) {
           closeModal();
+          var session = null;
           if (!res.solo && SD.Session && typeof SD.Session.create === "function" && live) {
             try {
               if (state.activeSession && typeof state.activeSession.destroy === "function") state.activeSession.destroy();
-              state.activeSession = SD.Session.create({ live: live, mode: selMode, calmMode: localCalm });
-            } catch (e) { /* solo fallback */ }
+              session = SD.Session.create({ live: live, mode: selMode, calmMode: localCalm });
+              if (typeof session.sendLobby === "function") {
+                session.sendLobby(selMode === "coop" ? "COOP" : "JOIN");
+              }
+              state.activeSession = session;
+            } catch (e) { session = null; }
           }
-          if (typeof d.onStart === "function") d.onStart(selMode, res);
+          var launch = {
+            session: session,
+            mode: selMode,
+            res: res,
+            solo: !session || !!res.solo,
+            autoSteered: !!res.autoSteered,
+            notice: res.notice || "",
+            players: doorPlayers
+          };
+          state.pendingLaunch = launch;
+          if (typeof d.onStart === "function") d.onStart(selMode, res, launch);
         }
       });
       return doorsCtrl;
+    }
+
+    function takeSnowballLaunch() {
+      var launch = state.pendingLaunch;
+      state.pendingLaunch = null;
+      if (launch && launch.session && state.activeSession === launch.session) {
+        state.activeSession = null;
+      }
+      return launch;
     }
 
     async function loadInitial() {
@@ -717,15 +838,31 @@
         if (SD.Houses.loadStreet) await SD.Houses.loadStreet(1, { saved: true, readOnly: true });
         syncPill();
       }
+      if (!state.mounted) return;
+      if (state.treeBonus > 0 && state.street) {
+        var goal = Math.max(1, Math.floor(Number(state.street.tree_goal) || 20));
+        state.street.tree_lights = Math.min(goal, (state.street.tree_lights || 0) + state.treeBonus);
+        if (town && typeof town.setNeighborhoodTree === "function") {
+          town.setNeighborhoodTree(state.street.tree_lights, goal);
+        }
+        syncPill();
+      }
+      if (typeof o.onReady === "function") {
+        try { o.onReady(active); } catch (e) { /* ignore */ }
+      }
     }
 
-    function teardown() {
+    function teardown(tOpts) {
       closeModal();
       state.mounted = false;
-      if (state.activeSession && typeof state.activeSession.destroy === "function") {
+      var keepSession = !!(tOpts && tOpts.keepSession);
+      if (!keepSession && state.activeSession && typeof state.activeSession.destroy === "function") {
         try { state.activeSession.destroy(); } catch (e) { /* ignore */ }
       }
-      state.activeSession = null;
+      if (!keepSession) {
+        state.activeSession = null;
+        state.pendingLaunch = null;
+      }
       if (town && typeof town.unmountNeighborhood === "function") {
         try { town.unmountNeighborhood(); } catch (e) { /* ignore */ }
       }
@@ -745,7 +882,8 @@
           freeLots: state.street ? state.street.free_lots : 0,
           treeLights: state.street ? state.street.tree_lights : 0,
           treeGoal: state.street ? state.street.tree_goal : 0,
-          nearest: state.nearest
+          nearest: state.nearest,
+          hasActiveSession: !!state.activeSession
         };
       },
       update: update,
@@ -755,8 +893,11 @@
       closeModal: closeModal,
       switchStreet: switchStreet,
       claimLot: doClaimLot,
+      advanceTreeProgress: advanceTreeProgress,
       shouldShowSnowballDoors: shouldShowSnowballDoors,
       openSnowballDoors: openSnowballDoors,
+      getActiveSession: function () { return state.activeSession; },
+      takeSnowballLaunch: takeSnowballLaunch,
       triggerStreetEvent: function (ev) {
         if (town && typeof town.applyLiveEvent === "function") return town.applyLiveEvent(ev);
         return false;
@@ -773,11 +914,11 @@
     return active;
   }
 
-  function unmount() {
+  function unmount(opts) {
     if (active) {
       var prev = active;
       active = null;
-      prev.unmount();
+      prev.unmount(opts);
     }
     if (typeof window !== "undefined" && window.SD_NBHD_TEST) {
       try { delete window.SD_NBHD_TEST; } catch (e) { window.SD_NBHD_TEST = undefined; }
@@ -792,8 +933,11 @@
     openPorch: function (lot) { return active ? active.openPorch(lot) : false; },
     openMyPorch: function () { return active ? active.openMyPorch() : false; },
     closeModal: function () { if (active) active.closeModal(); },
+    advanceTreeProgress: function (delta) { return active ? active.advanceTreeProgress(delta) : { lights: 0, goal: 0, reachedGoal: false, celebrated: false }; },
     shouldShowSnowballDoors: function () { return active ? active.shouldShowSnowballDoors() : false; },
     openSnowballDoors: function (opts) { return active ? active.openSnowballDoors(opts) : null; },
+    getActiveSession: function () { return active ? active.getActiveSession() : null; },
+    takeSnowballLaunch: function () { return active ? active.takeSnowballLaunch() : null; },
     getState: function () { return active ? active.state() : { mounted: false }; },
     createLoopMock: createLoopMock,
     layoutLabel: layoutLabel

@@ -42,9 +42,40 @@
       const selfAim = calm || young || !!(SD.Access && SD.Access.is && SD.Access.is("switchScan"));
       const sfx = (n, arg) => { const f = A && A.sfx && A.sfx[n]; if (f) try { f(arg); } catch (e) { /* audio is optional */ } };
 
-      // Pure deterministic state (solo; mp_snowball flag remains OFF by default)
-      const state = Rules.createMatch({
-        mode: "coop",
+      // Optional live multiplayer session handed off from SD.NeighborhoodUI.openSnowballDoors()
+      const pendingMp = ctx.mp || (SD.Games && SD.Games._pendingSnowball) || null;
+      if (SD.Games && SD.Games._pendingSnowball) SD.Games._pendingSnowball = null;
+      const mpSession = (pendingMp && !pendingMp.solo && pendingMp.session) ? pendingMp.session : null;
+      const isMp = !!mpSession;
+      const mpRequestedMode = isMp && pendingMp.mode === "versus" ? "versus" : "coop";
+
+      let mpSeats = null;
+      if (isMp) {
+        const localName = (SD.save && SD.save.player && SD.save.player.name) ? String(SD.save.player.name).slice(0, 14) : "You";
+        mpSeats = [{ id: "self", name: localName, isBot: false, calmMode: calm }];
+        const rawPeers = Array.isArray(pendingMp.players) && pendingMp.players.length
+          ? pendingMp.players
+          : ((mpSession.getState && mpSession.getState().seats) || []);
+        const seen = new Set(["self"]);
+        for (let i = 0; i < rawPeers.length && mpSeats.length < 4; i++) {
+          const p = rawPeers[i];
+          if (!p || p.isSelf) continue;
+          const sid = p.slot != null ? ("rt-" + p.slot) : (p.id != null ? String(p.id) : ("peer-" + i));
+          if (seen.has(sid)) continue;
+          seen.add(sid);
+          mpSeats.push({
+            id: sid,
+            slot: p.slot != null ? p.slot : (i + 1),
+            name: p.name ? String(p.name).slice(0, 14) : ("Pal " + (i + 1)),
+            isBot: !!p.buddyActive,
+            calmMode: !!p.calmMode
+          });
+        }
+      }
+
+      // Pure deterministic state (solo remains 100% identical when mp_snowball is off or solo door selected)
+      const matchCfg = {
+        mode: isMp ? mpRequestedMode : "coop",
         round1Sec: ROUND1,
         qCount: QN,
         grade,
@@ -52,17 +83,380 @@
         calmMode: calm,
         timeScale: TS,
         seed: (Date.now() ^ 0x5f3759df) >>> 0
-      });
+      };
+      if (isMp && mpSeats) {
+        matchCfg.seats = mpSeats;
+        matchCfg.localSeat = "self";
+      }
+      const state = Rules.createMatch(matchCfg);
 
       const view = View.create(ctx, state, { calmFx, selfAim });
       const input = Input.create(ctx, view, { selfAim, initialState: state });
 
       let hitStop = 0, roundDone = null, buildDone = null, goTimer = null;
       const wait = (s) => ctx.wait(s / TS);
-      const report = (extra) => { if (HOOK) HOOK.state = Rules.snapshot(state, extra); };
+
+      // Live multiplayer bridge (active strictly when isMp === true)
+      const mp = isMp ? createMpBridge() : null;
+      const report = (extra) => {
+        if (!HOOK) return;
+        const snap = Rules.snapshot(state, extra);
+        if (mp) snap.mp = mp.snapshot();
+        HOOK.state = snap;
+      };
+
+      function createMpBridge() {
+        const STATE_FLAGS = mpSession.STATE_FLAGS || { DUCK: 1, SHIELD: 2, PACK: 4, SNOWY: 8, READY: 16, BUDDY: 32 };
+        const MATCH_PHASE = mpSession.MATCH_PHASE || { LOBBY: 0, BUILD: 1, ROUND1: 2, BREAK: 3, BONUS: 4, END: 5, DONE: 6 };
+        const HIT_WHAT = mpSession.MATCH_HIT_WHAT || { KID: 0, WALL: 1, DECOY: 2, BUDDY: 3 };
+        const peers = new Map();
+        const unsubs = [];
+        const teammateKids = [];
+        const TEAMMATE_X = [-2.25, 2.25];
+        let stateSyncT = 0;
+        let sentThrows = 0, recvThrows = 0, recvHits = 0, recvPhases = 0, recvLobbies = 0;
+        let pillEl = null;
+        let cleaned = false;
+
+        function seatMetaFor(slot) {
+          const id = "rt-" + slot;
+          for (let i = 0; i < state.seats.length; i++) {
+            if (state.seats[i].id === id) return state.seats[i];
+          }
+          return null;
+        }
+
+        function ensurePeer(slot, info) {
+          const sNum = Number(slot);
+          if (!Number.isFinite(sNum)) return null;
+          const selfSl = mpSession.getState ? mpSession.getState().selfSlot : 0;
+          if (sNum === selfSl) return null;
+          let p = peers.get(sNum);
+          if (!p) {
+            const seat = seatMetaFor(sNum);
+            const side = seat ? seat.side : (state.mode === "versus" ? (peers.size % 2 === 0 ? (state.localSide === "A" ? "B" : "A") : state.localSide) : state.localSide);
+            const isTeammate = state.mode === "coop" || side === state.localSide;
+            const foeIdx = isTeammate ? -1 : (peers.size % state.foes.length);
+            const teamIdx = isTeammate ? teammateKids.length : -1;
+            p = {
+              slot: sNum,
+              name: (info && info.name) || (seat && seat.name) || ("Pal " + (peers.size + 1)),
+              side,
+              isTeammate,
+              foeIdx,
+              teamIdx,
+              x: isTeammate ? (TEAMMATE_X[teamIdx % TEAMMATE_X.length] || 0) : (state.foes[foeIdx] ? state.foes[foeIdx].x : 0),
+              duck: false,
+              shield: false,
+              buddy: !!(info && info.buddyActive),
+              kid: null
+            };
+            if (isTeammate && teamIdx >= 0 && teamIdx < 2 && SD.Kid && typeof SD.Kid.Kid === "function" && typeof ctx.add === "function") {
+              try {
+                const kLook = SD.Kid.randomLook ? SD.Kid.randomLook() : null;
+                const tk = new SD.Kid.Kid(kLook, { lod: 1 });
+                tk.place(p.x, C.KID_Z + 0.25, Math.PI);
+                ctx.add(tk.root);
+                p.kid = tk;
+                teammateKids.push(tk);
+              } catch (e) { /* headless or optional */ }
+            }
+            peers.set(sNum, p);
+          }
+          if (info) {
+            if (info.name) p.name = String(info.name).slice(0, 14);
+            if (info.buddyActive != null) p.buddy = !!info.buddyActive;
+          }
+          return p;
+        }
+
+        function mountPill() {
+          if (typeof document === "undefined" || !document.body) return;
+          pillEl = document.createElement("div");
+          pillEl.className = "sb-mp-pill";
+          pillEl.setAttribute("role", "status");
+          pillEl.setAttribute("aria-live", "polite");
+          pillEl.style.cssText = "position:fixed;top:62px;left:14px;z-index:25;display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 12px;border-radius:999px;border:2.5px solid #1d2b4f;background:rgba(253,248,236,.94);color:#1d2b4f;font:700 13px/1.1 var(--display,system-ui,sans-serif);box-shadow:0 3px 0 #1d2b4f;pointer-events:none;max-width:60vw;";
+          document.body.appendChild(pillEl);
+          renderPill();
+        }
+
+        function renderPill() {
+          if (!pillEl) return;
+          const modeIcon = state.mode === "versus" ? "⛄" : "🤝";
+          const modeLabel = state.mode === "versus" ? "Friendly Fort Toss" : "Snow Pals Co-op";
+          const parts = [modeIcon + " " + modeLabel];
+          const shielded = mpSession.isShielded && mpSession.isShielded();
+          parts.push("You" + (shielded ? " 🛡️" : ""));
+          peers.forEach((p) => {
+            const tag = p.buddy ? "Snow Buddy" : p.name;
+            const roleIcon = p.isTeammate ? "★" : "❄";
+            parts.push(roleIcon + " " + tag + (p.shield ? " 🛡️" : ""));
+          });
+          pillEl.textContent = parts.join(" · ");
+        }
+
+        function spawnRemoteBall(own, x0, y0, z0, tx, ty, tz, mega, owner, throwId) {
+          let idx = -1;
+          for (let i = 0; i < state.balls.length; i++) {
+            if (!state.balls[i].on) { idx = i; break; }
+          }
+          if (idx < 0) idx = 0;
+          const b = state.balls[idx];
+          const dist = Math.hypot(tx - x0, tz - z0);
+          const fT = U.clamp(0.36 + dist * 0.03, 0.42, 0.78);
+          b.on = true;
+          b.own = own;
+          b.mega = !!mega;
+          b.x0 = x0; b.y0 = y0; b.z0 = z0;
+          b.vx = (tx - x0) / fT;
+          b.vy = (ty - y0 + 0.5 * C.GRAV * fT * fT) / fT;
+          b.vz = (tz - z0) / fT;
+          b.t = 0; b.x = x0; b.y = y0; b.z = z0;
+          b.remoteOwner = owner;
+          b.remoteThrowId = throwId;
+          return b;
+        }
+
+        function on(kind, fn) {
+          if (typeof mpSession.on === "function") {
+            mpSession.on(kind, fn);
+            unsubs.push(() => { if (typeof mpSession.off === "function") mpSession.off(kind, fn); });
+          }
+        }
+
+        // Seed initial peers from launch list
+        if (Array.isArray(pendingMp.players)) {
+          for (let i = 0; i < pendingMp.players.length; i++) {
+            const pl = pendingMp.players[i];
+            if (pl && pl.slot != null) ensurePeer(pl.slot, pl);
+          }
+        }
+        mountPill();
+
+        on("throw", (msg) => {
+          if (cleaned || !msg || msg.own || !msg.arc) return;
+          recvThrows++;
+          const arc = msg.arc;
+          const peer = ensurePeer(msg.owner);
+          const isTeammate = peer ? peer.isTeammate : (state.mode === "coop");
+          if (!isTeammate && state.calm) return; // Calm Mode never throws at local player
+          const own = isTeammate ? 0 : 1;
+          const sx = U.clamp(Number(arc.x0) || 0, -C.XMAX, C.XMAX);
+          const sy = U.clamp(Number(arc.y0) || 1.5, 0.6, 3.0);
+          const sz = isTeammate ? (C.KID_Z - 0.1) : (C.FOE_Z + 0.4);
+          const tx = U.clamp(Number(arc.tx) || 0, -C.XMAX, C.XMAX);
+          const ty = U.clamp(Number(arc.ty) || 1.5, 0.3, 3.5);
+          const tz = isTeammate ? (C.FOE_Z + 0.1) : C.KID_Z;
+          spawnRemoteBall(own, sx, sy, sz, tx, ty, tz, !!arc.mega, msg.owner, arc.id);
+          if (peer && peer.kid && typeof peer.kid.react === "function") peer.kid.react("throw");
+          const ev = { t: "throw", own, foe: peer && peer.foeIdx >= 0 ? peer.foeIdx : 0, x: sx, y: sy, z: sz, tx, ty, tz, mega: !!arc.mega };
+          view.sync(state, [ev], 0);
+          report("remoteThrow");
+        });
+
+        on("hit", (msg) => {
+          if (cleaned || !msg || msg.own) return;
+          recvHits++;
+          if (msg.what === HIT_WHAT.KID && state.foes.length) {
+            const peer = ensurePeer(msg.defender);
+            const idx = peer && peer.foeIdx >= 0 ? peer.foeIdx : (Math.abs(Number(msg.defender) || 0) % state.foes.length);
+            const f = state.foes[idx];
+            if (f && f.st !== "hit") {
+              f.st = "up"; f.y = Math.max(f.y, C.UP_Y);
+              const evs = [];
+              const hy = Rules.headY(f) - 0.3;
+              Rules.hitFoe(state, f, f.x, hy, C.FOE_Z + 0.3, false, evs);
+              flushEvents(evs, 0);
+            }
+          }
+          report("remoteHit");
+        });
+
+        on("phase", (msg) => {
+          if (cleaned || !msg) return;
+          recvPhases++;
+          if (Array.isArray(msg.roster)) {
+            for (let i = 0; i < msg.roster.length; i++) {
+              const r = msg.roster[i];
+              if (r && r.slot !== 0x3f && r.slot !== 0xff) ensurePeer(r.slot);
+            }
+          }
+          if (msg.bonusS > 0) state.bonusSecs = msg.bonusS;
+          if (msg.phaseEndsAtMs > 0 && typeof mpSession.remainingSec === "function" && state._clock) {
+            const rem = mpSession.remainingSec();
+            if (rem > 0) {
+              state.phaseEndsAtMs = state._clock.now() + rem * 1000 / TS;
+              if (state.phase === "build") state.buildLeft = rem;
+              else if (state.phase === "fight") state.timeLeft = rem;
+            }
+          }
+          if (msg.phase === MATCH_PHASE.ROUND1 && state.phase === "build") {
+            finishBuild();
+          } else if ((msg.phase === MATCH_PHASE.BREAK || msg.phase === MATCH_PHASE.END || msg.phase === MATCH_PHASE.DONE) && state.phase === "fight") {
+            if (roundDone) { const r = roundDone; roundDone = null; r(); }
+          }
+          renderPill();
+          report("remotePhase");
+        });
+
+        on("lobby", (msg) => {
+          if (cleaned || !msg) return;
+          recvLobbies++;
+          if (Array.isArray(msg.slots)) {
+            for (let i = 0; i < msg.slots.length; i++) {
+              if (msg.slots[i] !== 0xff) ensurePeer(msg.slots[i]);
+            }
+          }
+          if (!state.calm && (msg.resolvedMode === "coop" || msg.resolvedMode === "versus")) {
+            state.mode = msg.resolvedMode;
+          }
+          renderPill();
+          report("remoteLobby");
+        });
+
+        on("state", (msg) => {
+          if (cleaned || !msg) return;
+          const peer = ensurePeer(msg.slot);
+          if (!peer) return;
+          peer.x = U.clamp(Number(msg.x) || 0, -C.XMAX, C.XMAX);
+          peer.duck = (msg.flags & STATE_FLAGS.DUCK) !== 0;
+          peer.shield = (msg.flags & STATE_FLAGS.SHIELD) !== 0;
+          if (!peer.isTeammate && peer.foeIdx >= 0 && state.foes[peer.foeIdx]) {
+            const f = state.foes[peer.foeIdx];
+            f.x = U.clamp(peer.x, -3.3, 3.3);
+            if (state.phase === "fight" && f.st !== "hit") {
+              f.st = peer.duck ? "down" : "up";
+            }
+          }
+          renderPill();
+        });
+
+        on("seatUpdate", (msg) => {
+          if (cleaned || !msg) return;
+          const peer = ensurePeer(msg.slot, msg);
+          if (peer) peer.buddy = !!msg.buddyActive;
+          renderPill();
+        });
+
+        on("fallback", (msg) => {
+          if (cleaned) return;
+          peers.forEach((p) => { p.buddy = true; });
+          renderPill();
+          if (msg && msg.notice && SD.UI && typeof SD.UI.toast === "function") {
+            SD.UI.toast(msg.notice);
+          }
+        });
+
+        on("shield", (msg) => {
+          if (cleaned) return;
+          renderPill();
+          if (msg && msg.active && SD.UI && typeof SD.UI.toast === "function") {
+            SD.UI.toast("🛡️ Snow Shield!");
+          }
+        });
+
+        function onLocalEvents(events) {
+          if (cleaned || !events || !events.length) return;
+          for (let i = 0; i < events.length; i++) {
+            const ev = events[i];
+            if (ev.t === "throw" && ev.own === 0 && typeof mpSession.sendThrow === "function") {
+              sentThrows++;
+              mpSession.sendThrow({
+                x0: ev.x, y0: ev.y, z0: ev.z,
+                tx: ev.tx, ty: ev.ty, tz: ev.tz,
+                mega: !!ev.mega
+              });
+            } else if (ev.t === "pack" && ev.kind === "block" && typeof mpSession.sendBlock === "function") {
+              const col = state.mine.cols[ev.col];
+              mpSession.sendBlock(ev.col, Math.max(0, (col ? col.length : 1) - 1), state.mine.hp);
+            } else if (ev.t === "buildDone" && typeof mpSession.sendReady === "function") {
+              mpSession.sendReady(MATCH_PHASE.ROUND1, 0, 0);
+            } else if (ev.t === "hitPlayer" && typeof mpSession.registerSelfHit === "function") {
+              if (mpSession.isShielded && mpSession.isShielded()) {
+                state.snowyT = 0;
+              } else {
+                const hitBall = state.balls.find((b) => b.remoteOwner != null && Math.abs(b.z - C.KID_Z) < 1.2);
+                mpSession.registerSelfHit({
+                  throwId: hitBall ? hitBall.remoteThrowId : 0,
+                  thrower: hitBall ? hitBall.remoteOwner : 1,
+                  what: HIT_WHAT.KID,
+                  cell: 0
+                });
+              }
+            }
+          }
+        }
+
+        function tick(rdt) {
+          if (cleaned) return;
+          if (typeof mpSession.tick === "function") mpSession.tick();
+          stateSyncT += rdt;
+          if (stateSyncT >= 0.1 && typeof mpSession.sendState === "function") {
+            stateSyncT = 0;
+            let fl = 0;
+            if (state.ducking) fl |= STATE_FLAGS.DUCK;
+            if (state.snowyT > 0) fl |= STATE_FLAGS.SNOWY;
+            if (mpSession.isShielded && mpSession.isShielded()) fl |= STATE_FLAGS.SHIELD;
+            mpSession.sendState(state.px, fl);
+          }
+          peers.forEach((p) => {
+            if (!p.kid) return;
+            p.kid.root.position.x += (p.x - p.kid.root.position.x) * Math.min(1, rdt * 8);
+            p.kid.root.position.y = p.duck ? -0.45 : 0;
+            p.kid.update(rdt);
+          });
+        }
+
+        function onQuizDone(correct, total) {
+          if (cleaned) return;
+          if (typeof mpSession.markQuestionBreakDone === "function") {
+            mpSession.markQuestionBreakDone(correct, total);
+          } else if (typeof mpSession.sendQProg === "function") {
+            mpSession.sendQProg(correct, total);
+          }
+        }
+
+        function destroy() {
+          if (cleaned) return;
+          cleaned = true;
+          for (let i = 0; i < unsubs.length; i++) {
+            try { unsubs[i](); } catch (e) { /* ignore */ }
+          }
+          unsubs.length = 0;
+          try { if (typeof mpSession.sendLobby === "function") mpSession.sendLobby("LEAVE"); } catch (e) { /* ignore */ }
+          try { if (typeof mpSession.destroy === "function") mpSession.destroy(); } catch (e) { /* ignore */ }
+          for (let i = 0; i < teammateKids.length; i++) {
+            try { if (teammateKids[i] && typeof teammateKids[i].dispose === "function") teammateKids[i].dispose(); } catch (e) { /* ignore */ }
+          }
+          teammateKids.length = 0;
+          if (pillEl && pillEl.parentNode) pillEl.parentNode.removeChild(pillEl);
+          pillEl = null;
+          peers.clear();
+        }
+
+        return {
+          onLocalEvents,
+          tick,
+          onQuizDone,
+          destroy,
+          snapshot: () => ({
+            active: !cleaned,
+            mode: state.mode,
+            autoSteered: state.autoSteered,
+            peers: peers.size,
+            sentThrows,
+            recvThrows,
+            recvHits,
+            recvPhases,
+            recvLobbies
+          })
+        };
+      }
 
       function flushEvents(events, rdt) {
         view.sync(state, events, rdt);
+        if (mp) mp.onLocalEvents(events);
         const hs = view.consumeHitStop();
         if (hs > 0) hitStop = hs;
         if (!events || !events.length) return;
@@ -184,6 +578,7 @@
         const intent = input.poll(state, simDt * TS, rdt, HOOK);
         const events = Rules.step(state, simDt, intent);
         flushEvents(events, rdt);
+        if (mp) mp.tick(rdt);
         if (HOOK && Math.floor(state.T * 4) !== Math.floor(prevT * 4)) report();
       });
 
@@ -193,6 +588,9 @@
         view.chips(state);
         report("build");
         view.stepCam(0, true, state);
+        if (isMp && (state.autoSteered || (pendingMp && pendingMp.notice)) && SD.UI && typeof SD.UI.toast === "function") {
+          SD.UI.toast(state.modeNotice || pendingMp.notice);
+        }
         ctx.banner("Tap the green + to build!", 4200, "Build your snow fort! Tap a green plus to pack a block.");
         ctx.actions([{ label: "Ready!", kind: "green", onClick: () => finishBuild() }]);
         const extra = await new Promise((r) => { buildDone = r; if (state.phase !== "build") r(0); });
@@ -218,6 +616,7 @@
         view.clearChips();
         report("quiz");
         const r = await ctx.ask({ count: QN, retry: false });
+        if (mp) mp.onQuizDone(r.correct || 0, r.total || QN);
         const qEvs = [];
         Rules.endQuiz(state, r.correct || 0, r.total || 0, qEvs);
         flushEvents(qEvs, 0);
@@ -270,6 +669,7 @@
 
       ctx.snowballCleanup = () => {
         if (goTimer) { clearTimeout(goTimer); goTimer = null; }
+        if (mp) mp.destroy();
         input.destroy();
         view.destroy();
       };
