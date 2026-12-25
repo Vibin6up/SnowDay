@@ -121,7 +121,7 @@ PROBES = r"""(function(){const $=(i)=>document.getElementById(i),Q=()=>SD.Q,seen
   coins(){SD.UI.setCoins(12);const t=$('coinNum').textContent.trim();SD.UI.setCoins(SD.save.player.coins);return t},
   // the sky: which light, and does it move on with the play time?
   async sky(){const c=SD.E.worldClock,was=c.sky,look=()=>JSON.stringify(SD.E.env()),n=SD.E.env().name;c.sky=.02;await pause(.6);const a=look();c.sky=.5;await pause(.6);const b=look();c.sky=was;return a!==b?'cycle':n},
-  async santa(){SD.Town.test.santa();const w=await until(()=>SD.Town.test.santaState().sleigh,20);return w},
+  async santa(){const prev=JSON.stringify(SD.Town.test.santaState().gifts);SD.Town.test.santa();const w=await until(()=>{const st=SD.Town.test.santaState();return JSON.stringify(st.gifts)!==prev&&st.sleigh},20);return w},
   kid:()=>+(SD.App.kid._gradeP.height).toFixed(2),
   hub:async()=>!!await until(()=>!$('audioHub').hidden,4),
   async quiet(){SD.App.resetRoam();__utter=[];const m=SD.A.mixerState();await ask(Q().fromSkill('m3_mult',3));await pause(1.2);const r={music:m.musicOn,effects:m.sfxOn,spoken:lines().length>0};Q().cancel();return r}
