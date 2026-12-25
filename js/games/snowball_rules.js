@@ -1075,6 +1075,10 @@
     var nowMs = state._clock.now();
     var wallDt = Math.max(0, nowMs - state.lastClockMs);
     state.lastClockMs = nowMs;
+    if (!(dt > 0)) {
+      if (state.phaseEndsAtMs > 0) state.phaseEndsAtMs += wallDt;
+      return events;
+    }
     if (state.timeScale !== 1 && state.phaseEndsAtMs > 0) {
       state.phaseEndsAtMs -= wallDt * (state.timeScale - 1);
     }

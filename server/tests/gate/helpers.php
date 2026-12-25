@@ -72,6 +72,7 @@ final class Desk
         foreach (['role_preassignments', 'client_errors', 'teacher_codes', 'domain_rules', 'schools', 'neighborhoods'] as $t) {
             $this->pdo->exec("DELETE FROM $t WHERE id $range");
         }
+        $this->pdo->exec("DELETE FROM role_preassignments WHERE email_hint = '@desk.example'");
         $this->pdo->exec("DELETE FROM parent_agreements WHERE child_no $range");
         $this->pdo->exec("DELETE FROM rate_limits WHERE bucket LIKE '%:u772%' OR bucket LIKE 'desk:%'");
         $this->pdo->exec('DELETE FROM app_kv');

@@ -147,6 +147,37 @@ test("wall-clock countdown (phaseEndsAtMs) is unaffected by variable frame dt or
   assert.ok(evC.some((e) => e.t === "phaseEnd"));
 });
 
+test("paused/held frames (dt <= 0) freeze phaseEndsAtMs without losing time or emitting clock events", () => {
+  // Build phase pause
+  const clockB = makeFakeClock(2000);
+  const stB = SnowRules.createMatch({ mode: "coop", round1Sec: 60, seed: 88, clock: clockB });
+  const buildBefore = stB.buildLeft;
+  clockB.advance(4000);
+  const buildEv = SnowRules.step(stB, 0, {});
+  assert.equal(stB.buildLeft, buildBefore);
+  assert.ok(!buildEv.some((e) => e.t === "clock"));
+  clockB.advance(1000);
+  SnowRules.step(stB, 1.0, {});
+  assert.ok(Math.abs(stB.buildLeft - (buildBefore - 1)) < 0.05, `expected buildLeft ~${buildBefore - 1}, got ${stB.buildLeft}`);
+
+  // Fight phase pause (e.g. phone turn card E.held calls step with dt = 0)
+  const clockF = makeFakeClock(10000);
+  const stF = SnowRules.createMatch({ mode: "coop", round1Sec: 60, seed: 89, clock: clockF });
+  SnowRules.finishBuild(stF);
+  SnowRules.startFight(stF, 60, false);
+  advanceFrames(stF, clockF, 3, () => 0.1);
+  const beforePause = stF.timeLeft;
+  for (let i = 0; i < 4; i++) {
+    clockF.advance(1000);
+    const ev = SnowRules.step(stF, 0, {});
+    assert.equal(stF.timeLeft, beforePause);
+    assert.ok(!ev.some((e) => e.t === "clock"));
+  }
+  clockF.advance(1000);
+  SnowRules.step(stF, 1.0, {});
+  assert.ok(Math.abs(stF.timeLeft - (beforePause - 1)) < 0.05, `expected timeLeft ~${beforePause - 1}, got ${stF.timeLeft}`);
+});
+
 test("mulberry32 and match simulation are deterministically reproducible by seed", () => {
   const r1 = SnowRules.mulberry32(424242);
   const r2 = SnowRules.mulberry32(424242);
