@@ -40,13 +40,92 @@
   ]);
   const ERR_TAG_SET = new Set(ERR_TAGS);
 
+  // Bridge from Branch 5's kebab-case a.why tags (content/error_tags.json) into the closed 13-tag vocabulary.
+  // Pure opaque words only — never a level, grade, or standard (D60/D73).
+  const MISTAKE_FROM_WHY = Object.freeze({
+    flipped_digits: "no_regroup",
+    swapped_digits: "reversed",
+    added_digits: "place_value",
+    wrong_place: "place_value",
+    digit_not_value: "place_value",
+    lost_zero: "place_value",
+    extra_zero: "place_value",
+    rounded_wrong_way: "place_value",
+    rounded_wrong_place: "place_value",
+    missed_place_shift: "place_value",
+    longer_is_bigger: "place_value",
+    dropped_point: "place_value",
+    point_misplaced: "place_value",
+    not_lined_up: "place_value",
+    sign_flipped: "reversed",
+    swapped_hands: "reversed",
+    swapped_coins: "reversed",
+    flipped_fraction: "reversed",
+    converted_wrong_way: "reversed",
+    wrong_order: "reversed",
+    found_the_rest: "reversed",
+    counted_unshaded: "reversed",
+    compared_bottoms: "reversed",
+    wide_or_narrow: "reversed",
+    added: "wrong_operation",
+    subtracted: "wrong_operation",
+    added_factors: "wrong_operation",
+    subtracted_not_divided: "wrong_operation",
+    added_all: "wrong_operation",
+    multiplied: "wrong_operation",
+    divided: "wrong_operation",
+    put_together: "wrong_operation",
+    added_at_end: "wrong_operation",
+    subtracted_at_end: "wrong_operation",
+    wrong_first_step: "wrong_operation",
+    perimeter_for_area: "wrong_operation",
+    area_for_perimeter: "wrong_operation",
+    added_sides: "wrong_operation",
+    surface_for_volume: "wrong_operation",
+    counted_coins: "wrong_operation",
+    added_top_and_bottom: "wrong_operation",
+    combined_bottoms: "wrong_operation",
+    multiplied_bottom: "wrong_operation",
+    stopped_early: "missed_step",
+    skipped_first_step: "missed_step",
+    missed_a_side: "missed_step",
+    half_way_around: "missed_step",
+    missed_cross_parts: "missed_step",
+    one_unit_only: "missed_step",
+    one_hour_only: "missed_step",
+    skipped_divide: "missed_step",
+    changed_only_top: "missed_step",
+    changed_only_bottom: "missed_step",
+    kept_old_tops: "missed_step",
+    left_to_right: "added_before_dividing",
+    ignored_parentheses: "added_before_dividing",
+    one_group_off: "near_fact",
+    one_layer_off: "near_fact",
+    group_size_off: "near_fact",
+    skipped_one: "near_fact",
+    wrong_jump: "near_fact",
+    called_it_prime: "near_fact",
+    left_some_out: "remainder_drop",
+    remainder_too_big: "remainder_drop",
+    counted_part_group: "remainder_ignore",
+    gave_the_remainder: "remainder_ignore",
+    gave_the_groups: "remainder_ignore",
+    wrong_unit_fact: "unit_mismatch",
+    hour_hand: "unit_mismatch",
+    minute_hand: "unit_mismatch",
+    part_to_part: "unit_mismatch",
+    compared_tops: "unit_mismatch",
+    story_number: "extra_number"
+  });
+
   const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
-  /** Validate and normalize a misconception tag against the closed list; unknowns map to "other". */
+  /** Validate and normalize a misconception tag (err or Branch 5 a.why) against the closed list; unknowns map to "other". */
   function normErrTag(tag) {
     if (typeof tag !== "string") return "other";
-    const t = tag.trim().toLowerCase();
-    return ERR_TAG_SET.has(t) ? t : "other";
+    const t = tag.trim().toLowerCase().replace(/-/g, "_");
+    if (ERR_TAG_SET.has(t)) return t;
+    return hasOwn(MISTAKE_FROM_WHY, t) ? MISTAKE_FROM_WHY[t] : "other";
   }
 
   /** Return an opaque 8-hex skill token matching SD.Q.code(id, "*"). Existing 8-hex tokens stay unchanged. */
@@ -329,6 +408,7 @@
     STEP_MIN_SESSIONS,
     GRADES,
     ERR_TAGS,
+    MISTAKE_FROM_WHY,
     tokenOf,
     normErrTag,
     record,

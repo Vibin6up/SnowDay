@@ -168,22 +168,53 @@
   C.token = token;
 
   /* What kind of mistake a wrong pick was ("err", the second pick "err2") and which step of a word problem went wrong ("step_miss", 0 is the
-     first). A choice of the question bank names its mistake as answer.err; a game whose pick is no choice puts it on the question (q.err,
-     q.err2), and SD.StepCoach's step as q.stepMiss. Words of a closed list only, the same as server/src/Sync/Catalog.php MISTAKES and
-     js/core/adaptive.js (tests/mistakes.test.mjs): anything else is "other". Never a level, a skill id or a standard (D60, D73). */
+     first). A choice of the question bank names its mistake as answer.err or Branch 5's kebab-case answer.why (content/error_tags.json);
+     a game whose pick is no choice puts it on the question (q.err, q.why, q.err2), and SD.StepCoach's step as q.stepMiss. Words of a closed
+     list only, the same as server/src/Sync/Catalog.php MISTAKES and js/core/adaptive.js (tests/mistakes.test.mjs): anything else is "other".
+     Never a level, a skill id or a standard (D60, D73). */
   const MISTAKES = ["near_fact", "no_regroup", "added_before_dividing", "off_by_one", "place_value", "reversed", "wrong_operation", "guess",
     "extra_number", "missed_step", "unit_mismatch", "remainder_drop", "remainder_ignore"];
+  const MISTAKE_FROM_WHY = {
+    flipped_digits: "no_regroup", swapped_digits: "reversed", added_digits: "place_value", wrong_place: "place_value",
+    digit_not_value: "place_value", lost_zero: "place_value", extra_zero: "place_value", rounded_wrong_way: "place_value",
+    rounded_wrong_place: "place_value", missed_place_shift: "place_value", longer_is_bigger: "place_value", dropped_point: "place_value",
+    point_misplaced: "place_value", not_lined_up: "place_value", sign_flipped: "reversed", swapped_hands: "reversed",
+    swapped_coins: "reversed", flipped_fraction: "reversed", converted_wrong_way: "reversed", wrong_order: "reversed",
+    found_the_rest: "reversed", counted_unshaded: "reversed", compared_bottoms: "reversed", wide_or_narrow: "reversed",
+    added: "wrong_operation", subtracted: "wrong_operation", added_factors: "wrong_operation", subtracted_not_divided: "wrong_operation",
+    added_all: "wrong_operation", multiplied: "wrong_operation", divided: "wrong_operation", put_together: "wrong_operation",
+    added_at_end: "wrong_operation", subtracted_at_end: "wrong_operation", wrong_first_step: "wrong_operation", perimeter_for_area: "wrong_operation",
+    area_for_perimeter: "wrong_operation", added_sides: "wrong_operation", surface_for_volume: "wrong_operation", counted_coins: "wrong_operation",
+    added_top_and_bottom: "wrong_operation", combined_bottoms: "wrong_operation", multiplied_bottom: "wrong_operation",
+    stopped_early: "missed_step", skipped_first_step: "missed_step", missed_a_side: "missed_step", half_way_around: "missed_step",
+    missed_cross_parts: "missed_step", one_unit_only: "missed_step", one_hour_only: "missed_step", skipped_divide: "missed_step",
+    changed_only_top: "missed_step", changed_only_bottom: "missed_step", kept_old_tops: "missed_step",
+    left_to_right: "added_before_dividing", ignored_parentheses: "added_before_dividing",
+    one_group_off: "near_fact", one_layer_off: "near_fact", group_size_off: "near_fact", skipped_one: "near_fact",
+    wrong_jump: "near_fact", called_it_prime: "near_fact",
+    left_some_out: "remainder_drop", remainder_too_big: "remainder_drop",
+    counted_part_group: "remainder_ignore", gave_the_remainder: "remainder_ignore", gave_the_groups: "remainder_ignore",
+    wrong_unit_fact: "unit_mismatch", hour_hand: "unit_mismatch", minute_hand: "unit_mismatch", part_to_part: "unit_mismatch",
+    compared_tops: "unit_mismatch", story_number: "extra_number"
+  };
   C.MISTAKES = MISTAKES;
+  C.MISTAKE_FROM_WHY = MISTAKE_FROM_WHY;
+  const normMistake = (raw) => {
+    const A = SD.Adaptive;
+    if (A && typeof A.normErrTag === "function") return A.normErrTag(raw);
+    const w = String(raw).trim().toLowerCase().replace(/-/g, "_");
+    if (MISTAKES.includes(w)) return w;
+    return Object.prototype.hasOwnProperty.call(MISTAKE_FROM_WHY, w) ? MISTAKE_FROM_WHY[w] : "other";
+  };
   const mistake = (pick, own) => {
     if (pick && typeof pick === "object" && pick.correct) return "";
-    const t = (pick && typeof pick === "object" && pick.err) || own;
+    const t = (pick && typeof pick === "object" && (pick.err || pick.why)) || own;
     if (t == null || t === "" || typeof t === "object") return "";
-    const w = String(t).trim().toLowerCase();
-    return MISTAKES.includes(w) ? w : "other";
+    return normMistake(t);
   };
   function mistakesOf(q, right) {
     const out = {}; if (!q || right) return out;
-    const err = mistake(q.picked, q.err); if (err) out.err = err;
+    const err = mistake(q.picked, q.err || q.why); if (err) out.err = err;
     const err2 = q.tries > 1 ? mistake(q.picked2, q.err2) : ""; if (err2) out.err2 = err2;
     const step = q.stepMiss; if (typeof step === "number" && Number.isInteger(step) && step >= 0 && step < 8) out.step_miss = step;
     return out;

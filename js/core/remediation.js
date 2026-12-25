@@ -33,7 +33,7 @@
 
   function errorTagOf(q) {
     if (!q || typeof q !== "object") return null;
-    const raw = (q.picked && typeof q.picked === "object" && q.picked.err) || q.err || q.errorTag || null;
+    const raw = (q.picked && typeof q.picked === "object" && (q.picked.err || q.picked.why)) || q.err || q.why || q.errorTag || null;
     return normalizeErrorTag(raw);
   }
 
