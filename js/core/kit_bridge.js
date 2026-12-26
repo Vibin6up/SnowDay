@@ -259,7 +259,7 @@
   function scaleForKid(kid, band) {
     var C = SD.Kit && SD.Kit.manifest && SD.Kit.manifest.contract;
     var b = C && C.bands && C.bands[band];
-    var kitHead = (b && b.head_pivot) ? b.head_pivot : 1.405;
+    var kitHead = (b && b.head_pivot) ? b.head_pivot : 1.485;
     var kidHead = (kid && kid._headY) ? kid._headY : 2.33;
     var s = kidHead / kitHead;
     if (!isFinite(s) || s < 0.8 || s > 2.4) return 1.55;

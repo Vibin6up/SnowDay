@@ -100,14 +100,14 @@ MOTION_KINDS = ("spin", "sway", "bob")          # spin: turns round the axis onc
 EYE_BALL = dict(pivot=(0.064, 0.085, 0.078), yaw_max=12.0, pitch_max=9.0)   # the left eyeball's centre in head space; degrees a clip may turn an eye bone
 KID_REST = {
     "root": (0.0, 0.0, 0.0), "hips": (0.0, 0.84, 0.0), "spine": (0.0, 0.96, 0.0), "chest": (0.0, 1.10, 0.0),
-    "neck": (0.0, 1.33, -0.005), "head": (0.0, 1.405, 0.025),
-    "eyeL": (0.064, 1.490, 0.103), "eyeR": (-0.064, 1.490, 0.103),                # head + EYE_BALL pivot
+    "neck": (0.0, 1.33, -0.005), "head": (0.0, 1.485, 0.025),
+    "eyeL": (0.064, 1.570, 0.103), "eyeR": (-0.064, 1.570, 0.103),                # head + EYE_BALL pivot
     "shoulderL": (0.06, 1.27, 0.0), "armL": (0.178, 1.265, 0.0), "foreL": (0.2838, 1.0275, 0.0), "handL": (0.3733, 0.8265, 0.0),
     "shoulderR": (-0.06, 1.27, 0.0), "armR": (-0.178, 1.265, 0.0), "foreR": (-0.2838, 1.0275, 0.0), "handR": (-0.3733, 0.8265, 0.0),
     "thighL": (0.094, 0.81, 0.0), "shinL": (0.094, 0.45, 0.0), "footL": (0.094, 0.09, 0.0),
     "thighR": (-0.094, 0.81, 0.0), "shinR": (-0.094, 0.45, 0.0), "footR": (-0.094, 0.09, 0.0),
-    "tail": (0.0, 1.66, -0.18), "scarf": (0.085, 1.30, 0.105), "pack": (0.0, 1.16, -0.15),
-    "hairL": (0.175, 1.565, -0.060), "hairR": (-0.175, 1.565, -0.060),             # head + (0.175, 0.160, -0.085): where a side puff or braid is tied
+    "tail": (0.0, 1.740, -0.18), "scarf": (0.085, 1.30, 0.105), "pack": (0.0, 1.16, -0.15),
+    "hairL": (0.175, 1.645, -0.060), "hairR": (-0.175, 1.645, -0.060),             # head + (0.175, 0.160, -0.085): where a side puff or braid is tied
 }
 # Which bone a body socket rides on (a socket in a rigged file is a rest position in root space).
 KID_SOCKET_BONE = dict(collar="chest", back="chest", seat="hips", lap="hips", handL="handL", handR="handR", footL="footL", footR="footR",
@@ -341,18 +341,18 @@ EXPRESSION_GAZE = {"thinking": (10.0, 8.0), "sad": (0.0, -6.0)}      # eye-bone 
 HEAD_HEIGHT = 0.48
 BAND_SCALES = {
     # K-1: a little kid. Short legs under a long round tummy, narrow shoulders, short chubby limbs, small hands and feet.
-    "k1": dict(hips=(1.00, 0.93, 1.07), spine=(1.02, 0.90, 1.12), chest=(0.92, 0.90, 1.02), neck=(0.95, 0.80, 0.95), shoulder=(0.89, 1.0, 1.0),
+    "k1": dict(hips=(1.00, 0.93, 1.07), spine=(1.02, 0.90, 1.12), chest=(0.92, 0.90, 1.02), neck=(0.95, 0.88, 0.95), shoulder=(0.89, 1.0, 1.0),
                arm=dict(len=0.82, rad=1.02), fore=dict(len=0.82, rad=1.03), hand=0.90, thigh=dict(len=0.749, rad=1.04), shin=dict(len=0.749, rad=1.03), foot=0.92),
     "g23": dict(),
     # 4-5: a ten-year-old, not a taller 2-3. Legs are over half the body below the neck, shoulders wider than the hips,
     # a waist, lean lower arms and shins, hands and feet a size ahead of the rest (they grow first).
-    "g45": dict(hips=(0.99, 1.08, 0.95), spine=(0.96, 1.10, 0.92), chest=(1.09, 1.10, 0.97), neck=(1.04, 1.28, 1.04), shoulder=(1.17, 1.0, 1.0),
+    "g45": dict(hips=(0.99, 1.08, 0.95), spine=(0.96, 1.10, 0.92), chest=(1.09, 1.10, 0.97), neck=(1.04, 1.12, 1.04), shoulder=(1.17, 1.0, 1.0),
                 arm=dict(len=1.22, rad=1.00), fore=dict(len=1.22, rad=0.96), hand=1.12, thigh=dict(len=1.264, rad=1.03), shin=dict(len=1.264, rad=0.97), foot=1.14),
 }
 BANDS = {
-    "k1":  dict(grades=("K", 1), head_shape="v_bandK1", neck=0.030),
-    "g23": dict(grades=(2, 3), head_shape=None, neck=0.045),
-    "g45": dict(grades=(4, 5), head_shape="v_band45", neck=0.062),
+    "k1":  dict(grades=("K", 1), head_shape="v_bandK1", neck=0.040),
+    "g23": dict(grades=(2, 3), head_shape=None, neck=0.055),
+    "g45": dict(grades=(4, 5), head_shape="v_band45", neck=0.068),
 }
 
 

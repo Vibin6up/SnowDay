@@ -629,7 +629,7 @@ def w_band(young):
             o[:, 0] += (s - 1) * dx * wt
             o[:, 1] += (s - 1) * dy * wt
         nk = sstep(-0.09, -0.15, v[:, 1])[:, None] * (0.93 if young else 1.07) + (1 - sstep(-0.09, -0.15, v[:, 1])[:, None])
-        o[:, [0, 2]] = (o[:, [0, 2]] - A(0, -0.045)) * nk + A(0, -0.045)        # neck: thinner when young
+        o[:, [0, 2]] = (o[:, [0, 2]] - A(0, -0.018)) * nk + A(0, -0.018)        # neck: thinner when young
         return o
     return w
 
@@ -638,7 +638,11 @@ def build(lod):
     H0, Hd, ear_f = head_fields(lod)
     skin, marks = build_skin(lod, H0, Hd)
     ear = mesh(ear_f, (0.17, 0.0, -0.09), (0.27, 0.17, 0.05), Q(84, 40, 12), vox=Q(0.004, 0.005, 0.008))
-    neck = tube([(0, 0.01, -0.030), (0, -0.09, -0.038), (0, -0.19, -0.046)] if lod < 2 else [(0, 0.0, -0.030), (0, -0.19, -0.046)], [0.080, 0.080, 0.083][:3 if lod < 2 else 2], Q(10, 8, 5))
+    neck = tube(
+        [(0, 0.015, -0.012), (0, -0.065, -0.014), (0, -0.155, -0.020), (0, -0.245, -0.026)] if lod < 2 else [(0, 0.010, -0.012), (0, -0.245, -0.026)],
+        [0.056, 0.054, 0.062, 0.076] if lod < 2 else [0.055, 0.074],
+        Q(12, 10, 6),
+    )
     skin = join(skin, ear, flipx(ear), neck)
     v = skin["v"]
     # ---- paint: skin with rosy warmth on the high apple cheeks, ears, nose tip, and soft lower lip ----------
@@ -732,6 +736,9 @@ def build(lod):
     out["ao"] = lerp(out["ao"], np.maximum(out["ao"], 0.94), near)
     under = np.exp(-((out["v"][:, 0] / 0.021) ** 2 + ((out["v"][:, 1] - 0.011) / 0.010) ** 2)) * is_skin * (out["v"][:, 2] > 0.17)
     out["ao"] = out["ao"] * (1 - 0.24 * under)                     # a soft shadow under the button nose tip: reads gently from the front
+    # Subtle soft jawline shadow on the upper throat so the chin separates cleanly from the slender neck in 3D light
+    under_chin = is_skin * sstep(-0.020, -0.065, out["v"][:, 1]) * sstep(-0.135, -0.085, out["v"][:, 1]) * sstep(0.085, 0.058, np.hypot(out["v"][:, 0], out["v"][:, 2] + 0.016))
+    out["ao"] = out["ao"] * (1 - 0.16 * under_chin)
     return out
 
 
