@@ -1,23 +1,24 @@
 """Always-Free Inclusivity: Sculpted Pixar Storybook Clay single (left-side) cochlear implant.
-Sits behind earL (0.222, 0.085, -0.020) with curved transmitter cable arching up to a round
-magnetic coil disc seated cleanly proud of the skull and short hair.
-Budget: device class tris <= (400, 200, 60), <= 16 KB, lod1/lod0 <= 0.62, lod2/lod0 <= 0.30.
-Slots: accent (BTE processor + magnetic coil rim), metal (ear hook + cable), fluff (coil center medallion)."""
+Round 2 AAA+++ overhaul:
+- Compact beveled magnetic transmitter coil disc (r=0.020, ~38% smaller) seated flush against the skull/hair_crop contour
+- Smooth multi-segment flexible cable hugging the head curvature cleanly from processor up to coil
+- Sleek ergonomic curved over-ear hook ending cleanly inside the ear canal opening (zero zigzag!)
+- Behind-the-ear processor tucked cleanly behind pinna (clear of hair_crop & glasses temples)
+Budget: device class tris <= (400, 200, 60), <= 16 KB, size <= 0.50, lod1/lod0 <= 0.62, lod2/lod0 <= 0.30.
+Slots: accent (BTE processor + magnetic coil rim), metal (ear hook + flexible cable), fluff (coil center medallion)."""
 import math
 from clay import *
 
-ASSET = dict(id="dev_cochlear_single", cls="device", version=1, title="Single cochlear implant", slot="ear_device", fit="left")
+ASSET = dict(id="dev_cochlear_single", cls="device", version=2, title="Single cochlear implant", slot="ear_device", fit="left")
 
 
 def _basis(n):
     nx, ny, nz = n
     ln = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
     nx, ny, nz = nx / ln, ny / ln, nz / ln
-    # tangent u perpendicular to n and world-up (0, 1, 0)
     ux, uy, uz = -nz, 0.0, nx
     ul = math.sqrt(ux * ux + uz * uz) or 1.0
     ux, uy, uz = ux / ul, 0.0, uz / ul
-    # bitangent v = n x u
     vx = ny * uz - nz * uy
     vy = nz * ux - nx * uz
     vz = nx * uy - ny * ux
@@ -37,29 +38,28 @@ def coil_disc(center, normal, radius, half_t, segs, lod, slot_name, fam_name):
             cz + n[2] * d + (u[2] * ca + v[2] * sa) * r,
         )
 
-    # Outer front face
-    V.append((cx + n[0] * half_t, cy + n[1] * half_t, cz + n[2] * half_t))
+    # Outer domed front face (soft bevel edge!)
+    V.append((cx + n[0] * (half_t + 0.002), cy + n[1] * (half_t + 0.002), cz + n[2] * (half_t + 0.002)))
     N.append(n)
     for i in range(segs):
         a = i * 2.0 * math.pi / segs
-        V.append(pt(half_t, a, radius))
+        V.append(pt(half_t * 0.72, a, radius))
         ca, sa = math.cos(a), math.sin(a)
-        N.append((n[0] * 0.85 + (u[0] * ca + v[0] * sa) * 0.52,
-                  n[1] * 0.85 + (u[1] * ca + v[1] * sa) * 0.52,
-                  n[2] * 0.85 + (u[2] * ca + v[2] * sa) * 0.52))
+        N.append((n[0] * 0.78 + (u[0] * ca + v[0] * sa) * 0.62,
+                  n[1] * 0.78 + (u[1] * ca + v[1] * sa) * 0.62,
+                  n[2] * 0.78 + (u[2] * ca + v[2] * sa) * 0.62))
     for i in range(segs):
         F.append((0, 1 + i, 1 + (i + 1) % segs))
 
     if lod < 2:
-        # Back face + rim side wall
         b_ring = len(V)
         for i in range(segs):
             a = i * 2.0 * math.pi / segs
-            V.append(pt(-half_t, a, radius))
+            V.append(pt(-half_t, a, radius * 0.94))
             ca, sa = math.cos(a), math.sin(a)
-            N.append((-n[0] * 0.4 + (u[0] * ca + v[0] * sa) * 0.9,
-                      -n[1] * 0.4 + (u[1] * ca + v[1] * sa) * 0.9,
-                      -n[2] * 0.4 + (u[2] * ca + v[2] * sa) * 0.9))
+            N.append((-n[0] * 0.35 + (u[0] * ca + v[0] * sa) * 0.93,
+                      -n[1] * 0.35 + (u[1] * ca + v[1] * sa) * 0.93,
+                      -n[2] * 0.35 + (u[2] * ca + v[2] * sa) * 0.93))
         b_ctr = len(V)
         V.append((cx - n[0] * half_t, cy - n[1] * half_t, cz - n[2] * half_t))
         N.append((-n[0], -n[1], -n[2]))
@@ -77,73 +77,97 @@ def coil_disc(center, normal, radius, half_t, segs, lod, slot_name, fam_name):
 
 
 def make_one_cochlear(lod, compact=False):
+    # Measured hair_crop.open X at coil site (y=0.180, z=-0.092) = 0.223; head X = 0.200.
+    # Compact beveled coil sits snugly right against the outer hair/skull contour!
+    coil_c = (0.222, 0.178, -0.094)
+    coil_n = (0.88, 0.14, -0.45)
+
     if lod == 2:
-        # Ultra-light lod2: compact processor wedge + transmitter coil disc (<= 24 tris per side!)
         proc = tube([
-            (0.224, 0.124, -0.044),
-            (0.228, 0.094, -0.056),
-            (0.223, 0.068, -0.044),
-        ], [0.011, 0.013, 0.010], 3, closed=False)
+            (0.228, 0.122, -0.044),
+            (0.233, 0.094, -0.056),
+            (0.228, 0.068, -0.046),
+        ], [0.0095, 0.0115, 0.0085], 3, closed=False)
         paint(proc, slot="accent", fam="gloss")
-        disc = coil_disc((0.228, 0.190, -0.104), (0.86, 0.18, -0.47), 0.032, 0.007, 6, 2, "accent", "gloss")
+        disc = coil_disc(coil_c, coil_n, 0.020, 0.005, 6, 2, "accent", "gloss")
         return join(proc, disc)
 
-    p_seg = 6 if lod == 0 else 4
-    c_seg = 5 if lod == 0 else 3
-    d_seg = 12 if lod == 0 else 6
+    p_seg = 6 if (lod == 0 and not compact) else (5 if lod == 0 else 3)
+    c_seg = 5 if (lod == 0 and not compact) else (4 if lod == 0 else 3)
+    d_seg = 12 if (lod == 0 and not compact) else (8 if lod == 0 else 5)
 
-    # 1. Ergonomic behind-the-ear sound processor tucked behind earL (keeps total span <= 0.495u)
+    # 1. Ergonomic BTE sound processor tucked cleanly behind pinna (clear of hair_crop!)
     body_pts = [
-        (0.221, 0.128, -0.039),
-        (0.227, 0.112, -0.054),
-        (0.229, 0.092, -0.058),
-        (0.226, 0.073, -0.052),
-        (0.221, 0.062, -0.042),
+        (0.226, 0.125, -0.042),
+        (0.232, 0.110, -0.055),
+        (0.235, 0.092, -0.059),
+        (0.232, 0.074, -0.054),
+        (0.226, 0.062, -0.045),
     ] if (lod == 0 and not compact) else [
-        (0.221, 0.128, -0.039),
-        (0.228, 0.096, -0.057),
-        (0.221, 0.062, -0.042),
+        (0.226, 0.125, -0.042),
+        (0.234, 0.096, -0.058),
+        (0.226, 0.062, -0.045),
     ]
-    body_rads = [0.0085, 0.012, 0.013, 0.0115, 0.0085] if (lod == 0 and not compact) else [0.009, 0.013, 0.009]
+    body_rads = [0.008, 0.011, 0.012, 0.0105, 0.0075] if (lod == 0 and not compact) else [0.0085, 0.012, 0.008]
     body = tube(body_pts, body_rads, p_seg, closed=False)
     paint(body, slot="accent", fam="gloss")
 
-    # 2. Curved over-ear hook wrapping gently over top of earL
+    # 2. Smooth ergonomic curved over-ear hook ending neatly inside the ear canal opening
     hook_pts = [
-        (0.221, 0.127, -0.038),
-        (0.226, 0.138, -0.018),
-        (0.224, 0.112, -0.007),
-        (0.222, 0.082, -0.014),
-    ] if (lod == 0 and not compact) else [
-        (0.221, 0.127, -0.038),
-        (0.226, 0.136, -0.014),
-        (0.222, 0.082, -0.014),
-    ]
-    hook = tube(hook_pts, 0.0044, c_seg, closed=False)
+        (0.226, 0.124, -0.040),
+        (0.229, 0.135, -0.029),
+        (0.231, 0.136, -0.016),
+        (0.231, 0.122, -0.006),
+        (0.228, 0.102, -0.006),
+        (0.223, 0.082, -0.015),
+    ] if (lod == 0 and not compact) else (
+        [
+            (0.226, 0.124, -0.040),
+            (0.230, 0.136, -0.020),
+            (0.229, 0.114, -0.006),
+            (0.223, 0.082, -0.015),
+        ] if lod == 0 else [
+            (0.226, 0.124, -0.040),
+            (0.230, 0.136, -0.016),
+            (0.223, 0.082, -0.015),
+        ]
+    )
+    hook = tube(hook_pts, 0.0040, c_seg, closed=False)
     paint(hook, slot="metal", fam="metal")
 
-    # 3. Slender transmitter cable curving from top of processor up & back to coil disc
+    # 3. Smooth multi-segment flexible cable curving flush along the head contour up to the compact coil
     cable_pts = [
-        (0.223, 0.126, -0.046),
-        (0.233, 0.156, -0.068),
-        (0.234, 0.180, -0.088),
-        (0.227, 0.190, -0.104),
-    ] if (lod == 0 and not compact) else [
-        (0.223, 0.126, -0.046),
-        (0.234, 0.168, -0.078),
-        (0.227, 0.190, -0.104),
-    ]
-    cable = tube(cable_pts, 0.0040, c_seg, closed=False)
+        (0.228, 0.124, -0.048),
+        (0.230, 0.135, -0.058),
+        (0.231, 0.147, -0.068),
+        (0.230, 0.158, -0.076),
+        (0.228, 0.168, -0.083),
+        (0.226, 0.174, -0.088),
+        (0.224, 0.177, -0.091),
+        coil_c,
+    ] if (lod == 0 and not compact) else (
+        [
+            (0.228, 0.124, -0.048),
+            (0.230, 0.140, -0.062),
+            (0.230, 0.156, -0.074),
+            (0.227, 0.170, -0.085),
+            coil_c,
+        ] if lod == 0 else [
+            (0.228, 0.124, -0.048),
+            (0.230, 0.156, -0.074),
+            coil_c,
+        ]
+    )
+    cable = tube(cable_pts, 0.0036, c_seg, closed=False)
     paint(cable, slot="metal", fam="metal")
 
-    # 4. Iconic circular magnetic transmitter coil disc resting proud of skull and short hair
-    nrm = (0.86, 0.18, -0.47)
-    outer_coil = coil_disc((0.227, 0.190, -0.104), nrm, 0.032, 0.0075, d_seg, lod, "accent", "gloss")
+    # 4. Compact beveled magnetic transmitter coil disc (r=0.020, ~38% smaller than before!)
+    outer_coil = coil_disc(coil_c, coil_n, 0.020, 0.0052, d_seg, lod, "accent", "gloss")
     parts = [body, hook, cable, outer_coil]
 
-    # 5. Crisp bright center medallion cap on the outer face of the coil
+    # 5. Subtle bright center medallion cap nestled cleanly on the outer coil face
     if lod == 0:
-        cap = coil_disc((0.233, 0.192, -0.108), nrm, 0.015, 0.0040, 8 if compact else 10, 2, "fluff", "gloss")
+        cap = coil_disc((0.2265, 0.1788, -0.0965), coil_n, 0.0095, 0.0026, 8 if compact else 10, 2, "fluff", "gloss")
         parts.append(cap)
 
     return join(parts)
@@ -151,7 +175,7 @@ def make_one_cochlear(lod, compact=False):
 
 def build(lod):
     p = make_one_cochlear(lod, compact=False)
-    shade(p, 0.86, 1.0, y0=0.055, y1=0.235)
+    shade(p, 0.86, 1.0, y0=0.055, y1=0.215)
     return p
 
 

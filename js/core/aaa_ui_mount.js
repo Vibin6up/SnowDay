@@ -234,21 +234,23 @@
       SD.Town.emote(emote.id);
     } else if (kid) {
       if (typeof kid.emote === "function" && !kid.emote(emote.id)) {
-        const fb = emote.id === "spin" ? "spin"
+        const fb = (emote.id === "spin" || emote.id === "frostcomet") ? "spin"
           : (emote.id === "backflip" || emote.id === "waddle") ? "hop"
           : (emote.id === "juggle" || emote.id === "robot") ? "dance"
           : (emote.id === "cheer" || emote.id === "hop" || emote.id === "wave" ? emote.id : "wave");
         if (typeof kid.react === "function") kid.react(fb);
       }
-      if (SD.A && SD.A.sfx) {
+      const justClapped = emote.id === "clap" && !!(kid && kid._lastClapSfxAt && (Date.now() - kid._lastClapSfxAt) < 250);
+      if (!justClapped && SD.A && SD.A.sfx) {
         if (typeof SD.A.sfx.emote === "function") SD.A.sfx.emote(emote.id);
         else if (emote.id === "cheer" && typeof SD.A.sfx.cheer === "function") SD.A.sfx.cheer();
         else if (typeof SD.A.sfx.pop === "function") SD.A.sfx.pop();
       }
     }
 
-    // Play character emote voice if available (Kokoro boy/girl voice clips).
-    if (SD.A && typeof SD.A.sfx === "object" && SD.A.sfx && typeof SD.A.sfx.emoteVoice === "function") {
+    // Play character emote voice if kid.emote didn't already trigger it (prevents duplicate audio).
+    const justSpoke = !!(kid && kid._lastEmoteVoiceAt && (Date.now() - kid._lastEmoteVoiceAt) < 250);
+    if (!justSpoke && SD.A && typeof SD.A.sfx === "object" && SD.A.sfx && typeof SD.A.sfx.emoteVoice === "function") {
       try { SD.A.sfx.emoteVoice(emote.id); } catch (_) {}
     }
 
@@ -257,8 +259,20 @@
       try { SD.Live.sendEmote(emote.index); } catch (_) {}
     }
 
-    // Gentle journal exploration stamp when waving.
-    if (emote.id === "wave") recordEvent("wave_snowman", true);
+    // Gentle journal exploration stamp when waving near a snowman.
+    if (emote.id === "wave" && !inLodge && isNearSnowman(kid)) recordEvent("wave_snowman", true);
+  }
+
+  function isNearSnowman(kid) {
+    if (SD.Town && typeof SD.Town.isNearSnowman === "function") {
+      try { return !!SD.Town.isNearSnowman(); } catch (_) {}
+    }
+    const p = kid && kid.root && kid.root.position;
+    if (!p) return true;
+    // Village Square snowman (-7.8, 5.8) and home walkway snowman (-4.8, -42.9)
+    const d1 = Math.hypot((p.x || 0) - (-7.8), (p.z || 0) - 5.8);
+    const d2 = Math.hypot((p.x || 0) - (-4.8), (p.z || 0) - (-42.9));
+    return Math.min(d1, d2) <= 14;
   }
 
   function ensureEmoteWheel() {
@@ -285,6 +299,9 @@
           return;
         }
         if (result.sent || result.allowed || result.localPreview) {
+          if (!result.sent && result.localPreview && result.notice) {
+            toast(result.notice);
+          }
           performEmote(emote, { broadcast: !!(result.sent || result.allowed) });
         }
       },

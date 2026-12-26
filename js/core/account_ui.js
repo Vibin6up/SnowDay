@@ -461,15 +461,22 @@
   /** Asked before the first class is joined. name: empty when the server cannot say. */
   function askCard(code, name, o) {
     const no = () => { Acc.joinCode = ""; close(); };
-    show("ask", { title: name ? `Join ${name}?` : "Join this class?", back: null, cls: "acct-mid", build(body) {
+    const tText = name ? `Join ${name}?` : "Join this class?";
+    show("ask", { title: tText, back: null, cls: "acct-mid", build(body) {
+      if (!canKokoro(tText)) $("acctHead").dataset.say = "Join this class?";
       if (o.asStudent) body.appendChild(el("p", "acct-big", "Your account is a grown-up account now. It will be a student account."));
       const row = el("div", "acct-row"); body.appendChild(row); const tell = message(body); now.back = no;
       add(row, button("Yes, join", "btn green", () => busy(() => useCode(code, tell, { asked: true, asStudent: o.asStudent }))), button("No", "btn white", no));
     } });
   }
   function moveCard(code, f) {
-    show("move", { title: `Move to ${f.to}?`, back: null, cls: "acct-mid", build(body) {
-      add(body, el("p", "acct-big", `You are in ${f.from} now. Your house and your class settings will change.`));
+    const tText = `Move to ${f.to}?`;
+    const bodyText = `You are in ${f.from} now. Your house and your class settings will change.`;
+    show("move", { title: tText, back: null, cls: "acct-mid", build(body) {
+      if (!canKokoro(tText)) $("acctHead").dataset.quiet = "";
+      const pEl = el("p", "acct-big", bodyText);
+      if (!canKokoro(bodyText)) pEl.dataset.quiet = "";
+      body.appendChild(pEl);
       const row = el("div", "acct-row"); body.appendChild(row); const tell = message(body);
       const stay = () => { Acc.joinCode = ""; close(); };
       now.back = stay;
@@ -478,8 +485,10 @@
   }
   function joinedCard(name) {
     const done = () => { close(); if (SD.App.mode === "title") title(); };
+    const tText = `You joined ${name}!`;
     if (A.sfx.cheer) A.sfx.cheer();
-    show("joined", { title: `You joined ${name}!`, back: null, cls: "acct-mid", focus: () => root.querySelector(".btn.green"), build(body) {
+    show("joined", { title: tText, back: null, cls: "acct-mid", focus: () => root.querySelector(".btn.green"), build(body) {
+      if (!canKokoro(tText)) $("acctHead").dataset.say = "Let's go!";
       now.back = done;
       add(body, el("p", "acct-hero", "🎉"), add(el("div", "acct-row"), button("Let’s go!", "btn green", () => { done(); play(); })));
       body.firstChild.setAttribute("aria-hidden", "true");
@@ -490,7 +499,11 @@
       body.appendChild(el("p", "acct-big", "Your teacher will let you in soon." + (Acc.user && !Acc.user.needsCode ? " You can play while you wait." : "")));
     } });
   }
-  Acc.onJoined = (name) => { UI.toast(`You joined ${name}!`); A.say(`You joined ${name}!`); };
+  Acc.onJoined = (name) => {
+    const msg = `You joined ${name}!`;
+    UI.toast(msg);
+    A.say(canKokoro(msg) ? msg : "Let's go!", { noFallback: true });
+  };
 
   /* ---------- Picture login: name, then pictures. Nothing of it is stored on the computer. ---------- */
   const NAMES = 12;                                    // on one page: more is a wall for a child who cannot read
@@ -665,24 +678,43 @@
   }
   function mine() {
     const p = Acc.player(), adult = Acc.isAdult(), card = el("div", "acct-mine"), words = el("div", "acct-hi");
+    const ttsReady = !(SD.TTS && SD.TTS.status && !SD.TTS.status().manifestLoaded);
+    const applyLateKokoro = (node, txt, fallbackSay, quiet) => {
+      if (ttsReady) {
+        if (!canKokoro(txt)) {
+          if (quiet) node.dataset.quiet = "";
+          else if (fallbackSay) node.dataset.say = fallbackSay;
+        }
+        return;
+      }
+      if (SD.TTS && SD.TTS.waitReady) {
+        SD.TTS.waitReady(1500).then(() => {
+          if (!node.isConnected) return;
+          if (!canKokoro(txt)) {
+            if (quiet) node.dataset.quiet = "";
+            else if (fallbackSay) node.dataset.say = fallbackSay;
+          }
+        });
+      }
+    };
     if (asks()) {
       const qAsk = `Are you ${Acc.firstName()}?`;
       const askEl = el("p", "acct-name-big", qAsk);
-      if (!canKokoro(qAsk)) askEl.dataset.say = "Welcome back!";
+      applyLateKokoro(askEl, qAsk, "Welcome back!", false);
       const yesLabel = "Yes, I’m " + Acc.firstName();
       const yesBtn = button(yesLabel, "btn", () => { sure = true; drawnAs = ""; title(); });
-      if (!canKokoro(yesLabel)) yesBtn.dataset.say = "Yes, that’s me.";
+      applyLateKokoro(yesBtn, yesLabel, "Yes, that’s me.", false);
       add(box, earButton(box, { noFallback: true }), askEl);
       add(box, add(el("div", "acct-row acct-who"), yesBtn, button("No, I’m not", "btn", signOutNow))); return;
     }
     if (p) { const i = el("img"); i.alt = ""; i.src = SD.Kid.portrait(p.look, 160); card.appendChild(i); }
     const greetText = adult ? `Hi, ${Acc.user.name}`.replace(/\w$/, "$&!") : `Hi, ${Acc.firstName()}!`;
     const greetEl = el("p", "acct-name-big", greetText);
-    if (!canKokoro(greetText)) greetEl.dataset.say = "Hi, friend!";
+    applyLateKokoro(greetEl, greetText, "Hi, friend!", false);
     words.appendChild(greetEl);
     if (Acc.klass) {
       const klEl = el("p", "", Acc.klass.name);
-      if (!canKokoro(Acc.klass.name)) klEl.dataset.quiet = "";
+      applyLateKokoro(klEl, Acc.klass.name, "", true);
       words.appendChild(klEl);
     }
     if (Acc.notice) words.appendChild(el("p", "", Acc.notice));

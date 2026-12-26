@@ -1,131 +1,143 @@
-"""Sculpted Storybook Clay Giant Swirled Rainbow Lollipop backpack (A-24): oversized glossy pinwheel rainbow-swirl
-candy disc with a creamy twisted sugar rim on a crisp white lollipop stick, tied with a cheerful strawberry-red
-ribbon bow, backed by a cozy crimson harness cradle and contoured shoulder straps.
+"""Sculpted Storybook Clay Giant Swirled Rainbow Lollipop backpack (A-24): creamy rounded candy disc mounted
+with REAL 3D raised Archimedean rainbow candy spiral coils on both faces (pure saturated solid colors per coil —
+zero cross-quad vertex color blending or muddy smears!), crisp white stick embedded flush into a curved crimson
+spine backing plate, strawberry-red ribbon bow, and fitted ergonomic shoulder straps.
 Origin is the `chest` bone frame (contract 2 & 9: wear_slots.back.frame = 'chest')."""
 import math
+import os
+import sys
 import numpy as np
 from clay import *
 import _rig as G
 
-ASSET = dict(id="pack_lollipop", cls="pack", version=1, title="Giant lollipop pack", slot="back")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _pack as PK
+
+ASSET = dict(id="pack_lollipop", cls="pack", version=3, title="Giant lollipop pack", slot="back")
 
 
-def make_straps(lod):
-    st_pts = [
-        (0.098,  0.130, -0.165),
-        (0.118,  0.184, -0.060),
-        (0.130,  0.162,  0.062),
-        (0.140,  0.060,  0.148),
-        (0.166, -0.095,  0.072),
-        (0.148, -0.155, -0.165),
-    ]
-    if lod == 1:
-        st_pts = [st_pts[i] for i in (0, 1, 3, 4, 5)]
-    elif lod == 2:
-        st_pts = [st_pts[i] for i in (0, 2, 4, 5)]
-    s_l = tube(st_pts, Q(0.017, 0.016, 0.015), Q(5, 4, 3), closed=False)
-    paint(s_l, colour="#C1443F", fam="wool")
-    return [s_l, flipx(s_l)]
+def _make_spiral_coil(cx, cy, cz, tilt_x, tilt_z, r_max, half_d, theta0, turns, colour_hex, side_sign, n_pts, seg):
+    """One sculpted 3D rounded candy sugar coil sweeping cleanly along an Archimedean spiral on a lollipop face.
+    side_sign = -1 for rear viewer-facing face (-Z), +1 for front face (+Z)."""
+    R = rotm(tilt_x, 0.0, tilt_z)
+    center = A(cx, cy, cz)
+    pts = []
+    rads = []
+    for i in range(n_pts):
+        t = i / (n_pts - 1)
+        r = 0.012 + (r_max - 0.012) * (t ** 0.95)
+        ang = theta0 + t * turns * 2.0 * math.pi
+        lx = r * math.cos(ang)
+        ly = r * math.sin(ang)
+        z_surf = half_d * math.sqrt(max(0.0, 1.0 - (r / (r_max + 0.042)) ** 2 * 0.50))
+        lz = side_sign * (z_surf + 0.002)
+        p = center + R @ A(lx, ly, lz)
+        pts.append(tuple(p))
+        # Plump rounded sugar strand tapering gracefully at both hub and outer tip so coil nests cleanly inside disc!
+        taper = math.sin(t * math.pi)
+        rads.append(0.010 + 0.017 * (taper ** 0.55))
+    coil = tube(pts, rads, seg, closed=False)
+    paint(coil, colour=colour_hex, fam="gloss")
+    return coil
 
 
 def build(lod):
     parts = []
     RED = "#D93244"
-    CREAM = "#FFF6EC"
+    CREAM = "#FFF4E6"
+    CX, CY, CZ = 0.012, 0.125, -0.218
+    TILT_X = -0.10
+    TILT_Z = -0.08
+    R_DISC = 0.198
+    HALF_D = 0.032
 
-    # 1. Cozy crimson harness mounting pad behind the stick
-    pad = ball((0.0, -0.045, -0.188), (0.105, 0.096, 0.030), Q(8, 6, 4), Q(4, 3, 3))
-    paint(pad, colour=RED, fam="wool")
-    parts.append(pad)
+    # 1. Curved crimson harness backing plate hugging the coat spine (zero gap!)
+    parts.append(PK.backing_plate(lod, hw=0.112, y0=-0.130, y1=0.100, depth=0.044, colour=RED, fam="wool", sink=0.018))
 
-    # 2. Crisp white lollipop stick (gently tilted for playful Pixar charm)
+    # 2. Crisp white lollipop stick embedded tightly into the backing plate
     stick_pts = [
-        (-0.025, -0.275, -0.240),
-        (-0.008, -0.060, -0.244),
-        ( 0.008,  0.090, -0.248),
+        (-0.020, -0.255, -0.194),
+        (-0.006, -0.050, -0.192),
+        ( 0.008,  0.095, -0.212),
     ]
     if lod == 2:
         stick_pts = [stick_pts[0], stick_pts[2]]
-    stick = tube(stick_pts, 0.020, Q(7, 5, 4), closed=False)
+    stick = tube(stick_pts, 0.021, Q(7, 5, 4), closed=False)
     paint(stick, colour="snow_lit", fam="clay")
     parts.append(stick)
 
-    # 3. Plump circular swirled rainbow lollipop candy disc (lathed round Y then rotated 90 deg round X to face -Z)
+    # 3. Clean bright cream lollipop disc base (pure single solid colour -> zero vertex bleed!)
+    # High-segment rim (24 segs at LOD0!) for silky-round candy edge silhouette!
     disc_prof = [
-        (0.000, -0.038),
-        (0.068, -0.037),
-        (0.138, -0.034),
-        (0.194, -0.024),
-        (0.212,  0.000),
-        (0.194,  0.024),
-        (0.138,  0.034),
-        (0.068,  0.037),
-        (0.000,  0.038),
+        (0.000, -HALF_D),
+        (0.148, -HALF_D * 0.88),
+        (R_DISC, 0.0),
+        (0.148,  HALF_D * 0.88),
+        (0.000,  HALF_D),
     ]
     if lod == 1:
-        disc_prof = [disc_prof[i] for i in (0, 2, 4, 6, 8)]
+        disc_prof = [(0.0, -HALF_D), (0.145, -HALF_D * 0.88), (R_DISC, 0.0), (0.0, HALF_D)]
     elif lod == 2:
-        disc_prof = [(0.0, -0.036), (0.205, 0.0), (0.0, 0.036)]
-    disc = lathe(disc_prof, Q(18, 12, 7))
-    disc = xf(disc, t=(0.014, 0.145, -0.254), rot=(math.pi * 0.5, 0.0, -0.08))
-
-    # Vibrant spiral rainbow pinwheel coloring on the glossy candy disc (all same fam="gloss")
-    swirl_hex = ["#E83E52", "#FFF6EC", "#FFC54D", "#FFF6EC", "#3FA7A0", "#FFF6EC"]
-    swirl_rgb = np.array([P.hx(h) for h in swirl_hex])
-
-    def swirl_color(v):
-        dx = v[:, 0] - 0.014
-        dy = v[:, 1] - 0.145
-        ang = np.arctan2(dy, dx)
-        rad = np.hypot(dx, dy)
-        phase = ((ang / (2.0 * np.pi) + 1.0) + rad * 4.2) * len(swirl_hex)
-        idx = np.floor(phase).astype(int) % len(swirl_hex)
-        return swirl_rgb[idx]
-
-    paint(disc, colour=swirl_color, fam="gloss")
+        disc_prof = [(0.0, -HALF_D), (R_DISC, 0.0), (0.0, HALF_D)]
+    disc = lathe(disc_prof, Q(24, 14, 7))
+    disc = xf(disc, t=(CX, CY, CZ), rot=(math.pi * 0.5 + TILT_X, 0.0, TILT_Z))
+    paint(disc, colour=CREAM, fam="gloss")
     parts.append(disc)
 
-    # 4. Glossy cream sugar rim encircling the lollipop disc (lod0 & lod1)
-    if lod < 2:
-        n_rim = Q(16, 10)
-        rim_pts = [
-            (0.014 + 0.214 * math.cos(2.0 * math.pi * i / n_rim),
-             0.145 + 0.214 * math.sin(2.0 * math.pi * i / n_rim),
-             -0.254)
-            for i in range(n_rim)
-        ]
-        rim = tube(rim_pts, Q(0.018, 0.017), Q(5, 4), closed=True)
-        paint(rim, colour=CREAM, fam="gloss")
-        parts.append(rim)
+    # 4. Crisp vivid 3D sculpted rainbow spiral candy coils (pure solid saturated color per arm!)
+    # 3 silky-smooth chunky swirled arms (20 stations each -> ultra-round circular spiral!) tucked cleanly inside
+    # the white disc rim (r_max=0.166 <= R_DISC=0.198), crowned by a bubblegum-pink candy button hub!
+    if lod == 0:
+        for th0, hx in [
+            (0.000, "#E0263F"),   # Ruby Red
+            (2.094, "#FFC226"),   # Sunny Yellow
+            (4.189, "#1FB8AA"),   # Bright Teal
+        ]:
+            parts.append(_make_spiral_coil(CX, CY, CZ, TILT_X, TILT_Z, 0.166, HALF_D, th0, 0.90, hx, -1.0, 18, 3))
+        hub = ball((CX, CY, CZ - HALF_D - 0.004), (0.030, 0.030, 0.016), 6, 3)
+        paint(hub, colour="#F05490", fam="gloss")  # Bubblegum Pink center button!
+        parts.append(hub)
+    elif lod == 1:
+        for th0, hx in [(0.0, "#E0263F"), (2.094, "#FFC226"), (4.189, "#1FB8AA")]:
+            parts.append(_make_spiral_coil(CX, CY, CZ, TILT_X, TILT_Z, 0.164, HALF_D, th0, 0.80, hx, -1.0, 9, 3))
+    else:
+        # Bold vivid red swirl emblem dot on far LOD
+        dot = ball((CX, CY, CZ - HALF_D - 0.004), (0.115, 0.115, 0.014), 7, 3)
+        paint(dot, colour="#E0263F", fam="gloss")
+        parts.append(dot)
 
-    # 5. Cheerful strawberry-red ribbon bow tied around the stick below the candy disc
-    knot = ball((-0.004, -0.088, -0.260), (0.028, 0.024, 0.024), Q(6, 5, 4), Q(4, 3, 3))
+    # 5. Plump, pillowy Storybook Clay strawberry-red ribbon bow seated snugly on the stick!
+    knot = ball((-0.006, -0.082, -0.222), (0.026, 0.022, 0.020), Q(8, 6, 4), Q(4, 3, 2))
     paint(knot, colour=RED, fam="wool")
     parts.append(knot)
     if lod < 2:
+        teardrop = [
+            (0.000, 0.000),
+            (0.024, 0.018),
+            (0.034, 0.046),
+            (0.026, 0.072),
+            (0.000, 0.086),
+        ] if lod == 0 else [
+            (0.000, 0.000),
+            (0.029, 0.032),
+            (0.029, 0.062),
+            (0.000, 0.082),
+        ]
         for sx in (-1.0, 1.0):
-            lp = [
-                (-0.004, -0.088, -0.260),
-                (-0.004 + sx * 0.056, -0.056, -0.270),
-                (-0.004 + sx * 0.078, -0.092, -0.272),
-                (-0.004 + sx * 0.048, -0.116, -0.266),
-                (-0.004, -0.092, -0.258),
-            ]
-            if lod == 1:
-                lp = [lp[0], lp[1], lp[2], lp[4]]
-            bow_l = tube(lp, Q(0.014, 0.013), Q(5, 4), closed=False)
-            paint(bow_l, colour=RED, fam="wool")
-            parts.append(bow_l)
+            lp_mesh = lathe(teardrop, Q(8, 6), squash=(1.0, 0.62))
+            lp_mesh = xf(lp_mesh, t=(-0.006 + sx * 0.008, -0.082, -0.222), rot=(0.06, sx * -0.10, -sx * 1.28))
+            paint(lp_mesh, colour=RED, fam="wool")
+            parts.append(lp_mesh)
 
-    # 6. Contoured berry-red shoulder straps
-    parts += make_straps(lod)
+    # 6. Ergonomic berry-red shoulder straps anchored straight into backing plate
+    parts += PK.make_straps(lod, top_anchor=(0.066, 0.078), bot_anchor=(0.068, -0.095), colour="#C1443F", fam="wool")
 
     p = join(parts)
-    bake_ao(p, dist=0.14, rays=Q(28, 18, 10), strength=0.38)
+    bake_ao(p, dist=0.14, rays=Q(28, 18, 10), strength=0.34)
     smooth_ao(p, 1)
-    shade(p, 0.85, 1.0, y0=-0.28, y1=0.36)
+    shade(p, 0.88, 1.0, y0=-0.26, y1=0.33)
     return p
 
 
 def sockets():
-    return {"charm": (0.165, -0.045, -0.254)}
+    return {"charm": (0.145, -0.045, -0.218)}

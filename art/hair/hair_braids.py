@@ -24,22 +24,25 @@ def build(lod, variant):
     f = H.clump_groove(f, [(0.070, 0.288, 0.158), (0.154, 0.250, 0.088), (0.192, 0.158, -0.045)], r=0.008, k=0.0055)
     f = H.clump_groove(f, [(-0.070, 0.288, 0.158), (-0.154, 0.250, 0.088), (-0.192, 0.158, -0.045)], r=0.008, k=0.0055)
     f = cut(0.020, cut(0.012, f, H.EARS), H.NAPE)
-    # Plump interlocking chevron plaits curving slightly forward below ear level so beads/braids read in front view
+    # Plump interlocking chevron plaits curving slightly forward below ear level (tucked below rear band under cap!)
     plait = None
     n = 6
+    y0_p = 0.024 if variant == "cap" else 0.052
+    z0_p = -0.092 if variant == "cap" else -0.106
     for i in range(n):
         t = i / (n - 1)
         x = 0.186 + 0.024 * t + (0.012 if i % 2 else -0.011)
-        y = 0.052 - 0.146 * t
-        z = -0.106 + 0.058 * t
-        rad = 0.039 - 0.006 * t
+        y = y0_p - 0.132 * t
+        z = z0_p + 0.058 * t
+        rad = (0.036 if variant == "cap" else 0.039) - 0.006 * t
         b = ell((x, y, z), (rad, 0.028, rad * 0.96), rot=(0.25 if i % 2 else -0.25, 0.15, 0.56 if i % 2 else -0.56))
         plait = b if plait is None else U(0.005, plait, b)
     # Rounded collar bead (accent-painted only on the bead, leaving hair-coloured flared tassel below!)
-    bead = ell(BEAD, (0.028, 0.022, 0.028))
-    tassel = path([(BEAD[0], BEAD[1] - 0.020, BEAD[2]), (BEAD[0] + 0.005, BEAD[1] - 0.048, BEAD[2] + 0.008)], [0.015, 0.025])
+    bead_c = (BEAD[0], BEAD[1] - (0.014 if variant == "cap" else 0.0), BEAD[2] + (0.014 if variant == "cap" else 0.0))
+    bead = ell(bead_c, (0.028, 0.022, 0.028))
+    tassel = path([(bead_c[0], bead_c[1] - 0.020, bead_c[2]), (bead_c[0] + 0.005, bead_c[1] - 0.048, bead_c[2] + 0.008)], [0.015, 0.025])
     plait = U(0.005, plait, bead, tassel)
     f = U(0.012, f, sym(plait))
-    p = H.make(f, variant, lod, tris=(1380, 595, 108), seed=53, bumpy=0.0026, grain=0.05, ties=[((BEAD[0], BEAD[1] + 0.004, BEAD[2]), 0.025)], light=0.58, ao_strength=0.72)
+    p = H.make(f, variant, lod, tris=(1380, 595, 108), seed=53, bumpy=0.0026, grain=0.05, ties=[((bead_c[0], bead_c[1] + 0.004, bead_c[2]), 0.025)], light=0.58, ao_strength=0.72)
     # each plait hangs from behind the ear and swings on its own sway bone, more toward the bead
     return H.sway(p, side=lambda v: sstep(0.075, -0.075, v[:, 1]) * sstep(0.120, 0.150, np.abs(v[:, 0])) * (v[:, 2] < 0.015) * 0.95)

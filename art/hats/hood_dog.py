@@ -13,27 +13,21 @@ ASSET = dict(id="hood_dog", cls="hat", version=1, title="Cozy Puppy hood", slot=
 
 
 def make_floppy_ear(lod):
-    """Sculpted LEFT floppy puppy ear drooping warmly over the side (outside 55-deg front cone!)."""
-    # Positioned around z = -0.02..-0.01, x = 0.23..0.30 (z/hypot(x,z) <= 0.10 << cos(55)=0.573)
+    """Plush LEFT floppy puppy ear tucked smoothly into the hood side seam (zero sharp top fin in side view!)."""
     steps = [
-        ((0.200, 0.345, -0.015), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.030, 0.056, 2.2),
-        ((0.268, 0.275, -0.012), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.032, 0.072, 2.3),
-        ((0.292, 0.175, -0.008), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.034, 0.082, 2.4),
-        ((0.286, 0.078, -0.005), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.030, 0.074, 2.4),
-        ((0.268, 0.010, -0.002), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.020, 0.044, 2.2),
+        ((0.232, 0.272, -0.020), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.024, 0.044, 2.0),
+        ((0.264, 0.212, -0.016), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.036, 0.068, 2.0),
+        ((0.278, 0.132, -0.012), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.034, 0.068, 2.0),
+        ((0.266, 0.058, -0.008), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.025, 0.048, 2.0),
+        ((0.244, 0.012, -0.004), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.013, 0.022, 2.0),
     ]
     if lod == 1:
         steps = [steps[0], steps[2], steps[4]]
     elif lod == 2:
         steps = [steps[0], steps[4]]
     ear, _, _ = G.loft(steps, Q(10, 6, 4), cap0=True, cap1=True)
-    if lod == 0:
-        wobble(ear, 0.003, 0.06, 202)
-        G.recalc_normals(ear)
     paint(ear, slot="accent", fam="wool")
-    # Warm lighter inner ear plush facing the cheek
-    paint(ear, slot="hat2", fam="wool", where=ear["v"][:, 0] < 0.268)
-    shade(ear, 0.78, 1.0, y0=0.0, y1=0.35)
+    shade(ear, 0.78, 1.0, y0=0.0, y1=0.29)
     return ear
 
 

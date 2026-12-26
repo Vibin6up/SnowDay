@@ -57,27 +57,56 @@ def make_hood_shell(lod, base_off=BASE_OFF, crown_lift=0.018, slot="hat", trim_s
         )
 
     hood = surf(seg, len(rows) - 1, fn, wrap_u=True)
-    ctr = C + AX * 0.10
-    rad_n = hood["v"] - ctr
-    rad_n /= np.maximum(np.linalg.norm(rad_n, axis=1, keepdims=True), 1e-12)
+    ctr = C + AX * 0.08
     row = np.repeat(np.arange(len(rows)), seg)
     kind = np.array([r[1] for r in rows])[row]
     h = np.array([r[0] for r in rows])[row]
-    surf_n = hood["n"]
-    bad = np.linalg.norm(surf_n, axis=1) < 0.5
-    surf_n[bad] = AX
-    n_mix = surf_n * 0.55 + rad_n * 0.45
+    v, t = hood["v"], hood["t"]
+    e1, e2 = v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]
+    fn_tri = np.cross(e1, e2)
+    tc = (v[t[:, 0]] + v[t[:, 1]] + v[t[:, 2]]) / 3.0
+    outer_mask = (kind[t[:, 0]] < 2.0) & (kind[t[:, 1]] < 2.0) & (kind[t[:, 2]] < 2.0)
+    if np.einsum("ij,ij->i", fn_tri[outer_mask], (tc - ctr)[outer_mask]).mean() < 0:
+        t = t[:, ::-1].copy()
+        fn_tri = -fn_tri
+    hood["t"] = t
+    vn = np.zeros_like(v)
+    np.add.at(vn, t[:, 0], fn_tri)
+    np.add.at(vn, t[:, 1], fn_tri)
+    np.add.at(vn, t[:, 2], fn_tri)
+    ln = np.linalg.norm(vn, axis=1, keepdims=True)
+    rad_n = v - ctr
+    rad_n /= np.maximum(np.linalg.norm(rad_n, axis=1, keepdims=True), 1e-12)
+    vn = np.where(ln > 1e-8, vn / np.maximum(ln, 1e-12), rad_n)
+    n_mix = vn * 0.58 + rad_n * 0.42
     hood["n"] = n_mix / np.maximum(np.linalg.norm(n_mix, axis=1, keepdims=True), 1e-12)
-    hood = fix_winding(hood)
 
     if lod == 0:
         wobble(hood, 0.0022, 0.09, seed)
-    # Soft rim piping along the cuff edge
-    is_rim = (kind == 1.0) & (h >= 0.90) & (hood["v"][:, 2] > -0.02)
+    # Drop collapsed pole triangles (where two corners meet at the crown apex) so normals stay 100% consistent
+    v, t = hood["v"], hood["t"]
+    e01 = np.linalg.norm(v[t[:, 1]] - v[t[:, 0]], axis=1)
+    e12 = np.linalg.norm(v[t[:, 2]] - v[t[:, 1]], axis=1)
+    e20 = np.linalg.norm(v[t[:, 0]] - v[t[:, 2]], axis=1)
+    hood["t"] = t[(e01 > 1e-3) & (e12 > 1e-3) & (e20 > 1e-3)]
+    if lod == 0:
+        v, t = hood["v"], hood["t"]
+        fn_w = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+        vn_w = np.zeros_like(v)
+        np.add.at(vn_w, t[:, 0], fn_w)
+        np.add.at(vn_w, t[:, 1], fn_w)
+        np.add.at(vn_w, t[:, 2], fn_w)
+        ln_w = np.linalg.norm(vn_w, axis=1, keepdims=True)
+        rad_w = v - ctr
+        rad_w /= np.maximum(np.linalg.norm(rad_w, axis=1, keepdims=True), 1e-12)
+        vn_w = np.where(ln_w > 1e-8, vn_w / np.maximum(ln_w, 1e-12), rad_w)
+        hood["n"] = vn_w / np.maximum(np.linalg.norm(vn_w, axis=1, keepdims=True), 1e-12)
+    # Crisp solid raised sherpa/fleece cuff rim (zero blurry white-to-colour gradient across dome!)
+    is_rim = (kind == 1.0) & (h >= 0.85)
     paint(hood, slot=slot, fam=fam)
     if trim_slot and trim_slot != slot:
         paint(hood, slot=trim_slot, fam=fam, where=is_rim)
-    hood["ao"] = np.where(kind == 2.0, 0.52, np.where((kind == 0.0) & (h >= 0.76), 0.84, 1.0))
+    hood["ao"] = np.where(kind == 2.0, 0.50, np.where((kind == 0.0) & (h >= 0.76), 0.72, 1.0))
     return hood
 
 

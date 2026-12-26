@@ -13,20 +13,21 @@ ASSET = dict(id="hood_cardinal", cls="hat", version=1, title="Cardinal hood", sl
 
 
 def make_crest(lod):
-    """Bold sweeping cardinal head crest rising proudly from the crown toward the upper back."""
+    """Soft rounded plush cardinal head crest sweeping smoothly backward (no harsh shark-fin gradient!)."""
     import kitspec as K
     steps = [
-        ((0.0, 0.448, 0.036), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.098, 0.052, 2.3),
-        ((0.0, 0.506, -0.008), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.086, 0.044, 2.2),
-        ((0.0, 0.574, -0.054), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.058, 0.032, 2.1),
-        ((0.0, 0.634, -0.098), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.022, 0.015, 2.0),
+        ((0.0, 0.432, 0.068), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.122, 0.072, 2.0),
+        ((0.0, 0.478, 0.032), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.112, 0.066, 2.0),
+        ((0.0, 0.528, -0.010), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.096, 0.056, 2.0),
+        ((0.0, 0.576, -0.050), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.072, 0.044, 2.0),
+        ((0.0, 0.610, -0.084), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.046, 0.030, 2.0),
+        ((0.0, 0.626, -0.104), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.024, 0.018, 2.0),
     ]
     if lod == 1:
-        steps = [steps[0], steps[1], steps[3]]
+        steps = [steps[0], steps[2], steps[4], steps[5]]
     elif lod == 2:
-        steps = [steps[0], steps[3]]
-    crest, _, _ = G.loft(steps, Q(10, 6, 4), cap0=False, cap1=True)
-    # Keep every crest vertex safely outside cap_outer_min (0.040)
+        steps = [steps[0], steps[3], steps[5]]
+    crest, _, _ = G.loft(steps, Q(12, 8, 5), cap0=False, cap1=True)
     rel = crest["v"] - H.C
     d_dir = rel / np.maximum(np.linalg.norm(rel, axis=1, keepdims=True), 1e-9)
     sd_val = np.array([K.fit_skull_sd(tuple(q)) for q in crest["v"]])
@@ -35,16 +36,8 @@ def make_crest(lod):
         crest["v"] = crest["v"] + d_dir * need[:, None]
         G.recalc_normals(crest)
     paint(crest, slot="hat", fam="wool")
-    paint(crest, slot="hat2", fam="wool", where=crest["v"][:, 1] > 0.545)
-    shade(crest, 0.82, 1.0, y0=0.41, y1=0.64)
-    parts = [crest]
-    if lod == 0:
-        # Smaller secondary side feather tufts tucked at the crest base for layered plumage silhouette
-        tuft = ball((0.048, 0.486, -0.022), (0.026, 0.054, 0.044), 6, 4)
-        tuft = xf(tuft, rot=(-0.45, 0.0, -0.22))
-        paint(tuft, slot="hat", fam="wool")
-        parts += [tuft, flipx(tuft)]
-    return join(parts)
+    shade(crest, 0.78, 1.0, y0=0.41, y1=0.63)
+    return crest
 
 
 def _clear_cap(part):
@@ -60,49 +53,30 @@ def _clear_cap(part):
 
 
 def make_beak(lod):
-    """Chunky conical golden-orange cardinal beak perched cleanly at y >= 0.245 (well clear of brows!)."""
+    """Bold proud conical cardinal beak blending smoothly into the front brim (y >= 0.218)."""
     steps = [
-        ((0.0, 0.284, 0.252), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.030, 0.038, 2.2),
-        ((0.0, 0.278, 0.290), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.021, 0.025, 2.1),
-        ((0.0, 0.268, 0.318), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.007, 0.008, 2.0),
+        ((0.0, 0.296, 0.236), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.040, 0.054, 2.0),
+        ((0.0, 0.284, 0.290), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.032, 0.042, 2.0),
+        ((0.0, 0.264, 0.336), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.020, 0.025, 2.0),
+        ((0.0, 0.244, 0.368), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.009, 0.011, 2.0),
     ]
-    if lod == 2:
-        steps = [steps[0], steps[2]]
-    beak, _, _ = G.loft(steps, Q(8, 6, 4), cap0=True, cap1=True)
+    if lod == 1:
+        steps = [steps[0], steps[2], steps[3]]
+    elif lod == 2:
+        steps = [steps[0], steps[3]]
+    beak, _, _ = G.loft(steps, Q(10, 7, 4), cap0=False, cap1=True)
     _clear_cap(beak)
-    paint(beak, slot="accent", fam="gloss")
-    shade(beak, 0.86, 1.0, y0=0.24, y1=0.32)
+    beak["v"][:, 1] = np.maximum(beak["v"][:, 1], 0.218)
+    paint(beak, colour="carrot", fam="wool")
+    shade(beak, 0.84, 1.0, y0=0.22, y1=0.33)
     return beak
-
-
-def make_mask(lod):
-    """Iconic dark charcoal cardinal facial mask band arching cleanly above y = 0.242."""
-    pts = [
-        (-0.112, 0.278, 0.232),
-        (-0.058, 0.292, 0.262),
-        (0.000,  0.295, 0.268),
-        (0.058,  0.292, 0.262),
-        (0.112,  0.278, 0.232),
-    ] if lod == 0 else [
-        (-0.105, 0.278, 0.234),
-        (0.000,  0.295, 0.268),
-        (0.105,  0.278, 0.234),
-    ]
-    rads = [0.013, 0.020, 0.022, 0.020, 0.013] if lod == 0 else [0.014, 0.022, 0.014]
-    band = tube(pts, rads, Q(6, 4))
-    _clear_cap(band)
-    paint(band, colour="coal", fam="wool")
-    return band
 
 
 def build(lod):
     dome = H.make_hood_shell(lod, seed=1001)
     crest = make_crest(lod)
     beak = make_beak(lod)
-    parts = [dome, crest, beak]
-    if lod < 2:
-        parts.append(make_mask(lod))
-    return H.finish_hood(parts, lod)
+    return H.finish_hood([dome, crest, beak], lod)
 
 
 def sockets():

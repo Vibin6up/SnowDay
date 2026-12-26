@@ -73,21 +73,38 @@ def fur_cuff(lod, s0=0.434, s1=0.488, rad=0.082):
 def build(lod):
     seg = Q(16, 10, 6)
     if lod == 0:
-        rows = [(0.614, 0.145, 0.120, 0.002)] + FULL
+        # Raised plush fur hem cuff (bulges outward +0.012) with tight crisp transition ring at y=0.658 -> 0.661!
+        rows = [
+            (0.614, 0.145, 0.120, 0.002),
+            (0.618, 0.242, 0.190, 0.002),
+            (0.638, 0.248, 0.196, 0.003),
+            (0.656, 0.244, 0.192, 0.003),
+            (0.660, 0.233, 0.181, 0.003),
+        ] + FULL[2:]
     elif lod == 1:
-        rows = [(0.614, 0.145, 0.120, 0.002)] + [FULL[i] for i in (0, 2, 4, 5, 6, 7, 8, 10, 12)]
+        rows = [
+            (0.614, 0.145, 0.120, 0.002),
+            (0.620, 0.244, 0.192, 0.002),
+            (0.655, 0.244, 0.192, 0.003),
+            (0.660, 0.232, 0.180, 0.003),
+        ] + [FULL[i] for i in (2, 4, 5, 6, 7, 8, 10, 12)]
     else:
-        rows = [FULL[i] for i in (0, 3, 5, 8, 12)]
+        rows = [
+            (0.618, 0.242, 0.190, 0.002),
+            (0.656, 0.240, 0.188, 0.003),
+        ] + [FULL[i] for i in (3, 5, 8, 12)]
 
     body = G.trunk(rows, seg, pw=PW)
     v = body["v"]
-    hem_fur = v[:, 1] < 0.654
+    hem_fur = v[:, 1] < 0.658
     paint(body, slot="main", fam="shell")
     paint(body, slot="fluff", fam="wool", where=hem_fur)
     if lod == 0:
-        # Soft pillowy fur trim puff along the parka's bottom hem
-        bot_m = hem_fur & (v[:, 1] > 0.616)
-        v[:, [0, 2]] = np.where(bot_m[:, None], v[:, [0, 2]] * 1.028, v[:, [0, 2]])
+        # Subtle organic faux-fur puff undulation along the raised hem cuff
+        bot_m = hem_fur & (v[:, 1] > 0.617)
+        ang = np.arctan2(v[:, 0], v[:, 2] + 0.002)
+        puff = 1.0 + 0.016 * np.cos(ang * 8.0)
+        v[:, [0, 2]] = np.where(bot_m[:, None], v[:, [0, 2]] * puff[:, None], v[:, [0, 2]])
         G.recalc_normals(body)
     G.trunk_weights(body, hem_follows_thighs=0.62)
 
@@ -191,9 +208,10 @@ def build(lod):
     smooth_ao(p, 1)
     p["ao"] = p["ao"] * keep / np.maximum(keep.max(), 1e-9)
     if lod < 2:
-        # Crisp cinch shadow right above and below the waist belt
+        # Crisp cinch shadow right above and below the waist belt + crisp tucked shadow right above fur hem cuff
         G.line_ao(p, p["v"][:, 1], 0.880, 0.009, 0.32)
         G.line_ao(p, p["v"][:, 1], 0.930, 0.009, 0.28)
+        G.line_ao(p, p["v"][:, 1], 0.660, 0.008, 0.30)
     return p
 
 

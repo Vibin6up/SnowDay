@@ -244,6 +244,9 @@
       }
     },
     clap() {
+      const now = Date.now();
+      if (now - (SFX._lastClapAt || 0) < 220) return;
+      SFX._lastClapAt = now;
       [0, 0.14, 0.28, 0.41].forEach((d, i) => {
         const p = bus((i % 2 ? 0.18 : -0.18));
         nz(at(d), 0.055, 0.085, "bandpass", (1380 + (i % 2) * 180) * vary(0.1), 0, p, 1.3, 0.002);
@@ -1404,7 +1407,9 @@
      tap anywhere speaks an empty line. Nothing is assumed: until one has really been taken, the next taps try again
      (a few times only, for browsers without any voice). */
   let speechOpen = false, openTries = 0, openLine = null;
+  const hasKokoro = () => !!(SD.TTS && SD.TTS.status && SD.TTS.status().manifestLoaded);
   function openSpeech() {
+    if (hasKokoro()) return;
     const syn = window.speechSynthesis;
     if (speechOpen || openTries >= 6 || !syn || !window.SpeechSynthesisUtterance) return;
     try {
@@ -1487,10 +1492,11 @@
       if (opts.onEnd) { try { opts.onEnd(); } catch (e) {} }
     };
     if (SD.TTS && SD.TTS.playClip) {
+      const noRob = !opts.allowSynth && (!!opts.noFallback || hasKokoro());
       return SD.TTS.playClip(clipKey, gender, fallbackText, {
         rate: opts.rate,
         volume: opts.volume,
-        noFallback: !!opts.noFallback,
+        noFallback: noRob,
         onStart: () => { started = true; lastSpeak = Date.now(); if (opts.onStart) opts.onStart(); },
         onDone: finish
       });
@@ -1531,8 +1537,9 @@
         onStart: () => { started = true; lastSpeak = Date.now(); if (opts.onStart) opts.onStart(); },
         onDone: finish
       }).then((ok) => {
-        if (!ok && opts.fallbackText && !opts.noFallback && my === token) {
-          A.say(opts.fallbackText, { force: true, gender, rate: opts.rate, noClipMatch: true, onDone: opts.onDone, onEnd: opts.onEnd });
+        const noRob = !opts.allowSynth && (!!opts.noFallback || hasKokoro());
+        if (!ok && opts.fallbackText && !noRob && my === token) {
+          A.say(opts.fallbackText, { force: true, gender, rate: opts.rate, noClipMatch: true, allowSynth: !!opts.allowSynth, onDone: opts.onDone, onEnd: opts.onEnd });
         }
         return ok;
       });
@@ -1564,24 +1571,38 @@
       return my;
     }
     if (!o.noClipMatch && SD.TTS && SD.TTS.findPhrase) {
-      if (SD.TTS.loadQIndex && SD.TTS.status && !SD.TTS.status().qIndexLoaded) SD.TTS.loadQIndex();
+      const st = SD.TTS.status ? SD.TTS.status() : null;
+      if (st && (!st.manifestLoaded || !st.qIndexLoaded) && !o._waited && SD.TTS.waitReady && SD.TTS.speak) {
+        const my = ++token;
+        if (SD.TTS.stop) { try { SD.TTS.stop(); } catch (e) {} }
+        if (SD.Clips) SD.Clips.stop();
+        try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (e) {}
+        ttsSpeaking = true;
+        lastSpeak = Date.now() + 300; tick();
+        SD.TTS.waitReady(1500).then(() => {
+          if (my !== token) return;
+          A.say(parts, Object.assign({}, o, { force: force, _waited: true }));
+        });
+        return my;
+      }
+      const noRob = !o.allowSynth && (!!o.noFallback || hasKokoro());
       const rawArr = Array.isArray(parts) ? parts : [parts];
       if (rawArr.length === 1 && typeof rawArr[0] === "string") {
         const hit = SD.TTS.findPhrase(rawArr[0], o.gender);
         if (hit && hit.key) {
           const my = ++token;
-          A.playVoiceClip(hit.key, o.gender || "narrator", rawArr[0], Object.assign({}, o, { force: true, _token: my, noFallback: !!o.noFallback }));
+          A.playVoiceClip(hit.key, o.gender || "narrator", rawArr[0], Object.assign({}, o, { force: true, _token: my, noFallback: noRob }));
           return my;
         }
         if (SD.TTS.resolveStitch && SD.TTS.playSequence) {
           const seq = SD.TTS.resolveStitch(rawArr[0], o.gender);
           if (seq && seq.length) {
             const my = ++token;
-            A.playVoiceSequence(seq, o.gender || "narrator", Object.assign({}, o, { force: true, _token: my, fallbackText: o.noFallback ? "" : rawArr[0], noFallback: !!o.noFallback }));
+            A.playVoiceSequence(seq, o.gender || "narrator", Object.assign({}, o, { force: true, _token: my, fallbackText: noRob ? "" : rawArr[0], noFallback: noRob }));
             return my;
           }
         }
-        if (o.noFallback) {
+        if (noRob) {
           if (o.onDone || o.onEnd) setTimeout(() => { if (o.onDone) o.onDone(); if (o.onEnd) o.onEnd(); }, 0);
           return 0;
         }
@@ -1613,14 +1634,15 @@
         parts = expanded;
       }
     }
-    if (!window.speechSynthesis) {                    // nothing can read it: still report "done" so no caller waits for ever
+    const noRobotic = !o.allowSynth && (!!o.noFallback || hasKokoro());
+    if (!window.speechSynthesis && !(SD.TTS && SD.TTS.playClip)) {  // nothing can read it: still report "done" so no caller waits for ever
       if (o.onDone || o.onEnd) setTimeout(() => { if (o.onDone) o.onDone(); if (o.onEnd) o.onEnd(); }, 0);
       return 0;
     }
     const my = ++token; parts = Array.isArray(parts) ? parts : [parts];
     try { if (SD.TTS && SD.TTS.stop) SD.TTS.stop(); } catch (e) {}
     if (SD.Clips) SD.Clips.stop();
-    try { speechSynthesis.cancel(); } catch (e) {}
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
     keep = [];
     clearTimeout(idleTimer); idleTimer = null;
     clearTimeout(stuckTimer); stuckTimer = null;
@@ -1654,7 +1676,7 @@
           if (clipPromise && typeof clipPromise.then === "function") {
             clipPromise.then((ok) => {
               if (my !== token) return;
-              if (ok || o.noFallback) { goNext(); return; }
+              if (ok || noRobotic) { goNext(); return; }
               speakPartSynth(pText, idx, my, next, o);
             });
             return;
@@ -1672,7 +1694,7 @@
             if (seqPromise && typeof seqPromise.then === "function") {
               seqPromise.then((ok) => {
                 if (my !== token) return;
-                if (ok || o.noFallback) { goNext(); return; }
+                if (ok || noRobotic) { goNext(); return; }
                 speakPartSynth(pText, idx, my, next, o);
               });
               return;
@@ -1680,7 +1702,7 @@
           }
         }
       }
-      if (o.noFallback) { next(); return; }
+      if (noRobotic || !window.speechSynthesis) { next(); return; }
       speakPartSynth(pText, idx, my, next, o);
     };
     const speakPartSynth = (text, idx, tok, nextFn, opts) => {

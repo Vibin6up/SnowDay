@@ -131,9 +131,9 @@ def build(lod):
     shade(btn, 0.78, 1.0)
     parts.append(btn)
 
-    # Cute woven snow-day tag patch seated flush on the front-left side of the folded cuff (lod0 & lod1)
+    # Cute subtle cuff label matched to cuff colour (zero stray coloured sliver poking out in front view!)
     if lod < 2:
-        tag_a = 0.68                                               # front-left side of the cuff (~39 deg forward of ear)
+        tag_a = 0.06                                               # pure side of cuff
         tag_h = 0.895
         p0 = surface_pt(np.array([tag_a]), np.array([tag_h]), np.array([1.0]), lod)[0]
         pa = surface_pt(np.array([tag_a + 0.02]), np.array([tag_h]), np.array([1.0]), lod)[0]
@@ -148,14 +148,13 @@ def build(lod):
         t_n /= np.maximum(np.linalg.norm(t_n), 1e-12)
         t_v = np.cross(t_n, t_u)
         t_v /= np.maximum(np.linalg.norm(t_v), 1e-12)
-        # Build flat woven patch in local frame (X=along cuff, Y=up cuff, Z=outward) and seat flush (embedded 0.003)
-        tag = ball((0.0, 0.0, 0.0), (0.024, 0.018, 0.009), Q(8, 6), Q(4, 3))
+        tag = ball((0.0, 0.0, 0.0), (0.026, 0.018, 0.006), Q(8, 6), Q(4, 3))
         B = np.stack([t_u, t_v, t_n], axis=1)
-        tag_c = p0 + t_n * 0.0025
+        tag_c = p0 + t_n * 0.0012
         tag["v"] = tag["v"] @ B.T + tag_c[None, :]
         tag["n"] = tag["n"] @ B.T
         tag["n"] /= np.maximum(np.linalg.norm(tag["n"], axis=1, keepdims=True), 1e-12)
-        paint(tag, slot="accent", fam="wool")
+        paint(tag, slot="hat2", fam="wool")
         shade(tag, 0.84, 1.0)
         parts.append(tag)
 

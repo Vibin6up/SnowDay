@@ -185,19 +185,37 @@
   var ACT_CLIP = {
     cheer: "cheer",
     wave: "wave",
+    clap: "idle",
+    dance: "idle",
+    thumbsup: "idle",
+    hop: "jump",
+    snowangel: "idle",
+    backflip: "jump",
+    juggle: "idle",
+    waddle: "walk",
+    robot: "idle",
+    spin: "cheer",
+    frostcomet: "cheer",
     throw: "throw",
     sad: "sad",
-    oops: "face_wrong",
-    hop: "jump",
-    backflip: "jump",
-    clap: "cheer",
-    thumbsup: "point",
-    dance: "cheer",
-    juggle: "wave",
-    waddle: "walk",
-    robot: "point",
-    frostcomet: "cheer"
+    oops: "idle"
   };
+  var ACT_RATE = {
+    hop: 1.65,
+    backflip: 1.1,
+    throw: 1.55,
+    waddle: 1.15
+  };
+  var KIT_ROBOT_REST = [0, 0, -0.14, 0.14, 0, 0, 0, 0, 0, 0, -0.10, -0.10, 0, 0];
+  // [armL.rx, armR.rx, armL.rz, armR.rz, head.rx, head.ry, head.rz, chest.rz, thighL.rx, thighR.rx, foreL.rx, foreR.rx, shinL.rx, shinR.rx]
+  var KIT_ROBOT_POSES = [
+    [-1.52, -0.04, 0.08, -1.48, 0.0, 0.56, 0.0, 0.0, 0.0, -0.45, -1.55, -0.10, 0.0, 0.90],
+    [-0.04, -1.52, 1.48, -0.08, 0.0, -0.56, 0.0, 0.12, -0.45, 0.0, -0.10, -1.55, 0.90, 0.0],
+    [-1.52, -1.52, 0.10, -0.10, 0.22, 0.0, 0.22, 0.0, -0.35, -0.35, -1.55, -1.55, 0.65, 0.65],
+    [-0.06, -1.52, 1.48, -0.12, -0.10, 0.52, -0.22, -0.12, 0.0, -0.52, -1.55, -0.12, 0.0, 0.95],
+    [-1.52, -0.06, 0.12, -1.48, 0.18, -0.48, 0.0, 0.08, -0.52, 0.0, -0.12, -1.55, 0.95, 0.0],
+    [-0.78, -0.78, 1.25, -1.25, -0.18, 0.0, 0.0, 0.0, -0.20, -0.20, -1.55, -1.55, 0.40, 0.40]
+  ];
 
   Bridge.ready = false;
   Bridge.failed = false;
@@ -609,23 +627,477 @@
 
   Bridge.applyWheelchairPose = applyWheelchairPose;
 
+  function setEulerBone(bone, rx, ry, rz, order) {
+    if (!bone || !bone.rotation) return;
+    bone.rotation.set(rx, ry, rz, order || "XYZ");
+    bone.updateMatrix();
+  }
+
+  function makeStarSprite(T, glyph, colorHex) {
+    if (!T || !T.Sprite || !T.SpriteMaterial || !T.CanvasTexture || typeof document === "undefined") return null;
+    var c = document.createElement("canvas");
+    c.width = 96; c.height = 96;
+    var g = c.getContext && c.getContext("2d");
+    if (!g) return null;
+    var grad = g.createRadialGradient(48, 48, 6, 48, 48, 46);
+    grad.addColorStop(0, "rgba(255,248,180,0.98)");
+    grad.addColorStop(0.55, "rgba(255,212,72,0.52)");
+    grad.addColorStop(1, "rgba(255,212,72,0)");
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(48, 48, 42, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 5;
+    g.strokeStyle = "#1d2b4f";
+    g.beginPath(); g.arc(48, 48, 34, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = "rgba(255,250,210,0.96)";
+    g.beginPath(); g.arc(48, 48, 31.5, 0, Math.PI * 2); g.fill();
+    g.font = "bold 42px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = colorHex || "#ffd84d";
+    g.fillText(glyph, 48, 50);
+    var tex = new T.CanvasTexture(c);
+    var mat = new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+    var sp = new T.Sprite(mat);
+    sp.renderOrder = 10;
+    return sp;
+  }
+
+  function makeAngelDecal(T) {
+    if (!T || !T.PlaneGeometry || !T.MeshBasicMaterial || !T.CanvasTexture || typeof document === "undefined") return null;
+    var c = document.createElement("canvas");
+    c.width = 256; c.height = 256;
+    var g = c.getContext && c.getContext("2d");
+    if (!g) return null;
+    g.clearRect(0, 0, 256, 256);
+    g.fillStyle = "rgba(130, 178, 228, 0.42)";
+    // Left & right angel wing arcs
+    g.save();
+    g.translate(128, 118);
+    g.beginPath(); g.ellipse(-62, -16, 48, 28, -0.45, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(62, -16, 48, 28, 0.45, 0, Math.PI * 2); g.fill();
+    // Skirt / leg sweep triangle
+    g.beginPath(); g.moveTo(0, 2); g.lineTo(-56, 98); g.quadraticCurveTo(0, 112, 56, 98); g.closePath(); g.fill();
+    // Head imprint circle
+    g.beginPath(); g.arc(0, -68, 26, 0, Math.PI * 2); g.fill();
+    // Subtle inner snow rim highlight
+    g.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    g.lineWidth = 4;
+    g.beginPath(); g.arc(0, -68, 26, 0, Math.PI * 2); g.stroke();
+    g.restore();
+    var tex = new T.CanvasTexture(c);
+    var mat = new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.9, depthWrite: false });
+    var mesh = new T.Mesh(new T.PlaneGeometry(2.6, 2.8), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(0, 0.03, -0.95);
+    mesh.visible = false;
+    return mesh;
+  }
+
+  function ensureEmoteProps(st, kid) {
+    if (st.emoteProps) {
+      if (kid && kid.root && st.emoteProps.angel && st.emoteProps.angel.parent !== kid.root) {
+        kid.root.add(st.emoteProps.angel);
+      }
+      return st.emoteProps;
+    }
+    var T = global.THREE;
+    if (!T || !T.Group || !T.Mesh || !T.SphereGeometry || !T.MeshLambertMaterial || !st.grp) return null;
+    var g = new T.Group();
+    g.name = "sd_emote_props";
+    var snowGeo = new T.SphereGeometry(0.095, 10, 8);
+    var snowMat = new T.MeshLambertMaterial({ color: 0xf4f9ff, emissive: 0x3b6399, emissiveIntensity: 0.28 });
+    var snowballs = [];
+    for (var i = 0; i < 3; i++) {
+      var m = new T.Mesh(snowGeo, snowMat);
+      m.visible = false;
+      g.add(m);
+      snowballs.push(m);
+    }
+    var sparkGeo = new T.SphereGeometry(0.068, 7, 5);
+    var sparkCols = [0x46d8ff, 0xffffff, 0xffcf4a, 0x2ea8ff, 0xffe46b, 0x62e6ff, 0xffffff, 0xff9f2e];
+    var sparks = [];
+    for (var j = 0; j < sparkCols.length; j++) {
+      var sm = new T.Mesh(sparkGeo, new T.MeshLambertMaterial({ color: sparkCols[j], emissive: sparkCols[j], emissiveIntensity: 0.95 }));
+      sm.visible = false;
+      g.add(sm);
+      sparks.push(sm);
+    }
+    var thumbSprite = makeStarSprite(T, "\uD83D\uDC4D", "#ffcf4a");
+    if (thumbSprite) {
+      thumbSprite.scale.set(0.42, 0.42, 1);
+      thumbSprite.visible = false;
+      g.add(thumbSprite);
+    }
+    var angel = makeAngelDecal(T);
+    if (angel && kid && kid.root) {
+      kid.root.add(angel);
+    }
+    st.grp.add(g);
+    st.emoteProps = { group: g, snowballs: snowballs, sparks: sparks, thumb: thumbSprite, angel: angel };
+    return st.emoteProps;
+  }
+
+  function hideEmoteProps(st) {
+    var ep = st && st.emoteProps;
+    if (!ep) return;
+    var i;
+    for (i = 0; i < ep.snowballs.length; i++) ep.snowballs[i].visible = false;
+    for (i = 0; i < ep.sparks.length; i++) ep.sparks[i].visible = false;
+    if (ep.thumb) ep.thumb.visible = false;
+    if (ep.angel) ep.angel.visible = false;
+  }
+
+  function disposeEmoteProps(st) {
+    var ep = st && st.emoteProps;
+    if (!ep) return;
+    if (ep.group && ep.group.parent) ep.group.parent.remove(ep.group);
+    if (ep.angel) {
+      if (ep.angel.parent) ep.angel.parent.remove(ep.angel);
+      if (ep.angel.geometry) ep.angel.geometry.dispose();
+      if (ep.angel.material) {
+        if (ep.angel.material.map) ep.angel.material.map.dispose();
+        ep.angel.material.dispose();
+      }
+    }
+    if (ep.snowballs.length && ep.snowballs[0].geometry) ep.snowballs[0].geometry.dispose();
+    if (ep.snowballs.length && ep.snowballs[0].material) ep.snowballs[0].material.dispose();
+    if (ep.sparks.length && ep.sparks[0].geometry) ep.sparks[0].geometry.dispose();
+    for (var i = 0; i < ep.sparks.length; i++) {
+      if (ep.sparks[i].material) ep.sparks[i].material.dispose();
+    }
+    if (ep.thumb && ep.thumb.material) {
+      if (ep.thumb.material.map) ep.thumb.material.map.dispose();
+      ep.thumb.material.dispose();
+    }
+    st.emoteProps = null;
+  }
+
+  function sstep(a, b, x) {
+    var t = (x - a) / (b - a);
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+    return t * t * (3 - 2 * t);
+  }
+
+  function lerpNum(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function applyEmotePose(kid, st) {
+    if (!kid || !kid.act || !kid.act.type || !st || !st.grp || !st.grp.userData || !st.grp.userData.bones) return;
+    var type = kid.act.type;
+    var B = st.grp.userData.bones;
+    var k = Math.max(0, Math.min(1, kid.act.p || 0));
+    var env = Math.max(0, Math.min(1, k / 0.14, (1 - k) / 0.18));
+    var T = kid.t || 0;
+    var rm = (SD.E && SD.E.reduceMotion) ? 0.25 : 1;
+    var wc = !!st.wheelchair;
+    var dirty = false;
+    hideEmoteProps(st);
+
+    if (type === "cheer") {
+      // Crisp symmetric two-hand overhead V at jump apex (no half-wave).
+      var cBounce = Math.sin(T * 14 * rm) * 0.08 * env;
+      setEulerBone(B.armL, (-2.55 + cBounce) * env, -0.18 * env, (0.50 + Math.abs(cBounce) * 0.3) * env, "YXZ");
+      setEulerBone(B.armR, (-2.55 + cBounce) * env, 0.18 * env, (-0.50 - Math.abs(cBounce) * 0.3) * env, "YXZ");
+      setEulerBone(B.foreL, -0.22 * env, 0, 0);
+      setEulerBone(B.foreR, -0.22 * env, 0, 0);
+      if (B.chest) setEulerBone(B.chest, -0.10 * env, 0, 0);
+      if (B.head) setEulerBone(B.head, -0.16 * env, 0, 0);
+      dirty = true;
+    } else if (type === "clap") {
+      // Exact YXZ pitch-then-adduction; slightly lower chest height so full smile/chin clears mittens.
+      var hit = Math.pow(0.5 - 0.5 * Math.cos(T * 15 * rm), 1.35);
+      var openAmt = 0.62 * (1 - hit);
+      setEulerBone(B.armL, -1.06 * env, (-0.50 + openAmt) * env, -0.04 * env, "YXZ");
+      setEulerBone(B.armR, -1.06 * env, (0.50 - openAmt) * env, 0.04 * env, "YXZ");
+      setEulerBone(B.foreL, -0.34 * env, (-0.30 + openAmt * 0.30) * env, 0, "YXZ");
+      setEulerBone(B.foreR, -0.34 * env, (0.30 - openAmt * 0.30) * env, 0, "YXZ");
+      if (B.chest) setEulerBone(B.chest, 0.08 * env, 0, Math.sin(T * 7.5 * rm) * 0.05 * env);
+      if (B.head) setEulerBone(B.head, -0.05 * env, 0, Math.sin(T * 4 * rm) * 0.07 * env);
+      dirty = true;
+    } else if (type === "dance") {
+      // Unmistakably asymmetric disco at ALL phases: one arm points high overhead while the other
+      // sweeps low across the hip, swapping smoothly every beat with opposing torso tilt & bounce.
+      var b1 = Math.sin(T * 7.6 * rm);
+      var b2 = Math.sin(T * 3.8 * rm);
+      var raw = Math.max(-1, Math.min(1, b2 / 0.25));
+      var tR = 0.5 + 0.5 * raw;
+      tR = tR * tR * (3 - 2 * tR);
+      var sDir = tR * 2 - 1;
+      var groove = 0.35 + 0.65 * Math.abs(b2);
+      var hiPitch = -2.38 + 0.14 * b1;
+      var loPitch = -0.52 + 0.12 * b1;
+      setEulerBone(B.armR, (loPitch + (hiPitch - loPitch) * tR) * env, (0.44 - 0.30 * tR) * env, ((-0.22 - 0.10 * groove) + (-0.56 - 0.08 * groove) * tR) * env, "YXZ");
+      setEulerBone(B.foreR, (-1.18 + 1.00 * tR) * env, (0.18 * (1 - tR)) * env, 0, "YXZ");
+      setEulerBone(B.armL, (hiPitch + (loPitch - hiPitch) * tR) * env, (-0.14 - 0.30 * tR) * env, ((0.78 + 0.18 * groove) + (-0.56 - 0.08 * groove) * tR) * env, "YXZ");
+      setEulerBone(B.foreL, (-0.18 - 1.00 * tR) * env, (-0.18 * tR) * env, 0, "YXZ");
+      if (B.spine) setEulerBone(B.spine, 0.06 * env, 0.28 * sDir * groove * env, 0.20 * sDir * groove * env);
+      if (B.chest) setEulerBone(B.chest, -0.05 * env, -0.22 * sDir * groove * env, -0.14 * sDir * groove * env);
+      if (B.head) setEulerBone(B.head, Math.abs(b1) * 0.08 * env, -0.22 * sDir * env, -0.18 * sDir * groove * env);
+      if (!wc) {
+        if (B.thighL) setEulerBone(B.thighL, -0.44 * (0.12 + (groove - 0.12) * tR) * env, 0, 0);
+        if (B.thighR) setEulerBone(B.thighR, -0.44 * (groove + (0.12 - groove) * tR) * env, 0, 0);
+        if (B.shinL) setEulerBone(B.shinL, 0.60 * (0.12 + (groove - 0.12) * tR) * env, 0, 0);
+        if (B.shinR) setEulerBone(B.shinR, 0.60 * (groove + (0.12 - groove) * tR) * env, 0, 0);
+      }
+      dirty = true;
+    } else if (type === "thumbsup") {
+      // Forward chest-level proud right arm + golden thumbs-up badge sprite beside mitten.
+      setEulerBone(B.armR, -1.24 * env, 0.14 * env, -0.10 * env, "YXZ");
+      setEulerBone(B.foreR, -1.06 * env, 0.10 * env, 0, "YXZ");
+      setEulerBone(B.armL, -0.26 * env, 0, 0.30 * env);
+      setEulerBone(B.foreL, -0.82 * env, 0, 0);
+      if (B.chest) setEulerBone(B.chest, -0.06 * env, -0.12 * env, -0.06 * env);
+      if (B.head) setEulerBone(B.head, -0.06 * env + Math.sin(T * 5 * rm) * 0.04 * env, -0.10 * env, -0.10 * env);
+      var epT = ensureEmoteProps(st, kid);
+      if (epT && epT.thumb) {
+        var popS = 0.34 + 0.14 * Math.sin(Math.min(1, k * 2.5) * Math.PI * 0.5) + 0.03 * Math.sin(T * 8 * rm);
+        epT.thumb.visible = env > 0.15;
+        epT.thumb.position.set(-0.56, 1.38 + 0.05 * Math.sin(T * 6 * rm), 0.46);
+        epT.thumb.scale.set(popS * env, popS * env, 1);
+      }
+      dirty = true;
+    } else if (type === "snowangel") {
+      var sw = 0.5 - 0.5 * Math.cos(T * 4.2 * rm);
+      var dn = sstep(0, 0.16, k) * (1 - sstep(0.86, 1, k));
+      if (wc) {
+        // Safe seated wheelchair snow-angel celebration: upright sweeping arms, zero tipping.
+        setEulerBone(B.armL, -0.22 * dn, 0, (0.35 + 1.55 * sw) * dn);
+        setEulerBone(B.armR, -0.22 * dn, 0, -(0.35 + 1.55 * sw) * dn);
+        setEulerBone(B.foreL, -0.18 * dn, 0, 0);
+        setEulerBone(B.foreR, -0.18 * dn, 0, 0);
+        if (B.head) setEulerBone(B.head, -0.08 * dn, Math.sin(T * 2.4 * rm) * 0.16 * dn, 0);
+      } else {
+        setEulerBone(B.armL, 0.04 * dn, 0, (0.35 + 1.95 * sw) * dn);
+        setEulerBone(B.armR, 0.04 * dn, 0, -(0.35 + 1.95 * sw) * dn);
+        setEulerBone(B.foreL, -0.08 * dn, 0, 0);
+        setEulerBone(B.foreR, -0.08 * dn, 0, 0);
+        setEulerBone(B.thighL, 0.04 * dn, 0, (0.06 + 0.52 * sw) * dn);
+        setEulerBone(B.thighR, 0.04 * dn, 0, -(0.06 + 0.52 * sw) * dn);
+        setEulerBone(B.shinL, 0.06 * dn, 0, 0);
+        setEulerBone(B.shinR, 0.06 * dn, 0, 0);
+        if (B.head) setEulerBone(B.head, -0.12 * dn, Math.sin(T * 2.1 * rm) * 0.16 * dn, 0);
+        var epA = ensureEmoteProps(st, kid);
+        if (epA && epA.angel) {
+          epA.angel.visible = dn > 0.08;
+          if (epA.angel.material) epA.angel.material.opacity = 0.92 * dn;
+        }
+      }
+      dirty = true;
+    } else if (type === "backflip") {
+      if (wc) {
+        // Safe wheelchair spin/cheer celebration: zero chair pitch tipping.
+        setEulerBone(B.armL, -2.35 * env, -0.18 * env, 0.48 * env, "YXZ");
+        setEulerBone(B.armR, -2.35 * env, 0.18 * env, -0.48 * env, "YXZ");
+        setEulerBone(B.foreL, -0.25 * env, 0, 0);
+        setEulerBone(B.foreR, -0.25 * env, 0, 0);
+        if (B.head) setEulerBone(B.head, -0.14 * env, 0, 0);
+      } else {
+        var tk = Math.sin(Math.max(0, Math.min(1, (k - 0.18) / 0.56)) * Math.PI);
+        if (k < 0.18 || k > 0.74) tk = 0;
+        // Tuck arms tightly inward toward shins during mid-flip.
+        setEulerBone(B.armL, (-1.05 * tk - 0.25 * (1 - tk)) * env, -0.22 * tk * env, (0.80 * (1 - tk) + 0.10 * tk) * env, "YXZ");
+        setEulerBone(B.armR, (-1.05 * tk - 0.25 * (1 - tk)) * env, 0.22 * tk * env, -(0.80 * (1 - tk) + 0.10 * tk) * env, "YXZ");
+        setEulerBone(B.foreL, (-1.02 * tk - 0.15 * (1 - tk)) * env, 0, 0);
+        setEulerBone(B.foreR, (-1.02 * tk - 0.15 * (1 - tk)) * env, 0, 0);
+        setEulerBone(B.thighL, -1.12 * tk * env, 0, 0);
+        setEulerBone(B.thighR, -1.12 * tk * env, 0, 0);
+        setEulerBone(B.shinL, 1.48 * tk * env, 0, 0);
+        setEulerBone(B.shinR, 1.48 * tk * env, 0, 0);
+        if (B.spine) setEulerBone(B.spine, 0.42 * tk * env, 0, 0);
+      }
+      dirty = true;
+    } else if (type === "juggle") {
+      // Tucked elbows near ribs + alternating scoop/toss + 3 real orbiting snowball meshes!
+      var jp = k * Math.PI * 6 * rm;
+      var sL = Math.sin(jp), sR = -sL;
+      setEulerBone(B.armL, (-0.52 - 0.34 * Math.max(0, sL)) * env, -0.18 * env, 0.08 * env, "YXZ");
+      setEulerBone(B.armR, (-0.52 - 0.34 * Math.max(0, sR)) * env, 0.18 * env, -0.08 * env, "YXZ");
+      setEulerBone(B.foreL, (-1.22 + 0.46 * sL) * env, -0.16 * env, 0, "YXZ");
+      setEulerBone(B.foreR, (-1.22 + 0.46 * sR) * env, 0.16 * env, 0, "YXZ");
+      if (B.spine) setEulerBone(B.spine, 0.05 * env, 0.10 * sL * env, -0.06 * sL * env);
+      if (B.head) setEulerBone(B.head, (-0.18 - 0.08 * Math.abs(sL)) * env, 0.32 * sL * env, -0.06 * sL * env);
+      var epJ = ensureEmoteProps(st, kid);
+      if (epJ && epJ.snowballs) {
+        // Wide unmistakable 3-ball rainbow arc above & out in front (never temple ears!).
+        var jSlots = [
+          [-0.58, 1.34, 0.58],
+          [0.00, 1.98, 0.58],
+          [0.58, 1.46, 0.58]
+        ];
+        for (var bi = 0; bi < epJ.snowballs.length; bi++) {
+          var sb = epJ.snowballs[bi];
+          var ph = (k * 2.2 + bi / 3.0) % 1.0;
+          var wob = Math.sin(ph * Math.PI * 2);
+          var base = jSlots[bi];
+          var sx = base[0] * (0.92 + 0.12 * wob);
+          var sy = base[1] + 0.18 * Math.sin(ph * Math.PI);
+          var sz = base[2] + 0.06 * Math.cos(ph * Math.PI * 2);
+          sb.visible = env > 0.15;
+          sb.position.set(sx, sy, sz);
+          sb.scale.setScalar(0.95 + 0.15 * env);
+        }
+      }
+      dirty = true;
+    } else if (type === "waddle") {
+      // Low cute penguin flippers tucked near sides (zero airplane arms).
+      var wp = k * Math.PI * 6 * rm;
+      var ws = Math.sin(wp + 0.7);
+      setEulerBone(B.armL, -0.08 * env, 0, (0.28 + 0.16 * Math.max(0, ws)) * env);
+      setEulerBone(B.armR, -0.08 * env, 0, -(0.28 + 0.16 * Math.max(0, -ws)) * env);
+      setEulerBone(B.foreL, -0.08 * env, 0, 0);
+      setEulerBone(B.foreR, -0.08 * env, 0, 0);
+      if (B.spine) setEulerBone(B.spine, 0.15 * env, 0.10 * ws * env, 0.22 * ws * env);
+      if (B.head) setEulerBone(B.head, -0.05 * env, 0.22 * ws * env, -0.26 * ws * env);
+      dirty = true;
+    } else if (type === "robot") {
+      // Crisp stepped 90° L-shaped arm bends + knee pops + mechanical head snaps.
+      var rn = KIT_ROBOT_POSES.length;
+      var ru = k * rn;
+      var step = Math.min(rn - 1, Math.floor(ru));
+      var snap = sstep(0, 0.22, ru - step);
+      var p0 = step === 0 ? KIT_ROBOT_REST : KIT_ROBOT_POSES[step - 1];
+      var p1 = KIT_ROBOT_POSES[step];
+      setEulerBone(B.armL, lerpNum(p0[0], p1[0], snap) * env, 0, lerpNum(p0[2], p1[2], snap) * env);
+      setEulerBone(B.armR, lerpNum(p0[1], p1[1], snap) * env, 0, lerpNum(p0[3], p1[3], snap) * env);
+      setEulerBone(B.foreL, lerpNum(p0[10], p1[10], snap) * env, 0, 0);
+      setEulerBone(B.foreR, lerpNum(p0[11], p1[11], snap) * env, 0, 0);
+      if (B.head) setEulerBone(B.head, lerpNum(p0[4], p1[4], snap) * env, lerpNum(p0[5], p1[5], snap) * env, lerpNum(p0[6], p1[6], snap) * env);
+      if (B.chest) setEulerBone(B.chest, 0, lerpNum(p0[5], p1[5], snap) * 0.32 * env, lerpNum(p0[7], p1[7], snap) * env);
+      if (!wc) {
+        if (B.thighL) setEulerBone(B.thighL, lerpNum(p0[8], p1[8], snap) * env, 0, 0);
+        if (B.thighR) setEulerBone(B.thighR, lerpNum(p0[9], p1[9], snap) * env, 0, 0);
+        if (B.shinL) setEulerBone(B.shinL, lerpNum(p0[12], p1[12], snap) * env, 0, 0);
+        if (B.shinR) setEulerBone(B.shinR, lerpNum(p0[13], p1[13], snap) * env, 0, 0);
+      }
+      dirty = true;
+    } else if (type === "spin") {
+      // Graceful figure-skater arms (one rounded high, one curved low/out) + orbiting sparkle trail.
+      setEulerBone(B.armL, -2.18 * env, -0.22 * env, 0.34 * env, "YXZ");
+      setEulerBone(B.armR, -0.82 * env, 0.28 * env, -0.52 * env, "YXZ");
+      setEulerBone(B.foreL, -0.52 * env, 0, 0);
+      setEulerBone(B.foreR, -0.42 * env, 0, 0);
+      if (B.chest) setEulerBone(B.chest, -0.06 * env, 0, 0.12 * env);
+      if (B.head) setEulerBone(B.head, -0.08 * env, -0.10 * env, 0);
+      var epS = ensureEmoteProps(st, kid);
+      if (epS && epS.sparks && !(SD.E && SD.E.reduceMotion)) {
+        for (var si = 0; si < epS.sparks.length; si++) {
+          var ang = si * (Math.PI * 2 / epS.sparks.length) - k * Math.PI * 6;
+          var rad = 0.68 + 0.16 * Math.sin(si * 1.9 + k * 8);
+          epS.sparks[si].visible = env > 0.12;
+          epS.sparks[si].position.set(Math.cos(ang) * rad, 0.35 + (si / epS.sparks.length) * 1.45, Math.sin(ang) * rad);
+          epS.sparks[si].scale.setScalar((0.95 + 0.55 * Math.sin(T * 12 + si)) * env);
+        }
+      }
+      dirty = true;
+    } else if (type === "frostcomet") {
+      if (wc) {
+        // Safe upright wheelchair celebration: soaring arm-raise + frost sparkles, zero pitch/launch!
+        var wcSoar = Math.sin(Math.max(0, Math.min(1, (k - 0.10) / 0.80)) * Math.PI);
+        setEulerBone(B.armL, -2.05 * wcSoar * env, 0, 0.65 * wcSoar * env, "YXZ");
+        setEulerBone(B.armR, -2.05 * wcSoar * env, 0, -0.65 * wcSoar * env, "YXZ");
+        setEulerBone(B.foreL, -0.22 * env, 0, 0);
+        setEulerBone(B.foreR, -0.22 * env, 0, 0);
+        if (B.head) setEulerBone(B.head, -0.16 * wcSoar * env, 0, 0);
+        var epFW = ensureEmoteProps(st, kid);
+        if (epFW && epFW.sparks && k >= 0.10 && k <= 0.90 && !(SD.E && SD.E.reduceMotion)) {
+          for (var fwi = 0; fwi < epFW.sparks.length; fwi++) {
+            var fwAng = fwi * (Math.PI * 2 / epFW.sparks.length) - k * Math.PI * 8;
+            var fwRad = 0.62 + (fwi % 3) * 0.16;
+            epFW.sparks[fwi].visible = true;
+            epFW.sparks[fwi].position.set(Math.cos(fwAng) * fwRad, 0.55 + (fwi / epFW.sparks.length) * 1.35, Math.sin(fwAng) * fwRad);
+            epFW.sparks[fwi].scale.setScalar((0.95 + 0.55 * Math.sin(T * 14 + fwi * 1.3)) * wcSoar);
+          }
+        }
+      } else {
+        var soar = Math.sin(Math.max(0, Math.min(1, (k - 0.10) / 0.80)) * Math.PI);
+        setEulerBone(B.armL, -1.85 * soar * env, 0, 1.48 * soar * env, "YXZ");
+        setEulerBone(B.armR, -1.85 * soar * env, 0, -1.48 * soar * env, "YXZ");
+        setEulerBone(B.foreL, -0.20 * env, 0, 0);
+        setEulerBone(B.foreR, -0.20 * env, 0, 0);
+        setEulerBone(B.thighL, -0.58 * soar * env, 0, 0.12 * soar * env);
+        setEulerBone(B.thighR, 0.34 * soar * env, 0, -0.12 * soar * env);
+        setEulerBone(B.shinL, 0.55 * soar * env, 0, 0);
+        setEulerBone(B.shinR, 0.25 * soar * env, 0, 0);
+        if (B.head) setEulerBone(B.head, -0.24 * soar * env, 0, 0);
+        var epF = ensureEmoteProps(st, kid);
+        if (epF && epF.sparks && k >= 0.10 && k <= 0.90 && !(SD.E && SD.E.reduceMotion)) {
+          for (var fi = 0; fi < epF.sparks.length; fi++) {
+            var fAng = fi * (Math.PI * 2 / epF.sparks.length) - k * Math.PI * 10;
+            var fRad = 0.52 + (fi % 3) * 0.18;
+            epF.sparks[fi].visible = true;
+            epF.sparks[fi].position.set(Math.cos(fAng) * fRad, 0.15 + (fi / epF.sparks.length) * 1.65, Math.sin(fAng) * fRad);
+            epF.sparks[fi].scale.setScalar((0.95 + 0.65 * Math.sin(T * 15 + fi * 1.3)) * soar);
+          }
+        }
+      }
+      dirty = true;
+    } else if (type === "oops") {
+      // Both hands raised near cheeks/head + forward hunch + sideways head tilt (ZERO T-pose!).
+      setEulerBone(B.armL, -1.42 * env, -0.46 * env, 0.16 * env, "YXZ");
+      setEulerBone(B.armR, -1.42 * env, 0.46 * env, -0.16 * env, "YXZ");
+      setEulerBone(B.foreL, -1.58 * env, 0, 0);
+      setEulerBone(B.foreR, -1.58 * env, 0, 0);
+      if (B.spine) setEulerBone(B.spine, 0.14 * env, 0, 0);
+      if (B.chest) setEulerBone(B.chest, 0.16 * env, 0, 0.06 * env);
+      if (B.head) setEulerBone(B.head, 0.16 * env, 0, 0.28 * env);
+      if (!wc) {
+        setEulerBone(B.thighL, -0.22 * env, 0, 0);
+        setEulerBone(B.thighR, -0.22 * env, 0, 0);
+        setEulerBone(B.shinL, 0.40 * env, 0, 0);
+        setEulerBone(B.shinR, 0.40 * env, 0, 0);
+      }
+      dirty = true;
+    }
+
+    if (dirty && st.grp.userData.skeleton) {
+      st.grp.userData.skeleton.sdDirty = true;
+    }
+  }
+
+  Bridge.applyEmotePose = applyEmotePose;
+  Bridge.ACT_CLIP = ACT_CLIP;
+
   function desiredClip(kid) {
     if (!SD.Kit || !SD.Kit.clips) return null;
     var C = SD.Kit.clips;
     if (kid.act && kid.act.type) {
       var ac = ACT_CLIP[kid.act.type];
-      if (ac && C[ac]) return { name: ac, fade: 0.12, rate: 1 };
+      var rate = ACT_RATE[kid.act.type] || 1;
+      if (ac && C[ac]) {
+        return {
+          name: ac,
+          fade: 0.10,
+          rate: rate,
+          layer: kid.act.type === "oops" && C.face_wrong ? "face_wrong" : null
+        };
+      }
     }
-    if (kid.ride === "sled" && C.sled_sit) return { name: "sled_sit", fade: 0.16, rate: 1 };
-    if (kid.ride === "skates" && C.skate_glide) return { name: "skate_glide", fade: 0.16, rate: 1 };
+    if ((kid.ride === "sled" || kid.ride === "snowmobile" || kid.ride === "reindeer") && C.sled_sit) {
+      return { name: "sled_sit", fade: 0.16, rate: 1 };
+    }
+    if ((kid.ride === "skates" || kid.ride === "skis" || kid.ride === "snowboard") && C.skate_glide) {
+      if (kid.ride === "skates" && kid.walk > 0.35 && C.skate_push) {
+        return { name: "skate_push", fade: 0.16, rate: Math.max(0.85, Math.min(1.4, kid.walk)) };
+      }
+      return { name: "skate_glide", fade: 0.16, rate: 1 };
+    }
+    if (!kid.ride && kid.airY > 0.12 && C.jump) {
+      return { name: "jump", fade: 0.10, rate: 1 };
+    }
     if (kid.held === "armsUp" && C.cheer) return { name: "cheer", fade: 0.15, rate: 1 };
     if (kid.shivering && C.shiver) return { name: "shiver", fade: 0.18, rate: 1 };
+    var holdLayer = kid.held === "carry" && C.carry ? "carry"
+      : (kid.held === "tray" && C.hold_tray ? "hold_tray"
+      : (kid.held === "mug" && C.hold_mug ? "hold_mug" : null));
     if (kid.walk > 0.25) {
-      if (kid.speed > 5.0 && C.run) return { name: "run", fade: 0.15, rate: 1 };
-      if (C.walk) return { name: "walk", fade: 0.15, rate: Math.max(0.7, Math.min(1.4, kid.walk * 1.05)) };
+      if (kid.speed > 5.0 && C.run) return { name: "run", fade: 0.15, rate: 1, layer: holdLayer };
+      if (C.walk) return { name: "walk", fade: 0.15, rate: Math.max(0.7, Math.min(1.4, kid.walk * 1.05)), layer: holdLayer };
     }
-    return C.idle ? { name: "idle", fade: 0.22, rate: 1 } : null;
+    return C.idle ? { name: "idle", fade: 0.22, rate: 1, layer: holdLayer } : null;
   }
+
+  Bridge.desiredClip = desiredClip;
 
   function faceWeightsFor(kid) {
     var l = (kid && kid.look) || {};
@@ -764,28 +1236,38 @@
       Bridge.syncKidLook(kid);
     }
     // Keep sd_clay fog range matched to the active scene fog so distant cottages & pines stay crisp
-    var sc = SD.E && SD.E.scene;
-    if (sc && sc.fog && SD.Kit && SD.Kit.shared && SD.Kit.shared.fogR && SD.Kit.shared.fogC) {
-      SD.Kit.shared.fogR.value.set(sc.fog.near, sc.fog.far);
-      SD.Kit.shared.fogC.value.set(sc.fog.color.r, sc.fog.color.g, sc.fog.color.b);
+    var scene = SD.E && SD.E.scene;
+    if (scene && scene.fog && SD.Kit && SD.Kit.shared && SD.Kit.shared.fogR && SD.Kit.shared.fogC) {
+      SD.Kit.shared.fogR.value.set(scene.fog.near, scene.fog.far);
+      SD.Kit.shared.fogC.value.set(scene.fog.color.r, scene.fog.color.g, scene.fog.color.b);
     }
     // Keep procedural visual meshes hidden in case a ride or anchor call invoked colorize()
     setProceduralVisible(kid, false);
     // Keep scale matched to grade profile
-    var sc = scaleForKid(kid, st.band);
-    if (Math.abs(st.scale - sc) > 0.01) {
-      st.scale = sc;
-      st.grp.scale.setScalar(sc);
+    var kidScale = scaleForKid(kid, st.band);
+    if (Math.abs(st.scale - kidScale) > 0.01) {
+      st.scale = kidScale;
+      st.grp.scale.setScalar(kidScale);
     }
     var didAnim = false;
     // Keep grounded at y = 0 inside kid.body (kid.body handles jump/ride/squash)
     if (st.anim && SD.Kit.clips) {
       var want = desiredClip(kid);
-      if (want && want.name !== st.clip) {
-        st.anim.play(want.name, { fade: want.fade, rate: want.rate });
+      var actObj = kid.act || null;
+      var newAct = actObj !== st.lastActObj;
+      st.lastActObj = actObj;
+      if (want && (want.name !== st.clip || (newAct && actObj))) {
+        var useFade = (SD.E && SD.E.reduceMotion) || (newAct && actObj) ? 0 : want.fade;
+        st.anim.play(want.name, { fade: useFade, rate: want.rate, at: 0 });
         st.clip = want.name;
       } else if (want && st.anim.cur) {
         st.anim.cur.rate = want.rate;
+      }
+      var wantLayer = (want && want.layer) || null;
+      if (wantLayer !== st.layer && typeof st.anim.layer === "function") {
+        if (st.layer) st.anim.layer(st.layer, 0);
+        if (wantLayer) st.anim.layer(wantLayer, 1, { at: 0 });
+        st.layer = wantLayer;
       }
       var effDt = (SD.E && SD.E.reduceMotion) ? 0 : Math.min(0.05, dt || 0);
       if (typeof st.anim.update === "function") {
@@ -793,8 +1275,23 @@
         didAnim = true;
       }
     }
+    if (kid.act && kid.act.type) {
+      applyEmotePose(kid, st);
+    } else if (st.emoteProps) {
+      hideEmoteProps(st);
+    }
     if (st.wheelchair) {
       applyWheelchairPose(kid, dt);
+    }
+    // kit_kid.js & kit_loader.js both wrap skeleton.update() with an sdDirty guard that clears
+    // sdDirty in the outer wrapper before calling the inner wrapper, leaving boneMatrices 1 frame stale
+    // whenever kid.matrixWorld didn't move. Update from kid.root down (so kid.body's new y/rx/spin is
+    // included!) and force one synchronous Skeleton.prototype.update after bone writes.
+    var sk = st.grp.userData && st.grp.userData.skeleton;
+    if (sk && (didAnim || st.wheelchair || (kid.act && kid.act.type)) && global.THREE && global.THREE.Skeleton && global.THREE.Skeleton.prototype.update) {
+      (kid.root || kid.body || st.grp).updateMatrixWorld(true);
+      global.THREE.Skeleton.prototype.update.call(sk);
+      sk.sdDirty = false;
     }
     // Mirror expression/blink/joy/trait face key (re-apply after anim.update which zeroes x_* shapes each tick)
     var fKey = (kid.look ? ((kid.look.eyeStyle || "") + "|" + (kid.look.brows || "") + "|" + (kid.look.mouth || "")) : "");
@@ -819,6 +1316,7 @@
     kid._kitDisposed = true;
     kid._kitReqId = (kid._kitReqId || 0) + 1;
     if (kid._kit && kid._kit.grp) {
+      disposeEmoteProps(kid._kit);
       if (kid._kit.grp.parent) kid._kit.grp.parent.remove(kid._kit.grp);
       if (SD.Kit && SD.Kit.releaseKid) SD.Kit.releaseKid(kid._kit.grp);
       Bridge._stats.kids = Math.max(0, Bridge._stats.kids - 1);

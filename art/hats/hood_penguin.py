@@ -13,39 +13,52 @@ ASSET = dict(id="hood_penguin", cls="hat", version=1, title="Penguin hood", slot
 
 
 def make_bill(lod):
-    """Cute rounded Pixar penguin bill perched cleanly on the upper forehead visor (y >= 0.235)."""
+    """Bold cute sculpted 3D penguin beak projecting proudly forward & downward past the brim (y >= 0.218)."""
     steps = [
-        ((0.0, 0.278, 0.242), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.036, 0.072, 2.3),
-        ((0.0, 0.272, 0.298), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.030, 0.062, 2.2),
-        ((0.0, 0.262, 0.348), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.018, 0.036, 2.1),
-        ((0.0, 0.256, 0.376), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.008, 0.015, 2.0),
+        ((0.0, 0.296, 0.242), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.038, 0.056, 2.0),
+        ((0.0, 0.282, 0.294), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.032, 0.048, 2.0),
+        ((0.0, 0.262, 0.340), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.021, 0.030, 2.0),
+        ((0.0, 0.244, 0.368), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0), 0.010, 0.014, 2.0),
     ]
     if lod == 1:
         steps = [steps[0], steps[2], steps[3]]
     elif lod == 2:
         steps = [steps[0], steps[3]]
-    bill, _, _ = G.loft(steps, Q(10, 6, 4), cap0=True, cap1=True)
-    paint(bill, slot="accent", fam="gloss")
-    shade(bill, 0.85, 1.0, y0=0.24, y1=0.32)
+    bill, _, _ = G.loft(steps, Q(10, 7, 4), cap0=False, cap1=True)
+    bill["v"][:, 1] = np.maximum(bill["v"][:, 1], 0.218)
+    paint(bill, colour="gold", fam="wool")
+    shade(bill, 0.84, 1.0, y0=0.22, y1=0.33)
     return bill
 
 
 def build(lod):
     dome = H.make_hood_shell(lod, seed=301)
-    # Paint snowy tuxedo forehead arch along the front face of the hood
-    v = dome["v"]
-    tux_face = (v[:, 2] > 0.12) & (v[:, 1] < 0.325) & (np.abs(v[:, 0]) < 0.18)
-    paint(dome, slot="hat2", fam="wool", where=tux_face)
-
     bill = make_bill(lod)
     parts = [dome, bill]
-    # Playful crown feather tuft
+    # Unmistakable snowy rounded penguin brow/cheek face arches hugging cleanly over the brim corners!
     if lod < 2:
-        t1 = tube([(0.0, 0.445, 0.020), (0.010, 0.495, 0.042), (0.018, 0.525, 0.068)], [0.022, 0.016, 0.009], Q(6, 4))
-        t2 = tube([(0.0, 0.445, 0.002), (-0.012, 0.490, 0.012), (-0.020, 0.515, 0.028)], [0.019, 0.014, 0.008], Q(6, 4))
+        import kitspec as K
+        for sx in (1.0, -1.0):
+            arch = tube([
+                (sx * 0.018, 0.312, 0.258),
+                (sx * 0.072, 0.326, 0.248),
+                (sx * 0.128, 0.298, 0.222),
+                (sx * 0.162, 0.254, 0.186),
+            ], [0.024, 0.030, 0.028, 0.020], Q(6, 4))
+            rel = arch["v"] - H.C
+            d_dir = rel / np.maximum(np.linalg.norm(rel, axis=1, keepdims=True), 1e-9)
+            sd_val = np.array([K.fit_skull_sd(tuple(q)) for q in arch["v"]])
+            need = np.maximum(0.0, (K.FIT["cap_outer_min"] + 0.006) - sd_val)
+            if (need > 0).any():
+                arch["v"] = arch["v"] + d_dir * need[:, None]
+                G.recalc_normals(arch)
+            arch["v"][:, 1] = np.maximum(arch["v"][:, 1], 0.218)
+            paint(arch, slot="hat2", fam="wool")
+            parts.append(arch)
+        # Soft rounded plush crown feather crest
+        t1 = tube([(0.0, 0.456, 0.020), (0.006, 0.494, 0.032), (0.012, 0.518, 0.048)], [0.024, 0.020, 0.012], Q(8, 5))
         paint(t1, slot="hat", fam="wool")
-        paint(t2, slot="hat", fam="wool")
-        parts += [t1, t2]
+        parts.append(t1)
     return H.finish_hood(parts, lod)
 
 

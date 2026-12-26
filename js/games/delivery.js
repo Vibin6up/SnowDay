@@ -1992,7 +1992,7 @@
           laterT = -1;
           say(`The answer is ${laterText}`, 2600, `The answer is ${laterText}`);
         }
-        if (choiceSpeech && (T >= choiceUntil || !(window.speechSynthesis && speechSynthesis.speaking))) {
+        if (choiceSpeech && (T >= choiceUntil || !(A.isSpeaking && A.isSpeaking()))) {
           A.say(choiceSpeech);
           choiceSpeech = "";
         }

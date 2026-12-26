@@ -1,44 +1,32 @@
-"""Sculpted Storybook Clay Giant Holiday Present backpack (A-24): soft-beveled evergreen wrapped gift box with an
-overhanging festive crimson lid, gleaming golden cross-ribbons, a lush 4-loop puffy golden bow crowning the top,
-and contoured evergreen shoulder straps hugging the coat shoulders.
+"""Sculpted Storybook Clay Giant Holiday Present backpack (A-24): soft-beveled evergreen wrapped gift box seated
+flush against the coat spine with an overhanging festive crimson lid, gleaming golden cross-ribbons, a lush
+4-loop puffy golden bow crowning the top, and ergonomic evergreen shoulder straps.
 Origin is the `chest` bone frame (contract 2 & 9: wear_slots.back.frame = 'chest')."""
 import math
+import os
+import sys
 import numpy as np
 from clay import *
 import _rig as G
 
-ASSET = dict(id="pack_present", cls="pack", version=1, title="Giant present pack", slot="back")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _pack as PK
 
-
-def make_straps(lod):
-    st_pts = [
-        (0.098,  0.130, -0.165),
-        (0.118,  0.184, -0.060),
-        (0.130,  0.162,  0.062),
-        (0.140,  0.060,  0.148),
-        (0.166, -0.095,  0.072),
-        (0.148, -0.155, -0.165),
-    ]
-    if lod == 1:
-        st_pts = [st_pts[i] for i in (0, 1, 3, 4, 5)]
-    elif lod == 2:
-        st_pts = [st_pts[i] for i in (0, 2, 5)]
-    s_l = tube(st_pts, Q(0.017, 0.016, 0.015), Q(5, 4, 3), closed=False)
-    paint(s_l, colour="#1B5E3A", fam="wool")
-    return [s_l, flipx(s_l)]
+ASSET = dict(id="pack_present", cls="pack", version=2, title="Giant present pack", slot="back")
 
 
 def build(lod):
     parts = []
     GREEN = "#1F7A48"
     RED = "#C93B42"
+    ZC = -0.228
 
-    # 1. Soft-beveled evergreen gift box body
+    # 1. Soft-beveled evergreen gift box body pulled flush against coat spine (front face ≈ -0.128!)
     box_rows = [
-        (-0.215, 0.142, 0.088, -0.258),
-        (-0.195, 0.158, 0.100, -0.262),
-        ( 0.068, 0.160, 0.102, -0.262),
-        ( 0.086, 0.145, 0.090, -0.258),
+        (-0.205, 0.142, 0.088, ZC + 0.004),
+        (-0.185, 0.158, 0.100, ZC),
+        ( 0.064, 0.160, 0.102, ZC),
+        ( 0.084, 0.145, 0.090, ZC + 0.004),
     ]
     if lod == 2:
         box_rows = [box_rows[0], box_rows[3]]
@@ -49,10 +37,10 @@ def build(lod):
 
     # 2. Overhanging festive crimson gift lid
     lid_rows = [
-        (0.062, 0.162, 0.104, -0.262),
-        (0.076, 0.174, 0.114, -0.264),
-        (0.132, 0.174, 0.114, -0.264),
-        (0.146, 0.156, 0.100, -0.260),
+        (0.058, 0.162, 0.104, ZC),
+        (0.072, 0.174, 0.114, ZC - 0.002),
+        (0.128, 0.174, 0.114, ZC - 0.002),
+        (0.142, 0.156, 0.100, ZC + 0.002),
     ]
     if lod == 2:
         lid_rows = [lid_rows[0], lid_rows[3]]
@@ -63,9 +51,9 @@ def build(lod):
 
     # 3. Gleaming golden vertical & horizontal ribbon bands hugging the gift box and lid
     vr_rows = [
-        (-0.220, 0.034, 0.108, -0.264),
-        ( 0.068, 0.036, 0.112, -0.264),
-        ( 0.152, 0.036, 0.119, -0.264),
+        (-0.210, 0.034, 0.108, ZC - 0.002),
+        ( 0.064, 0.036, 0.112, ZC - 0.002),
+        ( 0.148, 0.036, 0.119, ZC - 0.002),
     ]
     if lod == 2:
         vr_rows = [vr_rows[0], vr_rows[2]]
@@ -76,8 +64,8 @@ def build(lod):
 
     if lod < 2:
         hr_rows = [
-            (-0.095, 0.166, 0.107, -0.262),
-            (-0.032, 0.166, 0.107, -0.262),
+            (-0.092, 0.166, 0.107, ZC),
+            (-0.030, 0.166, 0.107, ZC),
         ]
         hr_rings = [((0.0, y, zc), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), hd, hw, 4.4) for y, hw, hd, zc in hr_rows]
         h_rib, _, _ = G.loft(hr_rings, Q(10, 6), cap0=True, cap1=True)
@@ -85,7 +73,7 @@ def build(lod):
         parts.append(h_rib)
 
     # 4. Sculpted puffy 4-loop golden gift bow + central knot crowning the lid
-    knot = ball((0.0, 0.168, -0.262), (0.034, 0.028, 0.034), Q(8, 6, 4), Q(4, 3, 3))
+    knot = ball((0.0, 0.162, ZC - 0.006), (0.034, 0.028, 0.034), Q(8, 6, 4), Q(4, 3, 3))
     paint(knot, colour="gold", fam="metal")
     parts.append(knot)
 
@@ -94,11 +82,11 @@ def build(lod):
         for ang in bow_angles:
             dx, dz = math.sin(ang), math.cos(ang)
             lp = [
-                (0.0,          0.168, -0.262),
-                (dx * 0.068,   0.232, -0.262 + dz * 0.068),
-                (dx * 0.106,   0.212, -0.262 + dz * 0.106),
-                (dx * 0.072,   0.162, -0.262 + dz * 0.072),
-                (0.0,          0.162, -0.262),
+                (0.0,        0.162, ZC - 0.006),
+                (dx * 0.066, 0.224, ZC - 0.006 + dz * 0.066),
+                (dx * 0.102, 0.206, ZC - 0.006 + dz * 0.102),
+                (dx * 0.068, 0.158, ZC - 0.006 + dz * 0.068),
+                (0.0,        0.158, ZC - 0.006),
             ]
             if lod == 1:
                 lp = [lp[0], lp[1], lp[2], lp[4]]
@@ -106,12 +94,12 @@ def build(lod):
             paint(loop, colour="gold", fam="metal")
             parts.append(loop)
     else:
-        puff_l = ball((0.065, 0.195, -0.262), (0.045, 0.032, 0.032), 4, 3)
+        puff_l = ball((0.062, 0.190, ZC - 0.006), (0.044, 0.030, 0.030), 4, 3)
         paint(puff_l, colour="gold", fam="metal")
         parts += [puff_l, flipx(puff_l)]
 
-    # 5. Contoured evergreen shoulder straps
-    parts += make_straps(lod)
+    # 5. Ergonomic evergreen shoulder straps anchored straight inside gift box back
+    parts += PK.make_straps(lod, top_anchor=(0.072, 0.095), bot_anchor=(0.088, -0.102), colour="#1B5E3A", fam="wool")
 
     p = join(parts)
     bake_ao(p, dist=0.14, rays=Q(28, 18, 10), strength=0.42)
@@ -121,4 +109,4 @@ def build(lod):
 
 
 def sockets():
-    return {"charm": (0.175, -0.095, -0.262)}
+    return {"charm": (0.170, -0.095, -0.228)}

@@ -59,38 +59,66 @@ def fur_cuff(lod, s0=0.428, s1=0.488, rad=0.083):
     return rigid(p, "foreL")
 
 
+def candy_sleeve(lod, seg):
+    """Crisply banded peppermint candy sleeve with tight paired rings at every stripe border."""
+    e1, e2 = -G.Z, np.cross(G.ARM_D, -G.Z)
+    S = [
+        (-0.064, 0.030), (-0.044, 0.060), (-0.018, 0.075),
+        (0.042, 0.080), (0.049, 0.080),
+        (0.136, 0.077), (0.143, 0.077),
+        (0.232, 0.072), (0.239, 0.072),
+        (0.326, 0.071), (0.333, 0.071),
+        (0.415, 0.069), (0.422, 0.068),
+        (0.434, 0.068),
+    ] if lod == 0 else [
+        (-0.058, 0.040), (0.0, 0.079), (0.138, 0.077), (0.260, 0.072), (0.380, 0.071), (0.435, 0.068),
+    ]
+    rings = [(G.R["armL"] + G.ARM_D * s, e1, e2, r_, r_) for s, r_ in S]
+    p, ri, ca = G.loft(rings, seg, cap0=True, cap1=True)
+    s_arr = np.array([x[0] for x in S])[ri]
+    up = 1.0 - G.hinge(s_arr, ca, G.UP_ARM, 0.034, 0.052)
+    weights(p, armL=up, foreL=1.0 - up)
+    return p, s_arr
+
+
 def build(lod):
     seg = Q(16, 10, 6)
     # Build crisp horizontal candy-cane stripe bands on the coat body!
     if lod == 0:
         # Pair tight rings at every stripe border so red/white peppermint transitions are razor crisp
-        ys = [0.620, 0.668, 0.676, 0.768, 0.776, 0.868, 0.876, 0.968, 0.976, 1.068, 1.076, 1.168, 1.176, 1.258, 1.308, 1.340]
+        ys = [0.620, 0.668, 0.674, 0.768, 0.774, 0.868, 0.874, 0.968, 0.974, 1.068, 1.074, 1.168, 1.174, 1.258, 1.308, 1.340]
         rows = [(0.616, 0.145, 0.120, 0.002)] + [(y, *full(y)) for y in ys]
+        rows[1] = (0.620, 0.250, 0.196, 0.002)
+        rows[2] = (0.668, 0.252, 0.198, 0.003)
     elif lod == 1:
-        ys = [0.620, 0.668, 0.772, 0.872, 0.972, 1.072, 1.172, 1.265, 1.340]
+        ys = [0.620, 0.668, 0.674, 0.772, 0.872, 0.972, 1.072, 1.172, 1.265, 1.340]
         rows = [(0.616, 0.145, 0.120, 0.002)] + [(y, *full(y)) for y in ys]
+        rows[1] = (0.620, 0.250, 0.196, 0.002)
+        rows[2] = (0.668, 0.252, 0.198, 0.003)
     else:
         rows = [FULL[i] for i in (0, 3, 5, 8, 10)]
 
     body = G.trunk(rows, seg, pw=PW)
     v = body["v"]
     y = v[:, 1]
-    # Crisp alternating peppermint candy stripes above the plush white fur hem (y >= 0.672)
-    band_idx = np.floor((y - 0.672) / 0.100).astype(int)
-    is_white_stripe = (y >= 0.672) & ((band_idx % 2) == 1)
-    hem_fur = y < 0.672
+    # Crisp alternating peppermint candy stripes above the plush white fur hem (y >= 0.671)
+    band_idx = np.floor((y - 0.671) / 0.100).astype(int)
+    is_white_stripe = (y >= 0.671) & ((band_idx % 2) == 1)
+    hem_fur = y < 0.671
 
     paint(body, slot="main", slot2="trim", mix=is_white_stripe.astype(float), fam="wool")
     paint(body, slot="fluff", fam="wool", where=hem_fur)
     if lod == 0:
         bot_m = hem_fur & (y > 0.618)
-        v[:, [0, 2]] = np.where(bot_m[:, None], v[:, [0, 2]] * 1.036, v[:, [0, 2]])
+        ang = np.arctan2(v[:, 0], v[:, 2] + 0.002)
+        puff = 1.0 + 0.014 * np.cos(ang * 8.0)
+        v[:, [0, 2]] = np.where(bot_m[:, None], v[:, [0, 2]] * puff[:, None], v[:, [0, 2]])
         G.recalc_normals(body)
     G.trunk_weights(body, hem_follows_thighs=0.60)
 
     # Peppermint-striped sleeves + plush snowy fur wrist cuffs
     if lod < 2:
-        arm, s = G.sleeve(lod, 1.00, cuff=False, quilt=0.0, seg=Q(10, 7, 4))
+        arm, s = candy_sleeve(lod, Q(10, 7))
         s_white = ((np.floor((s + 0.05) / 0.095).astype(int) % 2) == 1).astype(float)
         paint(arm, slot="main", slot2="trim", mix=s_white, fam="wool")
         cuff = fur_cuff(lod)

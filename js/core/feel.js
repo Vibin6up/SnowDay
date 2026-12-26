@@ -6,9 +6,11 @@ window.SD = window.SD || {};
   const active = new WeakMap();
   const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
 
-  /** Return true when reduced motion is active via engine setting or OS preference. */
+  /** Return true when reduced motion is active via engine setting, calmMode, sensoryCalm, or OS preference. */
   function isReduced() {
     if (SD.E && SD.E.reduceMotion) return true;
+    if (SD.save && SD.save.settings && SD.save.settings.calmMode) return true;
+    if (SD.Access && typeof SD.Access.is === "function" && SD.Access.is("sensoryCalm")) return true;
     try {
       const mq = typeof window !== "undefined" && typeof window.matchMedia === "function"
         ? window.matchMedia(REDUCE_QUERY)

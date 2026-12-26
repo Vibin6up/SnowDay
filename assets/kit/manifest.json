@@ -3221,23 +3221,23 @@
    "contract": "1.4.0",
    "title": "Candy stripe winter coat",
    "file": "coat_candy.glb",
-   "bytes": 56696,
-   "gzip": 22101,
-   "sha256": "6fe4e59dfb506bea7ec1cbddaad9a14b4c2501ba22aa1732acaf2c0c44d3a50f",
+   "bytes": 56216,
+   "gzip": 21930,
+   "sha256": "1db60b4b447c64cee55efb388724cc0b820703cedc757f91fb2c0d0fb0e2e673",
    "tris": [
-    1588,
-    714,
+    1628,
+    650,
     140
    ],
    "verts": [
-    850,
-    396,
+    870,
+    364,
     76
    ],
    "lo": [
     -0.4486,
     0.616,
-    -0.1896
+    -0.1977
    ],
    "hi": [
     0.4486,
@@ -3249,7 +3249,7 @@
    ],
    "shapes": [],
    "source": "art/clothes/coat_candy.py",
-   "source_hash": "3a28577a1fe74e88",
+   "source_hash": "8c6cf52689716830",
    "slot": "torso",
    "covers": [
     "spine",
@@ -3459,35 +3459,35 @@
    "contract": "1.4.0",
    "title": "Winter parka",
    "file": "coat_parka.glb",
-   "bytes": 60212,
-   "gzip": 23047,
-   "sha256": "ba095ee92e31e1838e00f3907e8a7273d36fe8e3ba08686aac8061fffba71a73",
+   "bytes": 62532,
+   "gzip": 24042,
+   "sha256": "a64ba5aa71641fbfd851b5557e284f61b54806c7edb8b39808255d9f7e869ac5",
    "tris": [
-    1604,
-    790,
-    152
+    1668,
+    830,
+    164
    ],
    "verts": [
-    879,
-    444,
-    102
+    911,
+    464,
+    108
    ],
    "lo": [
     -0.4462,
     0.614,
-    -0.1861
+    -0.1961
    ],
    "hi": [
     0.4462,
     1.422,
-    0.1959
+    0.2022
    ],
    "sockets": [
     "hood"
    ],
    "shapes": [],
    "source": "art/clothes/coat_parka.py",
-   "source_hash": "f9cba6a8de8cf0ef",
+   "source_hash": "af0be513d89d8f5c",
    "slot": "torso",
    "covers": [
     "spine",
@@ -3555,23 +3555,23 @@
    "contract": "1.4.0",
    "title": "Santa winter coat",
    "file": "coat_santa.glb",
-   "bytes": 54320,
-   "gzip": 21597,
-   "sha256": "69d69e2ace1fc40f4d6290cb8232103d3172b834082023ec9ee1a174f67a5f18",
+   "bytes": 56240,
+   "gzip": 22396,
+   "sha256": "c755cfec8896e010c47f105b7da566551976dc00ced3f3bbbec286397702873c",
    "tris": [
-    1468,
-    734,
-    152
+    1532,
+    754,
+    164
    ],
    "verts": [
-    772,
-    396,
-    88
+    804,
+    406,
+    94
    ],
    "lo": [
     -0.4495,
     0.614,
-    -0.1937
+    -0.2046
    ],
    "hi": [
     0.4495,
@@ -3583,7 +3583,7 @@
    ],
    "shapes": [],
    "source": "art/clothes/coat_santa.py",
-   "source_hash": "dbae8fcbfd51d157",
+   "source_hash": "876fc6d8a3507423",
    "slot": "torso",
    "covers": [
     "spine",
@@ -3785,107 +3785,107 @@
   },
   "dev_bandage": {
    "class": "device",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Nose bandage",
    "file": "dev_bandage.glb",
-   "bytes": 6516,
-   "gzip": 1693,
-   "sha256": "93ad4fdacc930f8d2c00544742ce9ea7c66107f2916707fa759d898484202581",
+   "bytes": 7360,
+   "gzip": 2329,
+   "sha256": "f38818b85c7c2552d2bbca4eb265f666d9b8e147f223be8c8193391e80ffe0c2",
    "tris": [
-    48,
-    28,
-    12
-   ],
-   "verts": [
-    56,
-    36,
+    72,
+    32,
     16
    ],
+   "verts": [
+    80,
+    40,
+    20
+   ],
    "lo": [
-    -0.058,
-    0.029,
-    0.216
+    -0.049,
+    0.0379,
+    0.1967
    ],
    "hi": [
-    0.058,
-    0.067,
-    0.262
+    0.049,
+    0.061,
+    0.2475
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_bandage.py",
-   "source_hash": "17735b851e273e07",
+   "source_hash": "764046eee67162ca",
    "slot": "face_fun"
   },
   "dev_beard": {
    "class": "device",
-   "version": 1,
+   "version": 7,
    "contract": "1.4.0",
    "title": "Snow beard",
    "file": "dev_beard.glb",
-   "bytes": 9552,
-   "gzip": 3177,
-   "sha256": "6876ce57a7c4adf21948705623975d9c4c8abdad3d48f3abd1aba4c1f7cfd2dc",
+   "bytes": 13244,
+   "gzip": 5501,
+   "sha256": "c27ec16f5266d7d74f3918aac19de87ed898c3a324608a4e25ecb55a369752fd",
    "tris": [
-    224,
-    68,
-    30
+    368,
+    156,
+    56
    ],
    "verts": [
-    128,
-    42,
-    19
+    186,
+    80,
+    30
    ],
    "lo": [
-    -0.1605,
-    -0.184,
-    0.0905
+    -0.2302,
+    -0.175,
+    0.0242
    ],
    "hi": [
-    0.1605,
-    0.028,
-    0.231
+    0.2302,
+    0.088,
+    0.2528
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_beard.py",
-   "source_hash": "2e9201b84898da02",
+   "source_hash": "2af82d853881efb3",
    "slot": "lower_face"
   },
   "dev_clown": {
    "class": "device",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Red nose",
    "file": "dev_clown.glb",
-   "bytes": 10476,
-   "gzip": 3613,
-   "sha256": "af103ca9a4b6731092daf8e7da747da20d825ccf4e163ef46aac6c082b90c38e",
+   "bytes": 12076,
+   "gzip": 4296,
+   "sha256": "c56317f0ce913cc36705145cf8540f4119ba6c62d587a9569ba302e3476d1f60",
    "tris": [
-    252,
+    352,
     120,
     36
    ],
    "verts": [
-    128,
+    178,
     62,
     20
    ],
    "lo": [
-    -0.0322,
-    0.003,
-    0.218
+    -0.0275,
+    0.01,
+    0.2095
    ],
    "hi": [
-    0.0322,
-    0.063,
-    0.28
+    0.0275,
+    0.06,
+    0.2605
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_clown.py",
-   "source_hash": "47ecc53795d0cfee",
+   "source_hash": "59217be513d794e4",
    "slot": "face_fun"
   },
   "dev_cochlear_double": {
@@ -3894,28 +3894,28 @@
    "contract": "1.4.0",
    "title": "Double cochlear implants",
    "file": "dev_cochlear_double.glb",
-   "bytes": 13344,
-   "gzip": 5502,
-   "sha256": "6bcc4317f54196b4edc6ca711db54b13fce7f1072663ce7456ef33f6e677a110",
+   "bytes": 12696,
+   "gzip": 5287,
+   "sha256": "b3c1086905327d505a9dec50e65d03c3f13492fe23a0142cd94c2dc8e97d8999",
    "tris": [
-    304,
-    168,
+    284,
+    148,
     48
    ],
    "verts": [
-    178,
-    100,
+    168,
+    90,
     36
    ],
    "lo": [
-    -0.2494,
-    0.0571,
-    -0.1356
+    -0.246,
+    0.0576,
+    -0.1135
    ],
    "hi": [
-    0.2494,
-    0.2228,
-    -0.0101
+    0.246,
+    0.1983,
+    -0.0021
    ],
    "sockets": [],
    "shapes": [],
@@ -3926,260 +3926,260 @@
   },
   "dev_cochlear_single": {
    "class": "device",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Single cochlear implant",
    "file": "dev_cochlear_single.glb",
-   "bytes": 9404,
-   "gzip": 4194,
-   "sha256": "041506556e3e5ab55052d34360e4b9f2e27da1dbe43a0ab76fbc093a745825a1",
+   "bytes": 10204,
+   "gzip": 4635,
+   "sha256": "b181cca0951bfb8a3abadf43ae26545593deca179f28fb3a6be494830da51f16",
    "tris": [
-    198,
-    84,
+    258,
+    74,
     24
    ],
    "verts": [
-    113,
-    50,
+    143,
+    45,
     18
    ],
    "lo": [
-    0.2047,
-    0.056,
-    -0.1356
+    0.2088,
+    0.057,
+    -0.1135
    ],
    "hi": [
-    0.2494,
-    0.2228,
-    -0.0026
+    0.247,
+    0.1983,
+    -0.0021
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_cochlear_single.py",
-   "source_hash": "83a4f37569977d6a",
+   "source_hash": "640930edf448a878",
    "slot": "ear_device",
    "fit": "left"
   },
   "dev_freckles": {
    "class": "device",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Freckles",
    "file": "dev_freckles.glb",
-   "bytes": 7812,
-   "gzip": 2380,
-   "sha256": "880fbbe2b4caca8c9a2f1da0309c08d4306eb510a465f13281e7fbcc2ed0508f",
+   "bytes": 7872,
+   "gzip": 2576,
+   "sha256": "0885ca42f9c70d10515e52a760fad7ddd5595b9d9b29efb1b250066751fecb95",
    "tris": [
-    82,
+    84,
     32,
     18
    ],
    "verts": [
-    94,
+    96,
     40,
     24
    ],
    "lo": [
-    -0.1247,
-    0.003,
-    0.1963
+    -0.1204,
+    0.0131,
+    0.1806
    ],
    "hi": [
-    0.1257,
-    0.0499,
-    0.2584
+    0.1182,
+    0.0524,
+    0.2391
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_freckles.py",
-   "source_hash": "bd0e4360630d92a2",
+   "source_hash": "15ddcdb18b026541",
    "slot": "face_fun"
   },
   "dev_glasses": {
    "class": "device",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Round winter glasses",
    "file": "dev_glasses.glb",
-   "bytes": 15008,
-   "gzip": 6354,
-   "sha256": "140d304713bf6a9d0c388435b23863e8f18fb5378c8c1199e0f06370f27c5935",
+   "bytes": 15124,
+   "gzip": 6387,
+   "sha256": "65e850c2fdf896feb2a98da250bd2997fd5fca8a94b0ca91b1cf97ada7b737fc",
    "tris": [
-    384,
-    198,
+    396,
+    194,
     52
    ],
    "verts": [
-    198,
-    105,
+    204,
+    103,
     64
    ],
    "lo": [
-    -0.2206,
-    0.0367,
-    0.0252
+    -0.2186,
+    0.0358,
+    0.023
    ],
    "hi": [
-    0.2206,
-    0.1477,
-    0.2482
+    0.2186,
+    0.148,
+    0.2312
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_glasses.py",
-   "source_hash": "a6649e600299acb9",
+   "source_hash": "5822ca67dd2489f6",
    "slot": "eyes"
   },
   "dev_goggles": {
    "class": "device",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Alpine ski goggles",
    "file": "dev_goggles.glb",
-   "bytes": 13708,
-   "gzip": 5859,
-   "sha256": "9a04818740d6bd876a71a5919848d6fc564fa3183cc9406550867da1470bba05",
+   "bytes": 15336,
+   "gzip": 6320,
+   "sha256": "98c5f47a3ed5739d13d13365226ce931f2ffe4fe2ee84b5e48a4b762a2f01381",
    "tris": [
-    336,
-    156,
+    400,
+    188,
     24
    ],
    "verts": [
-    198,
-    98,
+    234,
+    114,
     42
    ],
    "lo": [
-    -0.23,
-    0.0446,
-    0.0266
+    -0.2283,
+    0.0458,
+    0.023
    ],
    "hi": [
-    0.23,
-    0.1585,
-    0.2627
+    0.2283,
+    0.1558,
+    0.246
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_goggles.py",
-   "source_hash": "5b9f32aef336aa9f",
+   "source_hash": "84f3ccddb145a319",
    "slot": "eyes"
   },
   "dev_googly": {
    "class": "device",
-   "version": 1,
+   "version": 4,
    "contract": "1.4.0",
    "title": "Googly eyes",
    "file": "dev_googly.glb",
-   "bytes": 13032,
-   "gzip": 4330,
-   "sha256": "5088af699b783a13093feeed8a3fa15943a4339fb64f1ddd1997937cf9714894",
+   "bytes": 15460,
+   "gzip": 6913,
+   "sha256": "5a84eea46a7e790f339961a48dfbb6a432e16eb60f049e1a5759129507f71f53",
    "tris": [
-    360,
-    124,
-    56
+    332,
+    168,
+    48
    ],
    "verts": [
-    192,
-    70,
-    36
+    242,
+    134,
+    40
    ],
    "lo": [
-    -0.1467,
-    0.034,
-    0.177
+    -0.1619,
+    0.0329,
+    0.1066
    ],
    "hi": [
-    0.1467,
-    0.148,
-    0.232
+    0.1619,
+    0.1551,
+    0.226
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_googly.py",
-   "source_hash": "6688076877d671c6",
+   "source_hash": "b663a411604c612a",
    "slot": "eyes"
   },
   "dev_hearing_aid": {
    "class": "device",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Behind-the-ear hearing aids",
    "file": "dev_hearing_aid.glb",
-   "bytes": 13312,
-   "gzip": 5545,
-   "sha256": "1042c4d90eee2c66e883a0b4086810f3ad198f89dd12370856812c57b668179b",
+   "bytes": 13884,
+   "gzip": 5857,
+   "sha256": "c796d31e405851d9fad3acd8980926ecee8a7df8a872d0a81b6d43ed8d1a841f",
    "tris": [
-    352,
-    148,
+    372,
+    164,
     48
    ],
    "verts": [
-    192,
-    86,
+    202,
+    94,
     28
    ],
    "lo": [
-    -0.2449,
-    0.0558,
-    -0.071
+    -0.2475,
+    0.0564,
+    -0.07
    ],
    "hi": [
-    0.2449,
-    0.1406,
-    -0.0015
+    0.2475,
+    0.1408,
+    -0.0018
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_hearing_aid.py",
-   "source_hash": "c28b9db5046d5276",
+   "source_hash": "929d0078ee80050f",
    "slot": "ear_device",
    "fit": "both"
   },
   "dev_monocle": {
    "class": "device",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Golden monocle",
    "file": "dev_monocle.glb",
-   "bytes": 12856,
-   "gzip": 5537,
-   "sha256": "ac9c3fa11939903b28a48b37173c5c1bf235fe869a8d06a92682ce4b78b998a3",
+   "bytes": 12828,
+   "gzip": 5592,
+   "sha256": "bb3197ce186bb15947447e6c7a953e36edf2f05986e676b1cabe3bf39e4d54eb",
    "tris": [
-    344,
-    136,
+    328,
+    152,
     32
    ],
    "verts": [
-    184,
-    72,
+    174,
+    80,
     40
    ],
    "lo": [
     0.0305,
     0.033,
-    0.028
+    0.024
    ],
    "hi": [
-    0.2181,
-    0.1522,
-    0.2455
+    0.2171,
+    0.152,
+    0.231
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_monocle.py",
-   "source_hash": "23c6cd8275435dd4",
+   "source_hash": "7cd37c0711b42b8f",
    "slot": "eyes"
   },
   "dev_mustache": {
    "class": "device",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Handlebar mustache",
    "file": "dev_mustache.glb",
-   "bytes": 9088,
-   "gzip": 3738,
-   "sha256": "8e5850c18c190f363366651180789207bf9a41c0f14999e9f158b5d1370dcd33",
+   "bytes": 9072,
+   "gzip": 3700,
+   "sha256": "1cfa0610deae5ef1d1295a6f32d38a8f97357095a1a5c3c7093ee5d41321903a",
    "tris": [
     196,
     80,
@@ -4187,104 +4187,104 @@
    ],
    "verts": [
     102,
-    44,
+    43,
     22
    ],
    "lo": [
-    -0.0955,
-    -0.0261,
-    0.1793
+    -0.0925,
+    -0.024,
+    0.1765
    ],
    "hi": [
-    0.0955,
-    0.0171,
-    0.2425
+    0.0925,
+    0.0169,
+    0.232
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_mustache.py",
-   "source_hash": "df4acfb4a1ce2e32",
+   "source_hash": "6b9048bcbf44a205",
    "slot": "lower_face"
   },
   "dev_shades": {
    "class": "device",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Cool winter shades",
    "file": "dev_shades.glb",
-   "bytes": 13704,
-   "gzip": 5702,
-   "sha256": "44e0b77fefc6d4d7943a961ae98e032dd61da362c3e7a099699a3025c71c910b",
+   "bytes": 15420,
+   "gzip": 6581,
+   "sha256": "6708be7435dbfe87db84095cafe2d381ab076000bf82bd050add88098afae00d",
    "tris": [
-    308,
-    166,
+    380,
+    194,
     32
    ],
    "verts": [
-    186,
-    107,
+    226,
+    123,
     48
    ],
    "lo": [
-    -0.2232,
-    0.042,
-    0.0248
+    -0.2211,
+    0.0427,
+    0.023
    ],
    "hi": [
-    0.2232,
-    0.1468,
-    0.2522
+    0.2211,
+    0.1458,
+    0.237
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_shades.py",
-   "source_hash": "4c77d63c0ba117be",
+   "source_hash": "8e1a35f940472ede",
    "slot": "eyes"
   },
   "dev_starglasses": {
    "class": "device",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Star-shaped winter glasses",
    "file": "dev_starglasses.glb",
-   "bytes": 14088,
-   "gzip": 5777,
-   "sha256": "a97cd9de4ec3538552ee15908233454c4ade48fec9dfd2f3a892e9e2070b55e1",
+   "bytes": 14792,
+   "gzip": 6123,
+   "sha256": "ac6662f3fbcd8750f1c6c716b9eab23d2e15fe060cf6b30b2bb3275e82dfa4d2",
    "tris": [
-    344,
-    174,
+    376,
+    186,
     52
    ],
    "verts": [
-    182,
-    93,
+    198,
+    99,
     64
    ],
    "lo": [
-    -0.2205,
-    0.0396,
-    0.0252
+    -0.2206,
+    0.0333,
+    0.023
    ],
    "hi": [
-    0.2205,
-    0.1635,
-    0.25
+    0.2206,
+    0.163,
+    0.2336
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_starglasses.py",
-   "source_hash": "a999e4c320021cec",
+   "source_hash": "4a3269bde89775a8",
    "slot": "eyes"
   },
   "dev_stickers": {
    "class": "device",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Cheek stars",
    "file": "dev_stickers.glb",
-   "bytes": 8716,
-   "gzip": 2305,
-   "sha256": "55d6591e2c22f45e65ccdafdea5eee4c5d5a602b821ecc58ec909da32375e6c3",
+   "bytes": 8732,
+   "gzip": 2367,
+   "sha256": "21f1310f9503d54c6ca1d465033502291dd72668e0d716a35091530c95677aec",
    "tris": [
     160,
     40,
@@ -4296,49 +4296,49 @@
     22
    ],
    "lo": [
-    -0.1528,
-    -0.019,
-    0.169
+    -0.1478,
+    -0.0107,
+    0.1569
    ],
    "hi": [
-    0.1528,
-    0.051,
-    0.2025
+    0.1478,
+    0.0517,
+    0.1951
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/devices/dev_stickers.py",
-   "source_hash": "b357145af3f0108c",
+   "source_hash": "13d08d3a31801693",
    "slot": "face_fun"
   },
   "dev_wheelchair": {
    "class": "ride",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Winter wheelchair",
    "file": "dev_wheelchair.glb",
-   "bytes": 78952,
-   "gzip": 32136,
-   "sha256": "42f8c6492194072aef0b4aaf1e9c57a3e0d4d9df5748e2fcf9422b2378204b17",
+   "bytes": 89244,
+   "gzip": 38302,
+   "sha256": "3417ca979c7bca956c07dfecaad8ce45fe5f4adf5b7740810601630e9e04be77",
    "tris": [
-    2536,
-    1332,
+    3000,
+    1496,
     456
    ],
    "verts": [
-    1408,
-    766,
-    264
+    1628,
+    868,
+    268
    ],
    "lo": [
-    -0.398,
+    -0.412,
     0.0,
-    -0.419
+    -0.415
    ],
    "hi": [
-    0.398,
-    1.0978,
-    0.442
+    0.412,
+    1.0948,
+    0.448
    ],
    "sockets": [
     "footL",
@@ -4350,7 +4350,7 @@
    ],
    "shapes": [],
    "source": "art/devices/dev_wheelchair.py",
-   "source_hash": "ebdd762aab9a24b3"
+   "source_hash": "ca1294da61a2172d"
   },
   "ear_muffs.cap": {
    "class": "ear_item",
@@ -4358,33 +4358,33 @@
    "contract": "1.4.0",
    "title": "Plush winter earmuffs",
    "file": "ear_muffs.cap.glb",
-   "bytes": 13912,
-   "gzip": 5895,
-   "sha256": "2136cc178401a442f40c46bdd641dac32d6cef09f1426f5aced57d67730157cb",
+   "bytes": 20412,
+   "gzip": 9510,
+   "sha256": "46c35cab5f791b48b8bfe6eb711d84db4cfb1b9f5e7cde947126a6d9f7df1c7f",
    "tris": [
-    364,
-    148,
-    50
+    632,
+    240,
+    80
    ],
    "verts": [
-    208,
-    92,
-    32
+    348,
+    142,
+    49
    ],
    "lo": [
     -0.3006,
-    -0.0052,
-    -0.088
+    -0.0076,
+    -0.2532
    ],
    "hi": [
     0.3006,
-    0.126,
-    0.0524
+    0.125,
+    0.0516
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hats/ear_muffs.py",
-   "source_hash": "83f6004762fd5ac6",
+   "source_hash": "eff791e9a89cf3c8",
    "slot": "ears",
    "fit": "band",
    "variant": "cap"
@@ -4395,33 +4395,33 @@
    "contract": "1.4.0",
    "title": "Plush winter earmuffs",
    "file": "ear_muffs.glb",
-   "bytes": 18328,
-   "gzip": 8137,
-   "sha256": "ce43335af0bf5fbba4b6a8e046468a854abefcdc7c45c7606c7fc3ce19b55517",
+   "bytes": 20176,
+   "gzip": 9009,
+   "sha256": "0dfc57e6895208e033979370404425fad053e10198d2fba68c24e1f9c6d13e31",
    "tris": [
-    532,
-    220,
+    620,
+    240,
     80
    ],
    "verts": [
-    294,
-    130,
+    342,
+    142,
     49
    ],
    "lo": [
     -0.3099,
-    0.0,
-    -0.1066
+    0.0013,
+    -0.1056
    ],
    "hi": [
     0.3099,
-    0.473,
-    0.0711
+    0.48,
+    0.07
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hats/ear_muffs.py",
-   "source_hash": "83f6004762fd5ac6",
+   "source_hash": "eff791e9a89cf3c8",
    "slot": "ears",
    "fit": "band"
   },
@@ -4431,23 +4431,23 @@
    "contract": "1.4.0",
    "title": "Headphones",
    "file": "ear_phones.cap.glb",
-   "bytes": 16756,
-   "gzip": 6685,
-   "sha256": "ba92c7213286e4e2a8fbd97a5d4455cef73ad82ea67ea03f38cf4b10d97af539",
+   "bytes": 21780,
+   "gzip": 9529,
+   "sha256": "a1a4ace7730f663da91db40b0cd409d5ad5425860cffd0c8ccbb567fbb0bf931",
    "tris": [
-    408,
-    176,
-    30
+    612,
+    248,
+    60
    ],
    "verts": [
-    290,
-    146,
-    22
+    394,
+    184,
+    39
    ],
    "lo": [
     -0.2891,
-    0.0006,
-    -0.0748
+    -0.0052,
+    -0.2732
    ],
    "hi": [
     0.2891,
@@ -4457,7 +4457,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hats/ear_phones.py",
-   "source_hash": "fb599a6c332227e7",
+   "source_hash": "61ed6711846ce0f8",
    "slot": "ears",
    "fit": "band",
    "variant": "cap"
@@ -4468,18 +4468,18 @@
    "contract": "1.4.0",
    "title": "Headphones",
    "file": "ear_phones.glb",
-   "bytes": 21828,
-   "gzip": 9109,
-   "sha256": "04e73131e5af3887644245c63ab02602994a9655a91b71d3999b24c0292bb74a",
+   "bytes": 21232,
+   "gzip": 8908,
+   "sha256": "0381bd4889fde1ee3244c9230e24e4c5d669d1945cad177fc91cbb40bb034278",
    "tris": [
-    564,
+    588,
     240,
     60
    ],
    "verts": [
-    394,
-    196,
-    48
+    382,
+    180,
+    39
    ],
    "lo": [
     -0.2923,
@@ -4488,13 +4488,13 @@
    ],
    "hi": [
     0.2923,
-    0.47,
+    0.478,
     0.0558
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hats/ear_phones.py",
-   "source_hash": "fb599a6c332227e7",
+   "source_hash": "61ed6711846ce0f8",
    "slot": "ears",
    "fit": "band"
   },
@@ -4504,33 +4504,33 @@
    "contract": "1.4.0",
    "title": "Two braids",
    "file": "hair_braids.band.glb",
-   "bytes": 39272,
-   "gzip": 20127,
-   "sha256": "cb424e2f834054b482fea80de3758c1fdc9e8eceabf0eadf7f0b6cec01e8db30",
+   "bytes": 40156,
+   "gzip": 20397,
+   "sha256": "bc3248cb5f5b9223c4fb744cb9dfb70ad873caf66d8cd8efbb2e5843ad96c398",
    "tris": [
-    1068,
+    1066,
     480,
     100
    ],
    "verts": [
-    563,
-    253,
-    56
+    580,
+    265,
+    59
    ],
    "lo": [
-    -0.2502,
+    -0.2516,
     -0.1704,
     -0.2715
    ],
    "hi": [
-    0.2532,
+    0.2513,
     0.4143,
     0.2363
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "2f049fd57ccd6963",
+   "source_hash": "1ccf23a37078da7a",
    "slot": "hair",
    "variant": "band",
    "family": "braids"
@@ -4541,33 +4541,33 @@
    "contract": "1.4.0",
    "title": "Two braids",
    "file": "hair_braids.cap.glb",
-   "bytes": 38916,
-   "gzip": 19844,
-   "sha256": "8dd96870b470f40623176c0c2c4057ff89e848a9c07a025286054241d662aa9a",
+   "bytes": 39076,
+   "gzip": 19864,
+   "sha256": "36e8ef49b66199bd69175e0d6f735003d8dcb4d79ff9cd6d84d419d24d6b9809",
    "tris": [
-    1058,
-    477,
+    1054,
+    475,
     97
    ],
    "verts": [
-    559,
-    251,
-    53
+    553,
+    260,
+    57
    ],
    "lo": [
-    -0.2516,
-    -0.1704,
+    -0.2478,
+    -0.1701,
     -0.2694
    ],
    "hi": [
-    0.2532,
+    0.2498,
     0.4133,
     0.2266
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "2f049fd57ccd6963",
+   "source_hash": "1ccf23a37078da7a",
    "slot": "hair",
    "variant": "cap",
    "family": "braids"
@@ -4578,33 +4578,33 @@
    "contract": "1.4.0",
    "title": "Two braids",
    "file": "hair_braids.open.glb",
-   "bytes": 39516,
-   "gzip": 20373,
-   "sha256": "69d2b2e09dca6291642a2ee28d918c54b73d88987f499beb6d760eac7272ed3a",
+   "bytes": 40156,
+   "gzip": 20645,
+   "sha256": "321136d62604e9b27df0f6d478e747cd345bfcac7410a7c4b7c4d9567cce28bf",
    "tris": [
-    1076,
-    485,
+    1074,
+    487,
     99
    ],
    "verts": [
-    567,
-    255,
+    583,
+    262,
     56
    ],
    "lo": [
-    -0.2502,
+    -0.2483,
     -0.1704,
     -0.2715
    ],
    "hi": [
-    0.253,
+    0.2526,
     0.4162,
     0.2363
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "2f049fd57ccd6963",
+   "source_hash": "1ccf23a37078da7a",
    "slot": "hair",
    "variant": "open",
    "family": "braids"
@@ -4615,33 +4615,33 @@
    "contract": "1.4.0",
    "title": "Two braids",
    "file": "hair_braids.perch.glb",
-   "bytes": 39524,
-   "gzip": 20373,
-   "sha256": "cd5d64e20c7d6d270cbbfc7c8e1758ecd4bb1790fe24dc2b488e7b7d6b73b03b",
+   "bytes": 40164,
+   "gzip": 20645,
+   "sha256": "bafd18133fff41d57ce9959dee106b4e7a6c5328d058a18be2a0b12465365cd2",
    "tris": [
-    1076,
-    485,
+    1074,
+    487,
     99
    ],
    "verts": [
-    567,
-    255,
+    583,
+    262,
     56
    ],
    "lo": [
-    -0.2502,
+    -0.2483,
     -0.1704,
     -0.2715
    ],
    "hi": [
-    0.253,
+    0.2526,
     0.4162,
     0.2363
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_braids.py",
-   "source_hash": "2f049fd57ccd6963",
+   "source_hash": "1ccf23a37078da7a",
    "slot": "hair",
    "variant": "perch",
    "family": "braids"
@@ -4800,33 +4800,33 @@
    "contract": "1.4.0",
    "title": "Curly top",
    "file": "hair_curls.band.glb",
-   "bytes": 35964,
-   "gzip": 23353,
-   "sha256": "d9d5ff66ee1b5d4b304aad0617882407667ff9af7aa2e793caee879ee38bb02f",
+   "bytes": 35608,
+   "gzip": 22937,
+   "sha256": "1dd14a42c218900b09348467ebdecc005b9a12eb36b4596e71a8580dd61e3450",
    "tris": [
-    1294,
-    574,
-    107
+    1275,
+    567,
+    106
    ],
    "verts": [
-    658,
-    294,
+    651,
+    291,
     56
    ],
    "lo": [
-    -0.2357,
+    -0.2362,
     -0.016,
     -0.2737
    ],
    "hi": [
-    0.2364,
-    0.4988,
-    0.2278
+    0.2332,
+    0.4429,
+    0.2291
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "777b73e71ff49ef5",
+   "source_hash": "87293fb1a1bf652d",
    "slot": "hair",
    "variant": "band",
    "family": "curly"
@@ -4863,7 +4863,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "777b73e71ff49ef5",
+   "source_hash": "87293fb1a1bf652d",
    "slot": "hair",
    "variant": "cap",
    "family": "curly"
@@ -4900,7 +4900,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "777b73e71ff49ef5",
+   "source_hash": "87293fb1a1bf652d",
    "slot": "hair",
    "variant": "open",
    "family": "curly"
@@ -4937,7 +4937,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_curls.py",
-   "source_hash": "777b73e71ff49ef5",
+   "source_hash": "87293fb1a1bf652d",
    "slot": "hair",
    "variant": "perch",
    "family": "curly"
@@ -4974,7 +4974,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "264a11ee130e67a2",
+   "source_hash": "88e0d4e3ffb3884e",
    "slot": "hair",
    "variant": "band",
    "family": "coily"
@@ -4986,8 +4986,8 @@
    "title": "Two puffs (coily)",
    "file": "hair_puffs.cap.glb",
    "bytes": 47036,
-   "gzip": 23352,
-   "sha256": "96eaf0ed40cd47dc703c20323e07c72d102da61e33a13a8d1f266f1eb602b116",
+   "gzip": 22906,
+   "sha256": "7b34876cb0ff61efbeacc2cea7097557d8021b813f5b55df59393841ef76663e",
    "tris": [
     1299,
     641,
@@ -4999,19 +4999,19 @@
     68
    ],
    "lo": [
-    -0.2434,
-    -0.1078,
-    -0.2727
+    -0.2367,
+    -0.1242,
+    -0.2682
    ],
    "hi": [
-    0.2442,
+    0.2344,
     0.416,
     0.2273
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "264a11ee130e67a2",
+   "source_hash": "88e0d4e3ffb3884e",
    "slot": "hair",
    "variant": "cap",
    "family": "coily"
@@ -5048,7 +5048,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "264a11ee130e67a2",
+   "source_hash": "88e0d4e3ffb3884e",
    "slot": "hair",
    "variant": "open",
    "family": "coily"
@@ -5085,7 +5085,7 @@
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_puffs.py",
-   "source_hash": "264a11ee130e67a2",
+   "source_hash": "88e0d4e3ffb3884e",
    "slot": "hair",
    "variant": "perch",
    "family": "coily"
@@ -5244,33 +5244,33 @@
    "contract": "1.4.0",
    "title": "Wavy bob",
    "file": "hair_waves.band.glb",
-   "bytes": 45724,
-   "gzip": 24727,
-   "sha256": "ee6122acd1727a4c3a11bccef9ac3e9fb7540a02ba038f1e070a2b06a2a70dee",
+   "bytes": 45624,
+   "gzip": 24368,
+   "sha256": "a2590c5b5972351f1576384e13febd4d2f0d8c4d3a9eb5d23301fb6b36bb2044",
    "tris": [
-    1329,
-    577,
+    1316,
+    574,
     108
    ],
    "verts": [
-    675,
-    291,
+    671,
+    295,
     58
    ],
    "lo": [
-    -0.3019,
-    -0.0931,
-    -0.2812
+    -0.2939,
+    -0.0933,
+    -0.2815
    ],
    "hi": [
-    0.2999,
-    0.4577,
-    0.2343
+    0.2911,
+    0.4186,
+    0.2315
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "b54ae1efbfd280a8",
+   "source_hash": "e05d2830e8f72fc4",
    "slot": "hair",
    "variant": "band",
    "family": "wavy"
@@ -5281,33 +5281,33 @@
    "contract": "1.4.0",
    "title": "Wavy bob",
    "file": "hair_waves.cap.glb",
-   "bytes": 45488,
-   "gzip": 24428,
-   "sha256": "212b612fac8eded10f90d1ebae8d1f96e932ee86447886243305f7efe87f4a86",
+   "bytes": 45340,
+   "gzip": 24189,
+   "sha256": "b357e16180d8b366a6f8561a370333da66d840b67a9a05f3ea294838f48fd49e",
    "tris": [
     1312,
-    571,
-    108
+    572,
+    106
    ],
    "verts": [
-    672,
-    291,
-    58
+    667,
+    294,
+    55
    ],
    "lo": [
-    -0.3014,
+    -0.303,
     -0.0933,
-    -0.2723
+    -0.2718
    ],
    "hi": [
-    0.2999,
-    0.416,
-    0.2297
+    0.3016,
+    0.4172,
+    0.2289
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "b54ae1efbfd280a8",
+   "source_hash": "e05d2830e8f72fc4",
    "slot": "hair",
    "variant": "cap",
    "family": "wavy"
@@ -5318,33 +5318,33 @@
    "contract": "1.4.0",
    "title": "Wavy bob",
    "file": "hair_waves.open.glb",
-   "bytes": 45960,
-   "gzip": 24802,
-   "sha256": "9b66c41e72e870dd5e6a32a6704b925564f85f0e07556f616a3ef64f2cfd53df",
+   "bytes": 46368,
+   "gzip": 24987,
+   "sha256": "04eb7a4b4941ce7ed62244eed41fe37cfbc73030eee9a32938542de47a5e18dc",
    "tris": [
-    1327,
-    577,
+    1331,
+    576,
     108
    ],
    "verts": [
-    678,
-    297,
-    58
+    682,
+    303,
+    62
    ],
    "lo": [
-    -0.3019,
-    -0.0931,
-    -0.2812
+    -0.3025,
+    -0.0933,
+    -0.2815
    ],
    "hi": [
-    0.3017,
-    0.4587,
-    0.2343
+    0.3023,
+    0.4593,
+    0.2314
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "b54ae1efbfd280a8",
+   "source_hash": "e05d2830e8f72fc4",
    "slot": "hair",
    "variant": "open",
    "family": "wavy"
@@ -5355,33 +5355,33 @@
    "contract": "1.4.0",
    "title": "Wavy bob",
    "file": "hair_waves.perch.glb",
-   "bytes": 45968,
-   "gzip": 24838,
-   "sha256": "59eb1bf687c8a4029b17665f954459974d91e5dc1f823a0d1d29bf72d26bf2a5",
+   "bytes": 46264,
+   "gzip": 24920,
+   "sha256": "a318721c03a68144ddecead3a61da8aeea84d5cda8091706b320f643c6483696",
    "tris": [
-    1327,
-    577,
+    1331,
+    576,
     108
    ],
    "verts": [
-    678,
-    297,
-    58
+    682,
+    299,
+    62
    ],
    "lo": [
-    -0.3019,
-    -0.0931,
-    -0.2812
+    -0.3025,
+    -0.0933,
+    -0.2815
    ],
    "hi": [
-    0.3017,
-    0.4528,
-    0.2343
+    0.3023,
+    0.4541,
+    0.2314
    ],
    "sockets": [],
    "shapes": [],
    "source": "art/hair/hair_waves.py",
-   "source_hash": "b54ae1efbfd280a8",
+   "source_hash": "e05d2830e8f72fc4",
    "slot": "hair",
    "variant": "perch",
    "family": "wavy"
@@ -5468,9 +5468,9 @@
    "contract": "1.4.0",
    "title": "Ribbed beanie",
    "file": "hat_beanie.glb",
-   "bytes": 21208,
-   "gzip": 9179,
-   "sha256": "bbf2226a5ff786d3522f9d665619432c76cb2c028c6ae725764509c05e84e612",
+   "bytes": 21224,
+   "gzip": 9213,
+   "sha256": "0671b6ba8b0dc265d626fd3ba7b2dad89329d0aeffd3a6bb4225307f04261555",
    "tris": [
     656,
     272,
@@ -5487,7 +5487,7 @@
     -0.3165
    ],
    "hi": [
-    0.2992,
+    0.308,
     0.4693,
     0.272
    ],
@@ -5496,7 +5496,7 @@
    ],
    "shapes": [],
    "source": "art/hats/hat_beanie.py",
-   "source_hash": "df16389d6065e1c2",
+   "source_hash": "6797e55c62036b78",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -5547,27 +5547,27 @@
    "contract": "1.4.0",
    "title": "Winter elf cap",
    "file": "hat_elf.glb",
-   "bytes": 19800,
-   "gzip": 8506,
-   "sha256": "cb724c6964025f01d984acf4ccecfd706ded1df6b19af40f7539ed207b1cdffe",
+   "bytes": 23840,
+   "gzip": 10747,
+   "sha256": "00b1a9422187b54aacd59796b919e2d79b7a39f53a94b9d828ddc475a60d7219",
    "tris": [
-    568,
-    224,
-    109
+    730,
+    281,
+    119
    ],
    "verts": [
-    324,
-    127,
-    68
+    417,
+    162,
+    73
    ],
    "lo": [
     -0.2902,
     0.0561,
-    -0.3258
+    -0.3178
    ],
    "hi": [
     0.2935,
-    0.762,
+    0.7537,
     0.2598
    ],
    "sockets": [
@@ -5576,7 +5576,7 @@
    ],
    "shapes": [],
    "source": "art/hats/hat_elf.py",
-   "source_hash": "52d86b78834568c1",
+   "source_hash": "4d4a278fd101036b",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -5706,17 +5706,17 @@
    "contract": "1.4.0",
    "title": "Festive winter cap",
    "file": "hat_santa.glb",
-   "bytes": 19884,
-   "gzip": 8852,
-   "sha256": "5d731b80b3d573ac5ae67df58b2e147049014475f5381ef2fc231c238c4a72db",
+   "bytes": 23708,
+   "gzip": 10992,
+   "sha256": "30ce0570587edc3cd132c5ad146a836a4997d87ee6abc6d6b0c92cedcaca4ad9",
    "tris": [
-    558,
-    246,
+    718,
+    303,
     105
    ],
    "verts": [
-    316,
-    138,
+    407,
+    173,
     66
    ],
    "lo": [
@@ -5726,7 +5726,7 @@
    ],
    "hi": [
     0.3034,
-    0.67,
+    0.6536,
     0.2778
    ],
    "sockets": [
@@ -5735,7 +5735,7 @@
    ],
    "shapes": [],
    "source": "art/hats/hat_santa.py",
-   "source_hash": "ecd2fbfecbb86342",
+   "source_hash": "23f6201f55a0726b",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -5869,17 +5869,17 @@
    "contract": "1.4.0",
    "title": "Wool hat",
    "file": "hat_wool.glb",
-   "bytes": 19760,
-   "gzip": 8467,
-   "sha256": "605032eaf0f2ae42cbe1c7df79d15f5228b2e8d5871bcc33df5444b533923f20",
+   "bytes": 20760,
+   "gzip": 9092,
+   "sha256": "b83d1653a156e89dd0cec3da04d8035601b0a7a4a72029146bf912e84a0cb35e",
    "tris": [
-    576,
-    282,
+    600,
+    298,
     84
    ],
    "verts": [
-    303,
-    152,
+    326,
+    167,
     52
    ],
    "lo": [
@@ -5897,7 +5897,7 @@
    ],
    "shapes": [],
    "source": "art/hats/hat_wool.py",
-   "source_hash": "8ae807827961b1a5",
+   "source_hash": "64525ba9d400d7f4",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -7164,17 +7164,17 @@
    "contract": "1.4.0",
    "title": "Polar Cub hood",
    "file": "hood_bear.glb",
-   "bytes": 24184,
-   "gzip": 10534,
-   "sha256": "4004ce816ad37610d73ab039e0a820ef0589d6ca481c49a4d9949096e759830c",
+   "bytes": 24864,
+   "gzip": 10853,
+   "sha256": "98d6f109ca374264383b2c0fc938703598bd3e03ec045afa5e4278354674d150",
    "tris": [
     762,
     354,
     88
    ],
    "verts": [
-    401,
-    193,
+    422,
+    206,
     56
    ],
    "lo": [
@@ -7184,15 +7184,15 @@
    ],
    "hi": [
     0.2937,
-    0.514,
-    0.2712
+    0.52,
+    0.2715
    ],
    "sockets": [
     "top"
    ],
    "shapes": [],
    "source": "art/hats/hood_bear.py",
-   "source_hash": "3b255768d3252f29",
+   "source_hash": "dcfca9d7b1f045c0",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -7205,35 +7205,35 @@
    "contract": "1.4.0",
    "title": "Snow Bunny hood",
    "file": "hood_bunny.glb",
-   "bytes": 20744,
-   "gzip": 9368,
-   "sha256": "7c0e2f609a3a6e3710ad8ec014e28b52fc3b78be97bc229b076a99a93bc3e9fa",
+   "bytes": 26680,
+   "gzip": 13354,
+   "sha256": "9fe8ef7ef8e9592266c657ffcedb4d1688b5eada8c1fc87e4ec0513b1c359acc",
    "tris": [
-    626,
-    266,
-    96
+    838,
+    340,
+    98
    ],
    "verts": [
-    333,
-    149,
-    60
+    478,
+    210,
+    64
    ],
    "lo": [
-    -0.298,
+    -0.3047,
     0.0546,
     -0.3078
    ],
    "hi": [
     0.2887,
-    0.842,
-    0.2669
+    0.8168,
+    0.2673
    ],
    "sockets": [
     "top"
    ],
    "shapes": [],
    "source": "art/hats/hood_bunny.py",
-   "source_hash": "0d0e1c93e3f7dc1c",
+   "source_hash": "252623eff957a853",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -7246,18 +7246,18 @@
    "contract": "1.4.0",
    "title": "Cardinal hood",
    "file": "hood_cardinal.glb",
-   "bytes": 19488,
-   "gzip": 9034,
-   "sha256": "20460507702101be2df2ec36cc05dc3e6fdf6922cf64ce0040349c2b22a307bc",
+   "bytes": 19604,
+   "gzip": 8928,
+   "sha256": "1aa1ad4d5c71f6627f15981bf24c746b504ec1f38d46fabfe0548d8be2170352",
    "tris": [
-    580,
-    244,
-    76
+    532,
+    245,
+    85
    ],
    "verts": [
-    316,
-    138,
-    51
+    312,
+    153,
+    57
    ],
    "lo": [
     -0.2887,
@@ -7266,15 +7266,15 @@
    ],
    "hi": [
     0.2887,
-    0.634,
-    0.318
+    0.626,
+    0.368
    ],
    "sockets": [
     "top"
    ],
    "shapes": [],
    "source": "art/hats/hood_cardinal.py",
-   "source_hash": "83a1ce551e426032",
+   "source_hash": "1f0b6d494eaa15f5",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -7287,35 +7287,35 @@
    "contract": "1.4.0",
    "title": "Snow Kitty hood",
    "file": "hood_cat.glb",
-   "bytes": 19464,
-   "gzip": 8587,
-   "sha256": "d95f7a122bfc03f0ee8bc0acd6e386af2376fe9fdebe6ee6b9c12a11acaaba4e",
+   "bytes": 20500,
+   "gzip": 9082,
+   "sha256": "f970eca0dd1569eddb2a1d2c7cf1b44495429de314f504ed045ddf589f51f305",
    "tris": [
-    566,
-    254,
-    72
+    586,
+    266,
+    80
    ],
    "verts": [
-    311,
-    147,
-    50
+    334,
+    162,
+    52
    ],
    "lo": [
     -0.2887,
     0.0546,
-    -0.308
+    -0.3081
    ],
    "hi": [
     0.2887,
-    0.582,
-    0.2667
+    0.568,
+    0.2669
    ],
    "sockets": [
     "top"
    ],
    "shapes": [],
    "source": "art/hats/hood_cat.py",
-   "source_hash": "63d1fead3290340d",
+   "source_hash": "02bda0d56e4e4a2b",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -7328,35 +7328,35 @@
    "contract": "1.4.0",
    "title": "Cozy Puppy hood",
    "file": "hood_dog.glb",
-   "bytes": 18128,
-   "gzip": 8286,
-   "sha256": "f1d7ddb6c7c96423bb03299f2f524d7c06fcf2fc5d2f771867d6a28e6c3a3b80",
+   "bytes": 18808,
+   "gzip": 8292,
+   "sha256": "2957dabdf12cd303aa7656c6252c5873ce92e3e1d9f250ae2af73caa1c33c7f2",
    "tris": [
     530,
     226,
     80
    ],
    "verts": [
-    281,
-    125,
+    302,
+    138,
     52
    ],
    "lo": [
-    -0.3271,
-    0.0099,
+    -0.3185,
+    0.012,
     -0.3374
    ],
    "hi": [
-    0.3271,
+    0.3185,
     0.5014,
-    0.293
+    0.2934
    ],
    "sockets": [
     "top"
    ],
    "shapes": [],
    "source": "art/hats/hood_dog.py",
-   "source_hash": "ad97c06fd66f70b3",
+   "source_hash": "277d4d9127a7ee55",
    "slot": "head_top",
    "fit": "band",
    "covers": [
@@ -7369,18 +7369,18 @@
    "contract": "1.4.0",
    "title": "Arctic Fox hood",
    "file": "hood_fox.glb",
-   "bytes": 19456,
-   "gzip": 8632,
-   "sha256": "826090981b432be1e194907f580651ebb38eeff03727eac212b006a9dd1b1d16",
+   "bytes": 20504,
+   "gzip": 9092,
+   "sha256": "705c7bc9ddcc28e02b8b2278a516828e46aed499be52cb902181a4c01f5b693d",
    "tris": [
-    566,
-    254,
-    72
+    586,
+    266,
+    80
    ],
    "verts": [
-    311,
-    147,
-    50
+    334,
+    162,
+    52
    ],
    "lo": [
     -0.2887,
@@ -7389,15 +7389,15 @@
    ],
    "hi": [
     0.2887,
-    0.648,
-    0.2671
+    0.628,
+    0.2677
    ],
    "sockets": [
     "top"
    ],
    "shapes": [],
    "source": "art/hats/hood_fox.py",
-   "source_hash": "b86713d0437402ee",
+   "source_hash": "739bdd3bc8b5ff10",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -7410,35 +7410,35 @@
    "contract": "1.4.0",
    "title": "Sled Husky hood",
    "file": "hood_husky.glb",
-   "bytes": 22360,
-   "gzip": 9992,
-   "sha256": "1695970adb9125d6182bed8817fb8ea27c91dbf4c63a625abeef4e8d74478962",
+   "bytes": 22972,
+   "gzip": 10273,
+   "sha256": "4547b148482668a9517c59e18b3aab9a93b0e06304018d0cc818712fb5de7ec0",
    "tris": [
-    686,
-    274,
+    666,
+    290,
     72
    ],
    "verts": [
-    401,
-    159,
+    402,
+    190,
     50
    ],
    "lo": [
     -0.2917,
     0.0535,
-    -0.3109
+    -0.311
    ],
    "hi": [
     0.2917,
-    0.612,
-    0.2859
+    0.6,
+    0.2762
    ],
    "sockets": [
     "top"
    ],
    "shapes": [],
    "source": "art/hats/hood_husky.py",
-   "source_hash": "bfe08259d3ab22cd",
+   "source_hash": "246ea053d30830ba",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -7451,35 +7451,35 @@
    "contract": "1.4.0",
    "title": "Snowy Owl hood",
    "file": "hood_owl.glb",
-   "bytes": 20248,
-   "gzip": 9113,
-   "sha256": "fe7af08f2d68fb01ec2721ab8c5266f9a54c310789fa7b74f506a76033748fc1",
+   "bytes": 19948,
+   "gzip": 8874,
+   "sha256": "215a34fa09fc19deb01c26926fea9baa8f574fc9f10b554edb06eed371ef1fc9",
    "tris": [
-    550,
-    298,
-    88
+    540,
+    249,
+    84
    ],
    "verts": [
-    303,
-    171,
-    60
+    321,
+    158,
+    59
    ],
    "lo": [
-    -0.294,
+    -0.292,
     0.0546,
     -0.3081
    ],
    "hi": [
-    0.294,
-    0.524,
-    0.304
+    0.292,
+    0.504,
+    0.334
    ],
    "sockets": [
     "top"
    ],
    "shapes": [],
    "source": "art/hats/hood_owl.py",
-   "source_hash": "3d85e64982cd1245",
+   "source_hash": "44ed3cef437f24db",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -7492,18 +7492,18 @@
    "contract": "1.4.0",
    "title": "Penguin hood",
    "file": "hood_penguin.glb",
-   "bytes": 17360,
-   "gzip": 7997,
-   "sha256": "d20830ac85d9745e03f3720efd9747277e7a84da1dff8b15dd078616dfb3dbc0",
+   "bytes": 19920,
+   "gzip": 9352,
+   "sha256": "7baa8cbc3e79c05003832e71a484a31eb530e2b9e714a21bb0ba19410f30d463",
    "tris": [
-    482,
-    238,
-    64
+    544,
+    283,
+    60
    ],
    "verts": [
-    259,
-    133,
-    42
+    317,
+    173,
+    41
    ],
    "lo": [
     -0.2887,
@@ -7512,15 +7512,15 @@
    ],
    "hi": [
     0.2887,
-    0.531,
-    0.376
+    0.5249,
+    0.368
    ],
    "sockets": [
     "top"
    ],
    "shapes": [],
    "source": "art/hats/hood_penguin.py",
-   "source_hash": "9ef0778b746e5cdf",
+   "source_hash": "b0879530f600d507",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -7533,35 +7533,35 @@
    "contract": "1.4.0",
    "title": "Reindeer hood",
    "file": "hood_reindeer.glb",
-   "bytes": 22888,
-   "gzip": 10547,
-   "sha256": "b8e7f461845086ca7c06203aa94507bb230ffade0f435cd491a0f88b7e58e538",
+   "bytes": 24948,
+   "gzip": 11456,
+   "sha256": "b8e50320977cc07c3eb5eb762314f3705eece187b76fa6b1e39e322f14de34f0",
    "tris": [
-    650,
-    314,
+    706,
+    338,
     96
    ],
    "verts": [
-    372,
-    187,
+    424,
+    214,
     68
    ],
    "lo": [
     -0.324,
     0.0546,
-    -0.3074
+    -0.3073
    ],
    "hi": [
     0.324,
-    0.6738,
-    0.29
+    0.6618,
+    0.2947
    ],
    "sockets": [
     "top"
    ],
    "shapes": [],
    "source": "art/hats/hood_reindeer.py",
-   "source_hash": "d52b8f9477f22c23",
+   "source_hash": "6e7b1dd9c0b29945",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -7574,35 +7574,35 @@
    "contract": "1.4.0",
    "title": "Snowman hood",
    "file": "hood_snowman.glb",
-   "bytes": 20284,
-   "gzip": 9567,
-   "sha256": "162f7a6a0b65daffb3c90aa8620d5920f559e6a2a6fd1e1212fd321a22217ec9",
+   "bytes": 25888,
+   "gzip": 12244,
+   "sha256": "a0a97b7df3ed52fcf504d7acb3ddd5ef911018ea9f0b627b1af3bb778e2362d5",
    "tris": [
-    576,
-    310,
-    78
+    732,
+    402,
+    90
    ],
    "verts": [
-    306,
-    169,
-    51
+    423,
+    242,
+    63
    ],
    "lo": [
     -0.2927,
     0.0531,
-    -0.312
+    -0.3121
    ],
    "hi": [
     0.2927,
-    0.6378,
-    0.2698
+    0.6296,
+    0.2694
    ],
    "sockets": [
     "top"
    ],
    "shapes": [],
    "source": "art/hats/hood_snowman.py",
-   "source_hash": "fb2e6ce46a7ef066",
+   "source_hash": "b158a96b36b9bb0a",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -7615,35 +7615,35 @@
    "contract": "1.4.0",
    "title": "Cozy Yeti hood",
    "file": "hood_yeti.glb",
-   "bytes": 21560,
-   "gzip": 9797,
-   "sha256": "031fdb33044008ff7be283d2a4d665c88ada4afccc85cc6b04c54527425ca0bb",
+   "bytes": 20648,
+   "gzip": 9433,
+   "sha256": "6594f0efb85e9e61fe6578a9619d4fe92d669a5c4e36ca53f786699e1bda49df",
    "tris": [
-    667,
-    238,
+    590,
+    250,
     88
    ],
    "verts": [
-    387,
-    137,
+    342,
+    156,
     58
    ],
    "lo": [
     -0.3052,
     0.052,
-    -0.3148
+    -0.3151
    ],
    "hi": [
     0.3052,
     0.594,
-    0.2726
+    0.2729
    ],
    "sockets": [
     "top"
    ],
    "shapes": [],
    "source": "art/hats/hood_yeti.py",
-   "source_hash": "9335ea59e32327bf",
+   "source_hash": "d03fa044b401ea8b",
    "slot": "head_top",
    "fit": "cap",
    "covers": [
@@ -8039,520 +8039,520 @@
   },
   "pack_candycane": {
    "class": "pack",
-   "version": 1,
+   "version": 3,
    "contract": "1.4.0",
    "title": "Giant candy cane pack",
    "file": "pack_candycane.glb",
-   "bytes": 27340,
-   "gzip": 12163,
-   "sha256": "84c5ba76998a2656973e59e9f02c6243943b143daedfca7b59f69ec981d68121",
+   "bytes": 33352,
+   "gzip": 15223,
+   "sha256": "f201f367cac683dc7b8ed1c3d661060eb54e124dcfd659f2de0f39c10c5324e8",
    "tris": [
-    844,
-    380,
-    132
+    864,
+    432,
+    136
    ],
    "verts": [
-    455,
-    218,
-    88
+    594,
+    323,
+    122
    ],
    "lo": [
-    -0.2,
-    -0.3038,
-    -0.3296
+    -0.2333,
+    -0.28,
+    -0.278
    ],
    "hi": [
-    0.2437,
-    0.2872,
-    0.165
+    0.2333,
+    0.257,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_candycane.py",
-   "source_hash": "3568fbc8721f7ccf",
+   "source_hash": "0ca1e814bf92e1c5",
    "slot": "back"
   },
   "pack_cat": {
    "class": "pack",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Kitty buddy pack",
    "file": "pack_cat.glb",
-   "bytes": 27132,
-   "gzip": 11650,
-   "sha256": "3d46af8ecde8444b4037f217b0e7983dfee3814e18c6270b530d6815273c3169",
+   "bytes": 28600,
+   "gzip": 12046,
+   "sha256": "d34e138e934dcff5c6c1ef6e5861eda46afe59e9f4f3f9a612206e7cb1d82c93",
    "tris": [
-    708,
-    372,
-    144
+    734,
+    402,
+    148
    ],
    "verts": [
-    440,
-    261,
-    92
+    466,
+    283,
+    100
    ],
    "lo": [
-    -0.1819,
-    -0.232,
-    -0.3773
+    -0.2333,
+    -0.212,
+    -0.3241
    ],
    "hi": [
-    0.2588,
-    0.298,
-    0.165
+    0.2333,
+    0.29,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_cat.py",
-   "source_hash": "b8a91a3b8e32de2b",
+   "source_hash": "9451f1832b0233b4",
    "slot": "back"
   },
   "pack_cocoa": {
    "class": "pack",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Hot cocoa mug pack",
    "file": "pack_cocoa.glb",
-   "bytes": 23272,
-   "gzip": 10059,
-   "sha256": "d23f7ce28f22c02d4c78886445450f626cd326c0b3ad33d1c745212e203b742e",
+   "bytes": 25304,
+   "gzip": 11269,
+   "sha256": "f0f5283706509c6530b172c287e4a34688769fca29542a760851398ca6e0298f",
    "tris": [
-    660,
-    308,
-    116
+    742,
+    326,
+    128
    ],
    "verts": [
-    374,
-    196,
-    71
+    416,
+    210,
+    83
    ],
    "lo": [
-    -0.1819,
-    -0.21,
-    -0.4236
+    -0.2333,
+    -0.198,
+    -0.378
    ],
    "hi": [
-    0.2644,
-    0.3399,
-    0.165
+    0.2505,
+    0.2862,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_cocoa.py",
-   "source_hash": "9f76a5263787b3db",
+   "source_hash": "3400fa8ae4305801",
    "slot": "back"
   },
   "pack_galaxy": {
    "class": "pack",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Galaxy jetpack",
    "file": "pack_galaxy.glb",
-   "bytes": 26348,
-   "gzip": 10506,
-   "sha256": "8fd3bbfe29944fffcc8d0ad05bcd6689b22fb14a43ef213365891d3ad6c6f987",
+   "bytes": 26848,
+   "gzip": 11720,
+   "sha256": "b01b56c976cb66206057725634fa2a1157bc831219b058a46a5948889c4a705c",
    "tris": [
-    680,
-    396,
-    132
+    708,
+    368,
+    144
    ],
    "verts": [
-    413,
-    254,
-    91
+    432,
+    245,
+    102
    ],
    "lo": [
-    -0.3427,
-    -0.342,
-    -0.352
+    -0.329,
+    -0.316,
+    -0.3154
    ],
    "hi": [
-    0.3427,
-    0.308,
-    0.165
+    0.329,
+    0.2926,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_galaxy.py",
-   "source_hash": "2b0f2de6df9a3dc0",
+   "source_hash": "25ae6f776cf65e8a",
    "slot": "back"
   },
   "pack_gingerhouse": {
    "class": "pack",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Gingerbread house pack",
    "file": "pack_gingerhouse.glb",
-   "bytes": 23348,
-   "gzip": 10114,
-   "sha256": "0506f4a8a8ed9421a5f3f56649bda0d2d53060c8256388334ced3b5149669032",
+   "bytes": 27308,
+   "gzip": 11961,
+   "sha256": "fb8c1c92c35abb450308b76086e14dfcbaa3b83d23a61f815bea4bb3fcaf5d3e",
    "tris": [
-    624,
-    334,
-    134
+    788,
+    374,
+    150
    ],
    "verts": [
-    375,
-    187,
-    79
+    469,
+    213,
+    91
    ],
    "lo": [
-    -0.1855,
-    -0.215,
-    -0.3759
+    -0.2334,
+    -0.205,
+    -0.365
    ],
    "hi": [
-    0.1855,
-    0.248,
-    0.165
+    0.2334,
+    0.238,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_gingerhouse.py",
-   "source_hash": "ecb1d87085285e57",
+   "source_hash": "ee6c8a678cfe33ef",
    "slot": "back"
   },
   "pack_lollipop": {
    "class": "pack",
-   "version": 1,
+   "version": 3,
    "contract": "1.4.0",
    "title": "Giant lollipop pack",
    "file": "pack_lollipop.glb",
-   "bytes": 25752,
-   "gzip": 11837,
-   "sha256": "da4c812c5d47629d4871e1ccd8a5478176e1d7f2ce2b87c7dd77d9528e65c150",
+   "bytes": 30904,
+   "gzip": 14688,
+   "sha256": "bd903bc150840933b9cfbd369d6f9e06d29cdd4cea101d495b140b0a0befa220",
    "tris": [
-    758,
-    370,
-    110
+    870,
+    440,
+    130
    ],
    "verts": [
-    418,
-    222,
-    78
+    531,
+    288,
+    97
    ],
    "lo": [
-    -0.217,
-    -0.287,
-    -0.2989
+    -0.2333,
+    -0.2676,
+    -0.2838
    ],
    "hi": [
-    0.245,
-    0.3736,
-    0.165
+    0.2333,
+    0.322,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_lollipop.py",
-   "source_hash": "f36b9ba5d0598779",
+   "source_hash": "82ae9e8c70b6078c",
    "slot": "back"
   },
   "pack_penguin": {
    "class": "pack",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Penguin buddy pack",
    "file": "pack_penguin.glb",
-   "bytes": 27544,
-   "gzip": 11577,
-   "sha256": "e4d601a8d29835b5bdaf2c25c82fb33724bc6e291a7ab118fb0cc509d27191bf",
+   "bytes": 29184,
+   "gzip": 12458,
+   "sha256": "f987273b1a81a268e45da78653a49ac89043c577aa91d53d027184cbed9724ff",
    "tris": [
-    740,
-    376,
-    136
+    776,
+    410,
+    144
    ],
    "verts": [
-    461,
-    259,
-    85
+    484,
+    285,
+    94
    ],
    "lo": [
-    -0.2284,
-    -0.24,
-    -0.396
+    -0.2333,
+    -0.216,
+    -0.358
    ],
    "hi": [
-    0.2284,
-    0.26,
-    0.165
+    0.2333,
+    0.25,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_penguin.py",
-   "source_hash": "7d0ff67562f09282",
+   "source_hash": "1d38481942a65488",
    "slot": "back"
   },
   "pack_present": {
    "class": "pack",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Giant present pack",
    "file": "pack_present.glb",
-   "bytes": 24200,
-   "gzip": 10930,
-   "sha256": "225a9fd7e2ea6063e43cdd899cebad24e7d4fbc31204f5c2fe37670583bf18d5",
+   "bytes": 25284,
+   "gzip": 11365,
+   "sha256": "a73d13a0f0713d40042922ed526e143fa42c3cf617ba6f41dc1da1cc449d4ecb",
    "tris": [
-    688,
-    356,
-    132
+    712,
+    372,
+    144
    ],
    "verts": [
-    369,
-    200,
-    91
+    384,
+    212,
+    102
    ],
    "lo": [
-    -0.1819,
-    -0.22,
-    -0.383
+    -0.2335,
+    -0.21,
+    -0.349
    ],
    "hi": [
-    0.1819,
-    0.2471,
-    0.165
+    0.2335,
+    0.239,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_present.py",
-   "source_hash": "696381b0d88b7752",
+   "source_hash": "1c6c3e37fa0facfc",
    "slot": "back"
   },
   "pack_rocket": {
    "class": "pack",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Rocket jetpack",
    "file": "pack_rocket.glb",
-   "bytes": 23144,
-   "gzip": 9654,
-   "sha256": "c91240c72f494c529c51bf2d88228d522adca0c7cb8f79ec1e84935874bcfb15",
+   "bytes": 25488,
+   "gzip": 11295,
+   "sha256": "5ade0dd5657753ae12a6fb6279e53733566af8e847ac5e0b365b92dba1b1763d",
    "tris": [
-    644,
-    324,
-    120
+    746,
+    356,
+    112
    ],
    "verts": [
-    357,
-    193,
-    84
+    416,
+    217,
+    80
    ],
    "lo": [
-    -0.2685,
-    -0.328,
-    -0.342
+    -0.258,
+    -0.3023,
+    -0.3201
    ],
    "hi": [
-    0.2685,
-    0.295,
-    0.165
+    0.258,
+    0.2827,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_rocket.py",
-   "source_hash": "318d61b61ace813d",
+   "source_hash": "4f4aa5c45d70c736",
    "slot": "back"
   },
   "pack_rucksack": {
    "class": "pack",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Winter rucksack",
    "file": "pack_rucksack.glb",
-   "bytes": 23684,
-   "gzip": 10591,
-   "sha256": "a871f09ad3c57cedf131f9923f608e1bcda2eec96047fcb74e15800832820a2d",
+   "bytes": 24464,
+   "gzip": 10907,
+   "sha256": "b4d206658768c9b899bc5b53077538c22e3b811dde29ebf3fb132e73a19b72e5",
    "tris": [
     690,
-    322,
+    362,
     104
    ],
    "verts": [
-    399,
-    187,
-    66
+    401,
+    210,
+    68
    ],
    "lo": [
-    -0.1891,
-    -0.22,
-    -0.384
+    -0.2335,
+    -0.21,
+    -0.364
    ],
    "hi": [
-    0.1891,
+    0.2335,
     0.236,
-    0.1707
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_rucksack.py",
-   "source_hash": "ab4657990cd38a41",
+   "source_hash": "c1065f61b0fe155d",
    "slot": "back"
   },
   "pack_sleighbell": {
    "class": "pack",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Jingle bells pack",
    "file": "pack_sleighbell.glb",
-   "bytes": 30124,
-   "gzip": 12882,
-   "sha256": "4c1aeebdc472feea440e7ea1ca3ceff2cf0aa72fcda2cb7946ad42e4f12297ae",
+   "bytes": 31156,
+   "gzip": 13171,
+   "sha256": "264f60305a2c9ec1193cbb67a572f9ac179948473ea0fe6a8dd0b373e5713e01",
    "tris": [
-    898,
-    408,
-    140
+    870,
+    384,
+    128
    ],
    "verts": [
-    530,
-    248,
-    96
+    564,
+    278,
+    102
    ],
    "lo": [
-    -0.246,
-    -0.1714,
-    -0.392
+    -0.2334,
+    -0.1852,
+    -0.3375
    ],
    "hi": [
-    0.246,
-    0.2209,
-    0.165
+    0.2334,
+    0.2237,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_sleighbell.py",
-   "source_hash": "81f01a65e3950b7a",
+   "source_hash": "b0e9f53b6523ba38",
    "slot": "back"
   },
   "pack_snowglobe": {
    "class": "pack",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Snowglobe pack",
    "file": "pack_snowglobe.glb",
-   "bytes": 28584,
-   "gzip": 11705,
-   "sha256": "b2ac707253ae9587d2bcccbe789f7fc8425d2a37271466d287af3b41a523d78d",
+   "bytes": 29436,
+   "gzip": 12208,
+   "sha256": "dc8734af414fe093beef76630923feea488b2a7d88e7adfb44e1145c2daff19c",
    "tris": [
-    804,
-    380,
-    118
+    814,
+    394,
+    142
    ],
    "verts": [
-    491,
-    250,
-    99
+    493,
+    264,
+    111
    ],
    "lo": [
-    -0.1819,
-    -0.228,
-    -0.424
+    -0.2334,
+    -0.212,
+    -0.388
    ],
    "hi": [
-    0.1819,
-    0.2008,
-    0.165
+    0.2334,
+    0.2237,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_snowglobe.py",
-   "source_hash": "c7ecabc3d7bc055c",
+   "source_hash": "eefbcddfbd2bc077",
    "slot": "back"
   },
   "pack_wings": {
    "class": "pack",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Frost wings pack",
    "file": "pack_wings.glb",
-   "bytes": 25764,
-   "gzip": 12218,
-   "sha256": "78e2bef68a341c3fb6dea51c104834396a6e2ca62af2893471740f443b1d39ab",
+   "bytes": 25188,
+   "gzip": 11814,
+   "sha256": "0509618e05b606ad45024b3634fc45eea676bcf7187457cda4bf7d074c99205e",
    "tris": [
-    788,
-    356,
+    740,
+    348,
     148
    ],
    "verts": [
-    420,
-    196,
-    88
+    402,
+    198,
+    92
    ],
    "lo": [
-    -0.4888,
-    -0.2482,
-    -0.3571
+    -0.4792,
+    -0.2416,
+    -0.3355
    ],
    "hi": [
-    0.4888,
-    0.3505,
-    0.1628
+    0.4792,
+    0.3462,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_wings.py",
-   "source_hash": "cac4861f2eb7e190",
+   "source_hash": "0f1f9c53531ef44f",
    "slot": "back"
   },
   "pack_xmastree": {
    "class": "pack",
-   "version": 1,
+   "version": 2,
    "contract": "1.4.0",
    "title": "Mini Xmas tree pack",
    "file": "pack_xmastree.glb",
-   "bytes": 29052,
-   "gzip": 11806,
-   "sha256": "a216e93a8786816d14a075eacfd602b4f9008522453a2999236b4a8a85b412ea",
+   "bytes": 29140,
+   "gzip": 12068,
+   "sha256": "3bdbe374ac93a177bb9549a127e8d4772f8024632eaf557fe21b286ac7cd5b9c",
    "tris": [
-    764,
-    394,
-    128
+    812,
+    326,
+    144
    ],
    "verts": [
-    530,
-    255,
-    84
+    554,
+    223,
+    98
    ],
    "lo": [
-    -0.205,
-    -0.258,
-    -0.4575
+    -0.2333,
+    -0.242,
+    -0.4125
    ],
    "hi": [
-    0.205,
-    0.361,
-    0.165
+    0.2333,
+    0.342,
+    0.1416
    ],
    "sockets": [
     "charm"
    ],
    "shapes": [],
    "source": "art/packs/pack_xmastree.py",
-   "source_hash": "d960e2df93673014",
+   "source_hash": "5cad19d861adc3ac",
    "slot": "back"
   },
   "pet_bear": {
@@ -11680,9 +11680,9 @@
  },
  "totals": {
   "files": 192,
-  "bytes": 8439060,
-  "gzip": 3553422,
-  "tris_lod0": 223370,
+  "bytes": 8536164,
+  "gzip": 3606060,
+  "tris_lod0": 226311,
   "clips": 36,
   "clip_bytes": 196900,
   "clip_gzip": 128656

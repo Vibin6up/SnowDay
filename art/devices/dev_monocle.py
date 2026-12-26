@@ -1,26 +1,19 @@
-"""Gleaming golden-rimmed monocle with delicate draped golden chain:
-classic rounded beveled golden eye frame resting over the kid's left eye (open frame so the
-animated Pixar eye stays 100% expressive!), sculpted outer gallery eyelet lug, and a graceful
-beaded golden chain looping smoothly back along the temple.
+"""Gleaming golden-rimmed monocle with smooth catenary draped golden chain hugging the cheek contour cleanly to behind the ear.
 Strictly inside contract.fit.glasses_box: (-0.235, 0.030, 0.020) .. (0.235, 0.165, 0.275), clear of the fit skull.
-Slots: metal (gleaming golden rim, gallery lug & delicate chain)."""
+Slots: metal (gleaming golden rim, gallery lug & smooth draped chain)."""
 import numpy as np
 from clay import *
-import kitspec as K
 
-ASSET = dict(id="dev_monocle", cls="device", version=1, title="Golden monocle", slot="eyes")
+ASSET = dict(id="dev_monocle", cls="device", version=2, title="Golden monocle", slot="eyes")
 
-# Anchors in head space: noseBridge=(0, 0.092, 0.217), eyeL=(0.096, 0.088, 0.182)
-# Strictly inside glasses_box: x in [-0.235, 0.235], y in [0.030, 0.165], z in [0.020, 0.275]
 EYE_X = 0.094
 EYE_Y = 0.092
-RIM_R = 0.055                                                      # y in [0.037, 0.147] + 0.008 -> [0.031, 0.155]
-RIM_Z = 0.238
-RIM_CURVE = 0.014
+RIM_R = 0.055
+RIM_Z = 0.224
+RIM_CURVE = 0.022
 
 
 def monocle_ring_pts(n):
-    """Circular golden monocle rim centered on the left eye (+X), gently following face curvature."""
     pts = []
     for i in range(n):
         a = i * 2.0 * np.pi / n
@@ -35,7 +28,6 @@ def monocle_ring_pts(n):
 
 
 def make_flat_ribbon(pts, half_w, thick_z):
-    """Low-poly double-sided octagonal monocle loop for lod2 (<= 60 tris budget!)."""
     P_arr = np.array(pts, float)
     c = P_arr.mean(axis=0)
     n = len(P_arr)
@@ -84,48 +76,46 @@ def make_bar_lod2(a, b, half_h, thick):
     return fix_winding(part(V, N, F))
 
 
+def _catenary_chain(n):
+    """Smooth mathematical catenary curve hugging outside the cheek back to ear top (never stabbing skull!)."""
+    pts = []
+    for i in range(n):
+        t = i / (n - 1)
+        # Parameterize smoothly from outer lug (0.151, 0.090, 0.201) to ear top (0.214, 0.096, 0.026)
+        z = lerp(0.201, 0.026, t)
+        # Smooth graceful catenary droop peaking gently at t=0.45 (y=0.044)
+        sag = np.sin(np.pi * t) ** 1.05
+        y = lerp(0.090, 0.096, t) - 0.048 * sag
+        # Bulge smoothly outward to clear cheek contour cleanly
+        x = lerp(0.151, 0.214, t ** 0.72) + 0.008 * sag
+        pts.append((float(x), float(y), float(z)))
+    return pts
+
+
 def build(lod):
     if lod == 2:
-        # Strict device lod2 budget = 60 tris! 6-sided double-sided ring (24) + 2-segment draped chain (8) = 32 tris!
         rim = paint(make_flat_ribbon(monocle_ring_pts(6), 0.0085, 0.003), slot="metal", fam="metal")
-        ch1 = paint(make_bar_lod2((0.150, 0.090, 0.222), (0.186, 0.044, 0.165), 0.005, 0.003), slot="metal", fam="metal")
-        ch2 = paint(make_bar_lod2((0.186, 0.044, 0.165), (0.214, 0.088, 0.032), 0.005, 0.003), slot="metal", fam="metal")
+        ch1 = paint(make_bar_lod2((0.150, 0.090, 0.202), (0.186, 0.046, 0.125), 0.005, 0.003), slot="metal", fam="metal")
+        ch2 = paint(make_bar_lod2((0.186, 0.046, 0.125), (0.214, 0.094, 0.026), 0.005, 0.003), slot="metal", fam="metal")
         return join(rim, ch1, ch2)
 
-    # lod0: 16x6 closed rim (192) + lug (24) + 8-pt x 4-seg chain (64) + 4 chain beads (64) = 344 tris (<= 400!)
-    # lod1: 10x4 closed rim (80) + lug (16) + 5-pt x 4-seg chain (40) = 136 tris (<= 200 & 39.5% <= 62%!)
-    rim = tube(monocle_ring_pts(Q(16, 10)), 0.0076, Q(6, 4), closed=True)
+    # lod0: 16x5 closed rim (160) + lug (24) + 12-pt x 4-seg smooth catenary (88) + 4 tiny beads (48) = 320 tris (<= 400!)
+    # lod1: 10x4 closed rim (80) + lug (16) + 7-pt x 4-seg smooth catenary (48) = 144 tris (<= 200 & 45% <= 62%!)
+    rim = tube(monocle_ring_pts(Q(16, 10)), 0.0075, Q(5, 4), closed=True)
     paint(rim, slot="metal", fam="metal")
 
-    # Ornate outer gallery eyelet lug where the golden chain fastens to the monocle rim
-    lug = ball((0.152, 0.092, 0.222), (0.011, 0.013, 0.009), Q(6, 4), Q(3, 3))
+    # Ornate outer gallery eyelet lug fastening chain smoothly to rim
+    lug = ball((0.150, 0.092, 0.203), (0.010, 0.012, 0.009), Q(6, 4), Q(3, 3))
     paint(lug, slot="metal", fam="metal")
 
-    # Graceful swooping golden monocle chain draping along the cheek/temple (strictly inside glasses_box!)
-    chain_pts = [
-        (0.154, 0.088, 0.220),
-        (0.164, 0.064, 0.206),
-        (0.175, 0.046, 0.182),
-        (0.186, 0.040, 0.150),
-        (0.197, 0.046, 0.114),
-        (0.206, 0.062, 0.080),
-        (0.212, 0.078, 0.052),
-        (0.215, 0.090, 0.030),
-    ] if lod == 0 else [
-        (0.154, 0.088, 0.220),
-        (0.174, 0.046, 0.182),
-        (0.192, 0.042, 0.130),
-        (0.208, 0.066, 0.074),
-        (0.215, 0.090, 0.030),
-    ]
+    chain_pts = _catenary_chain(Q(12, 7))
     chain = tube(chain_pts, 0.0038, 4, closed=False)
     paint(chain, slot="metal", fam="metal")
 
     parts = [rim, lug, chain]
     if lod == 0:
-        # Delicate gold chain beads along the graceful drape for charming Pixar light catch!
-        for idx in (1, 3, 5, 6):
-            bd = ball(chain_pts[idx], 0.0068, 4, 3)
+        for idx in (2, 5, 8):
+            bd = ball(chain_pts[idx], 0.0060, 4, 3)
             paint(bd, slot="metal", fam="metal")
             parts.append(bd)
 

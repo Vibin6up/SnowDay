@@ -609,7 +609,7 @@ body:has(#smLayer) .actions{width:max-content;max-width:calc(100vw - 32px)}   /*
     const sfxBank = () => (A && A.sfx) || (SD.A && SD.A.sfx) || null;
     const sfx = (n, ...args) => { try { const b = sfxBank(), fn = b && (b[n] || b.tap); if (typeof fn === "function") fn.apply(b, args); } catch (e) { /* audio is optional */ } };
     const sfxOpt = (n, ...args) => { try { const b = sfxBank(), fn = b && b[n]; if (typeof fn === "function") fn.apply(b, args); } catch (e) { /* audio is optional */ } };
-    const say = (t) => { try { if (A && A.say && t) A.say(t, true); } catch (e) { /* optional */ } };
+    const say = (t) => { try { if (A && A.say && t) A.say(t, { force: true, noFallback: true }); } catch (e) { /* optional */ } };
     const G = geoKit(THREE, E, U), fx = makeFx(THREE, E, U), puffRings = makePuffRings(THREE, E), halo = makeGlitterHalo(THREE);
     const disposables = [];
     const own = (r) => { if (r) disposables.push(r); return r; };

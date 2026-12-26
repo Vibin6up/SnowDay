@@ -1,41 +1,25 @@
-"""Sculpted Storybook Clay Crystal Frost Wings backpack (A-24): sweeping sculpted multi-feathered glacier-cyan &
-pearl faceted ice fairy wings fanning gracefully from a central crystal heart clasp, catching bright Pixar sky-rim
-sparkles (`ice` surface family), paired with frosted glacier-cyan contoured shoulder straps.
+"""Sculpted Storybook Clay Crystal Frost Wings backpack (A-24): sweeping multi-feathered glacier-cyan & pearl
+faceted ice wings anchored into a sculpted spine-hugging central harness mounting plate & crystal heart clasp,
+paired with frosted glacier-cyan ergonomic shoulder straps anchored straight into the mounting plate.
 Origin is the `chest` bone frame (contract 2 & 9: wear_slots.back.frame = 'chest')."""
 import math
+import os
+import sys
 import numpy as np
 from clay import *
 import _rig as G
 
-ASSET = dict(id="pack_wings", cls="pack", version=1, title="Frost wings pack", slot="back")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _pack as PK
 
-
-def make_straps(lod):
-    st_pts = [
-        (0.032,  0.068, -0.200),
-        (0.118,  0.184, -0.065),
-        (0.130,  0.162,  0.062),
-        (0.140,  0.060,  0.148),
-        (0.172, -0.088,  0.060),
-        (0.140, -0.092, -0.178),
-        (0.028, -0.062, -0.200),
-    ]
-    if lod == 1:
-        st_pts = [st_pts[i] for i in (0, 1, 3, 4, 6)]
-    elif lod == 2:
-        st_pts = [st_pts[i] for i in (0, 2, 6)]
-    s_l = tube(st_pts, Q(0.015, 0.014, 0.013), Q(5, 4, 3), closed=False)
-    paint(s_l, colour="#68B8E0", fam="shell")
-    return [s_l, flipx(s_l)]
+ASSET = dict(id="pack_wings", cls="pack", version=2, title="Frost wings pack", slot="back")
 
 
 def make_feather(root_pt, tip_pt, w_max, th_max, arch_z, lod):
-    """One sculpted faceted crystal ice feather blade tapering smoothly to a crystalline point."""
     p0, p1 = A(*root_pt), A(*tip_pt)
     axis = p1 - p0
     L = float(np.linalg.norm(axis))
     d = axis / max(L, 1e-9)
-    # Cross-section axes: e_z perpendicular to wing plane (slightly tilted back), e_w across feather width
     e_z = A(0.0, 0.0, 1.0)
     e_w = np.cross(d, e_z)
     e_w /= max(float(np.linalg.norm(e_w)), 1e-9)
@@ -46,18 +30,16 @@ def make_feather(root_pt, tip_pt, w_max, th_max, arch_z, lod):
     rings = []
     pw = Q(1.4, 1.9, 2.0)
     for t in ts:
-        # Faceted diamond crystal taper: fullest around t=0.45, crisp crystalline tip at t=1
         if t <= 0.001:
-            sc = 0.30
+            sc = 0.34
         elif t >= 0.999:
             sc = 0.12
         else:
             sc = max(0.14, math.sin(math.pow(t, 0.68) * math.pi))
         c = p0 + axis * t + A(0.0, 0.0, -arch_z * math.sin(t * math.pi))
         rings.append((c, e_z, e_w, th_max * sc, w_max * sc, pw))
-    blade, _, _ = G.loft(rings, Q(6, 5, 4), cap0=True, cap1=True)
+    blade, _, _ = G.loft(rings, Q(5, 4, 3), cap0=True, cap1=True)
     blade = fix_winding(G.recalc_normals(blade))
-    # Gradient paint from glacier ice_deep at root -> luminous pearl snow_lit at tips (all fam="ice")
     v = blade["v"]
     proj = np.clip(((v - p0) @ d) / max(L, 1e-9), 0.0, 1.0)
     c_root = A(*P.hx("#5CC2F0"))
@@ -75,41 +57,40 @@ def make_feather(root_pt, tip_pt, w_max, th_max, arch_z, lod):
 def build(lod):
     parts = []
 
-    # 1. Central sculpted crystal spine clasp mount between the wings
+    # 1. Clear spine-hugging central harness mounting plate (curved flush against coat back!)
+    parts.append(PK.backing_plate(lod, hw=0.104, y0=-0.108, y1=0.108, depth=0.040, colour="#4A8EB8", fam="shell", sink=0.018))
+
+    # Sculpted crystal diamond/heart clasp crowning the center mounting plate
     clasp_rows = [
-        (-0.088, 0.030, 0.022, -0.195),
-        ( 0.005, 0.062, 0.036, -0.205),
-        ( 0.095, 0.032, 0.022, -0.195),
+        (-0.088, 0.036, 0.022, -0.184),
+        ( 0.004, 0.068, 0.034, -0.194),
+        ( 0.092, 0.034, 0.022, -0.180),
     ]
     if lod == 2:
         clasp_rows = [clasp_rows[0], clasp_rows[2]]
     c_rings = [((0.0, y, zc), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), hd, hw, 1.4) for y, hw, hd, zc in clasp_rows]
-    clasp, _, _ = G.loft(c_rings, Q(8, 6, 4), cap0=True, cap1=True)
+    clasp, _, _ = G.loft(c_rings, Q(8, 6, 3), cap0=True, cap1=True)
     paint(clasp, colour="ice", fam="ice")
     parts.append(clasp)
 
-    # 2. Sweeping multi-feathered crystal frost wings (3 upper primary + 2 lower secondary blades per side)
-    # Bounding span: x in [-0.49, +0.49] (~0.98 <= 1.2), y in [-0.26, +0.36] (~0.62 <= 1.2)!
+    # 2. Sweeping multi-feathered crystal frost wings rooted straight INTO the central mounting plate
     feathers_lod0 = [
-        # (root, tip, half_width, half_thick, sweep_back_z)
-        ((0.042,  0.048, -0.205), (0.485,  0.345, -0.340), 0.066, 0.020, 0.035),  # Upper primary 1 (tallest sweep)
-        ((0.052,  0.022, -0.212), (0.455,  0.175, -0.355), 0.062, 0.018, 0.030),  # Upper primary 2
-        ((0.050, -0.008, -0.214), (0.375,  0.018, -0.342), 0.054, 0.016, 0.025),  # Mid feather 3
-        ((0.044, -0.035, -0.210), (0.315, -0.135, -0.315), 0.052, 0.016, 0.022),  # Lower trailing 4
-        ((0.032, -0.058, -0.204), (0.215, -0.245, -0.285), 0.045, 0.014, 0.018),  # Lower inner 5
+        ((0.040,  0.048, -0.182), (0.475,  0.340, -0.320), 0.066, 0.020, 0.035),
+        ((0.048,  0.022, -0.188), (0.445,  0.172, -0.334), 0.062, 0.018, 0.030),
+        ((0.048, -0.008, -0.190), (0.365,  0.016, -0.322), 0.054, 0.016, 0.025),
+        ((0.042, -0.035, -0.186), (0.305, -0.132, -0.296), 0.052, 0.016, 0.022),
+        ((0.030, -0.058, -0.182), (0.208, -0.238, -0.268), 0.045, 0.014, 0.018),
     ]
     if lod == 1:
-        # 3 crisp blades per side on mid LOD
         feathers = [
-            ((0.042,  0.045, -0.205), (0.480,  0.335, -0.340), 0.078, 0.020, 0.032),
-            ((0.050,  0.005, -0.212), (0.425,  0.105, -0.350), 0.072, 0.018, 0.028),
-            ((0.038, -0.042, -0.208), (0.285, -0.205, -0.305), 0.064, 0.016, 0.020),
+            ((0.040,  0.045, -0.182), (0.470,  0.330, -0.320), 0.078, 0.020, 0.032),
+            ((0.048,  0.005, -0.188), (0.415,  0.102, -0.328), 0.072, 0.018, 0.028),
+            ((0.036, -0.042, -0.184), (0.278, -0.198, -0.285), 0.064, 0.016, 0.020),
         ]
     elif lod == 2:
-        # 2 bold wing silhouettes per side on far LOD
         feathers = [
-            ((0.042,  0.032, -0.205), (0.465,  0.295, -0.340), 0.092, 0.022, 0.024),
-            ((0.038, -0.038, -0.208), (0.285, -0.195, -0.300), 0.072, 0.018, 0.018),
+            ((0.040,  0.032, -0.182), (0.455,  0.290, -0.320), 0.092, 0.022, 0.024),
+            ((0.036, -0.038, -0.184), (0.278, -0.188, -0.282), 0.072, 0.018, 0.018),
         ]
     else:
         feathers = feathers_lod0
@@ -118,8 +99,8 @@ def build(lod):
         f_l = make_feather(root_pt, tip_pt, w_max, th_max, arch_z, lod)
         parts += [f_l, flipx(f_l)]
 
-    # 3. Contoured frosted-cyan shoulder straps
-    parts += make_straps(lod)
+    # 3. Ergonomic frosted-cyan shoulder straps anchored directly into the central mounting plate
+    parts += PK.make_straps(lod, top_anchor=(0.068, 0.088), bot_anchor=(0.068, -0.088), colour="#68B8E0", fam="shell")
 
     p = join(parts)
     bake_ao(p, dist=0.14, rays=Q(28, 18, 10), strength=0.30)
@@ -129,4 +110,4 @@ def build(lod):
 
 
 def sockets():
-    return {"charm": (0.0, -0.105, -0.210)}
+    return {"charm": (0.0, -0.105, -0.195)}

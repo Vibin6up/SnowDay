@@ -1,4 +1,5 @@
-/* Regression tests for Emote Wheel click/selection, locked shop emotes, and Closet vs Lodge tab placement. */
+/* Regression tests for Emote Wheel positioning (never moves off ring on click/WAAPI/calm/reduce-motion),
+   center preview click, locked shop emotes, and Closet vs Lodge tab placement. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -228,10 +229,51 @@ test("TABS_CLOSET excludes emotes while TABS_LODGE keeps emotes", () => {
   assert.match(uiSrc, /emotes:\s*\{\s*tabs:\s*\["emotes"\]/);
 });
 
-test("emote_wheel CSS stacks items cleanly above ring/center with locked badge", () => {
-  assert.match(wheelSrc, /\.sd-ew-list\{position:absolute;inset:0;z-index:2;\}/);
+test("emote_wheel positions items via trigonometric left/top, NEVER transform translate/rotate", () => {
+  assert.match(wheelSrc, /left:calc\(50% \+ var\(--ew-radius\) \* var\(--ew-x/);
+  assert.match(wheelSrc, /top:calc\(50% \+ var\(--ew-radius\) \* var\(--ew-y/);
+  assert.match(wheelSrc, /margin:-26px 0 0 -26px;/);
+  assert.equal(/transform:[^;]*rotate\(var\(--ew-angle/.test(wheelSrc), false, "radial transform must NOT use rotate/translate (collides with WAAPI press scale)");
+  assert.match(wheelSrc, /\.sd-ew-list\{position:absolute;inset:0;z-index:3;pointer-events:none;\}/);
   assert.match(wheelSrc, /\.sd-ew-item-icon,\.sd-ew-item-label\{pointer-events:none;\}/);
   assert.match(wheelSrc, /\.sd-ew-item\[data-locked="true"\]::before/);
+
+  const rig = setupRig([]);
+  rig.emoteBtn.click();
+  const wheel = rig.window.SD.AAAUI.getEmoteWheel();
+  const items = wheel.el.queryAll((x) => x.className.includes("sd-ew-item") && x.getAttribute("data-emote-id"));
+  assert.equal(items.length, 13);
+
+  // Verify every item has unit-circle trig coordinates matching clock layout (index 0 at 12 o'clock)
+  for (let i = 0; i < 13; i++) {
+    const x = parseFloat(items[i].style.getPropertyValue("--ew-x"));
+    const y = parseFloat(items[i].style.getPropertyValue("--ew-y"));
+    assert.ok(Number.isFinite(x) && Number.isFinite(y), `item ${i} has numeric --ew-x/--ew-y`);
+    assert.ok(Math.abs(Math.hypot(x, y) - 1) < 1e-4, `item ${i} lies on unit circle`);
+    const expRad = ((i * 360) / 13 - 90) * (Math.PI / 180);
+    assert.ok(Math.abs(x - Math.cos(expRad)) < 1e-4);
+    assert.ok(Math.abs(y - Math.sin(expRad)) < 1e-4);
+  }
+});
+
+test("center preview circle is a clickable button that plays the previewed unlocked emote", () => {
+  const rig = setupRig([]);
+  rig.emoteBtn.click();
+  const wheel = rig.window.SD.AAAUI.getEmoteWheel();
+  const items = wheel.el.queryAll((x) => x.className.includes("sd-ew-item") && x.getAttribute("data-emote-id"));
+  const centerBtn = wheel.el.queryAll((x) => x.className.includes("sd-ew-center"))[0];
+  const statusEl = wheel.el.queryAll((x) => x.className.includes("sd-ew-status"))[0];
+
+  assert.equal(centerBtn.tagName, "BUTTON");
+  assert.equal(statusEl.textContent, "Tap an emote!", "status bar shows calm prompt instead of empty white pill");
+
+  // Preview Dance (index 3) via focus, then click the center circle
+  items[3].focus();
+  assert.equal(centerBtn.getAttribute("aria-label"), "Play Dance");
+  centerBtn.click();
+  assert.deepEqual(rig.calls.townEmote, ["dance"]);
+  assert.deepEqual(rig.calls.live, [3]);
+  assert.equal(wheel.el.hidden, true);
 });
 
 test("clicking free starter emotes in AAAUI wheel fires Town.emote, voice, and Live.sendEmote", () => {
@@ -270,7 +312,7 @@ test("clicking free starter emotes in AAAUI wheel fires Town.emote, voice, and L
   assert.deepEqual(rig.calls.live, [0, 3]);
 });
 
-test("locked shop and secret emotes show badges, friendly status/toast, and stay open without firing", () => {
+test("locked shop and secret emotes show badges, friendly status, and stay open without firing", () => {
   const rig = setupRig([]);
   rig.emoteBtn.click();
   const wheel = rig.window.SD.AAAUI.getEmoteWheel();
@@ -284,17 +326,17 @@ test("locked shop and secret emotes show badges, friendly status/toast, and stay
   assert.equal(backflip.getAttribute("data-locked"), "true");
   assert.equal(frostcomet.getAttribute("data-locked"), "true");
 
-  // Focusing Backflip shows helpful status instead of empty white bar + lock icon in center
+  // Focusing Backflip shows helpful status + lock icon in center
   backflip.focus();
   assert.match(centerLabel.textContent, /Backflip.*🔒/);
   assert.equal(statusEl.textContent, "Unlock in Timber Lodge!");
 
-  // Clicking locked Backflip keeps wheel open, announces, and does NOT fire emote or cooldown or cover the wheel title with a toast
+  // Clicking locked Backflip keeps wheel open, announces, and does NOT fire emote or cooldown
   backflip.click();
   assert.equal(wheel.el.hidden, false, "wheel stays open on locked emote click");
   assert.equal(statusEl.textContent, "Unlock in Timber Lodge!");
   assert.equal(rig.calls.announced.at(-1), "Unlock in Timber Lodge!");
-  assert.equal(rig.calls.toasts.length, 0, "status bar inside wheel displays message without overlapping toast");
+  assert.equal(rig.calls.toasts.length, 0);
   assert.equal(rig.calls.townEmote.length, 0);
   assert.equal(rig.calls.live.length, 0);
 
@@ -326,4 +368,38 @@ test("lodge emote button opens wheel and plays kid.emote directly", () => {
   assert.deepEqual(rig.calls.kidEmote, ["clap"]);
   assert.deepEqual(rig.calls.voice, ["clap"]);
   assert.equal(wheel.el.hidden, true);
+});
+
+test("Round 2: hover preview syncs center without stealing focus, WCAG focus ring, orphan 13th centered, feel.js calm & bindPress exclusion, Creator hides #soundBtn", () => {
+  const feelSrc = fs.readFileSync(new URL("../js/core/feel.js", import.meta.url), "utf8");
+  const bootSrc = fs.readFileSync(new URL("../js/core/aaa_boot.js", import.meta.url), "utf8");
+
+  // WCAG high-contrast focus ring + locked center + orphan 13th centering
+  assert.match(wheelSrc, /outline:3px solid #1d2b4f;outline-offset:2px;box-shadow:0 0 0 6px #ffcf4a/);
+  assert.match(wheelSrc, /\.sd-ew-center\[data-locked="true"\]\{/);
+  assert.match(wheelSrc, /grid-auto-rows:1fr;/);
+  assert.match(wheelSrc, /\.sd-ew-item:nth-child\(13\):last-child\{grid-column:2 \/ span 2;\}/);
+
+  // feel.js honors sensoryCalm & calmMode; aaa_boot excludes .sd-ew-item/.sd-ew-center/.sd-ew-close
+  assert.match(feelSrc, /SD\.Access\.is\("sensoryCalm"\)/);
+  assert.match(feelSrc, /SD\.save\.settings\.calmMode/);
+  assert.match(wheelSrc, /SD\.save\.settings\.calmMode/);
+  assert.match(bootSrc, /button:not\(\.sd-ew-item\):not\(\.sd-ew-center\):not\(\.sd-ew-close\)/);
+
+  // ui.js hides #soundBtn while Creator is open so speaker buttons never overlap
+  assert.match(uiSrc, /prevSoundHidden/);
+
+  // Hover preview syncs center label/lock without stealing document.activeElement
+  const rig = setupRig([]);
+  rig.emoteBtn.click();
+  const wheel = rig.window.SD.AAAUI.getEmoteWheel();
+  const items = wheel.el.queryAll((x) => x.className.includes("sd-ew-item") && x.getAttribute("data-emote-id"));
+  const centerLabel = wheel.el.queryAll((x) => x.className.includes("sd-ew-center-label"))[0];
+  const centerBtn = wheel.el.queryAll((x) => x.className.includes("sd-ew-center"))[0];
+  items[0].focus();
+  assert.equal(rig.doc.activeElement, items[0]);
+  items[10].dispatch("pointerenter"); // Robot (locked)
+  assert.match(centerLabel.textContent, /Robot.*🔒/);
+  assert.equal(centerBtn.getAttribute("data-locked"), "true");
+  assert.equal(rig.doc.activeElement, items[0], "pointerenter must NOT steal keyboard focus");
 });

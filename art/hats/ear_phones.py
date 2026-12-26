@@ -49,9 +49,46 @@ def make_cup(lod):
     return xf(cup, rot=(0, 0, -np.pi / 2))
 
 
+def make_rear_band(lod, cx, cy, cz):
+    """Sleek solid brushed-metal behind-the-head neckband linking both `.cap` headphone cups cleanly below the hat line."""
+    n = Q(17, 9, 5)
+    amax = np.pi / 2.0
+    ang = np.linspace(-amax, amax, n)
+    s_abs = np.abs(np.sin(ang)) ** 0.88
+    c_val = np.cos(ang)
+    x = np.copysign(cx * s_abs, np.sin(ang))
+    z_start = cz - 0.012
+    z_back = -0.262
+    z = z_start + (z_back - z_start) * (c_val ** 0.90)
+    y_end = cy - 0.008
+    y_mid = 0.006
+    y = y_end + (y_mid - y_end) * (c_val ** 1.05)
+    arc = [(float(xi), float(yi), float(zi)) for xi, yi, zi in zip(x, y, z)]
+    t_abs = np.abs(ang) / amax
+    rads = lerp(0.0115, 0.0088, sstep(0.32, 0.72, t_abs))
+    band = tube(arc, rads, Q(6, 4, 3))
+    band["v"][:, 2] = np.minimum(band["v"][:, 2], K.FIT["band_plane_z"] + 0.002)
+    max_y = K.hat_line_y(band["v"][:, 2]) - K.FIT["cup_cap_top"] - 0.0025
+    band["v"][:, 1] = np.minimum(band["v"][:, 1], max_y)
+    # Clamp radially into rear-band skull tolerance (0.010 .. 0.130)
+    q = band["v"] - C[None, :]
+    k0 = np.linalg.norm(q / R[None, :], axis=1)
+    k1 = np.maximum(np.linalg.norm(q / (R[None, :] ** 2), axis=1), 1e-9)
+    sd = k0 * (k0 - 1.0) / k1
+    g = (q / (R[None, :] ** 2)) / k1[:, None]
+    over = np.maximum(sd - 0.130, 0.0)
+    under = np.maximum(0.010 - sd, 0.0)
+    band["v"] = band["v"] + g * (under - over)[:, None]
+    # Clean solid single-slot brushed metal wrap-around band (zero gradient bleed!)
+    paint(band, slot="metal", fam="metal")
+    inner_r = np.hypot(band["v"][:, 0], band["v"][:, 2] - C[2])
+    band["ao"] = lerp(0.78, 1.0, sstep(0.220, 0.268, inner_r))
+    return band
+
+
 def build(lod, variant=None):
-    """variant None: band over the hair. "cap": worn with a cap hat. The band is under the hat and cannot be seen, so it
-    is not drawn; the cups sit a little lower, just under the hat's edge (contract 9: cup_cap_top)."""
+    """variant None: band over the hair. "cap": worn with a cap hat. A sleek behind-the-head neckband connects the cups
+    below the hat's edge (contract 9: cup_cap_top)."""
     cup = make_cup(lod)
     cx = 0.258
     if variant == "cap":
@@ -61,31 +98,29 @@ def build(lod, variant=None):
         cy = K.hat_line_y(cz) - K.FIT["cup_cap_top"] - 0.005 - r_y * float(np.hypot(1.0, K.HAT_LINE_SLOPE))
         cup = xf(xf(cup, s=k), t=(cx + 0.004, cy, cz), rot=(0, -0.09, 0))
         shade(cup, 0.88, 1.0)
-        p = join(cup, flipx(cup))
+        band = make_rear_band(lod, cx + 0.004, cy, cz)
+        p = join(band, cup, flipx(cup))
         bake_ao(p, dist=0.06, rays=Q(24, 16, 12), strength=0.45)
         gap = K.hat_line_y(p["v"][:, 2]) - p["v"][:, 1]
         p["ao"] = p["ao"] * lerp(0.70, 1.0, sstep(0.006, 0.050, gap))          # the hat's edge shades the top of each cup
         return p
 
-    # Ergonomic tapered headband: plump padded crown arc tapering smoothly into sleek metal slider arms
-    n = Q(13, 8, 5)
+    # Ergonomic tapered headband: proud padded crown arc tapering smoothly into sleek metal slider arms
+    n = Q(15, 8, 5)
     amax = 1.94
     ang = np.linspace(-amax, amax, n)
     t_abs = np.abs(ang) / amax
-    offs = lerp(0.060, 0.056, t_abs ** 1.3)                        # generous hair clearance inside band_inner..band_outer (0.034..0.085)
-    rads = lerp(0.015, 0.010, sstep(0.32, 0.68, t_abs))            # wider plush crown pad, sleek lower slider arms
+    offs = lerp(0.067, 0.060, t_abs ** 1.3)                        # proud arch clearing hair cleanly inside band_inner..band_outer (0.034..0.085)
+    rads = lerp(0.0160, 0.0110, sstep(0.32, 0.68, t_abs))          # crisp plush crown pad, sturdy lower slider arms
     arc = [tuple(skull_point(a, o)) for a, o in zip(ang, offs)]
     band = tube(arc, rads, Q(6, 4, 3))
-    # Widen the crown pad front-to-back into a plush strap while staying safely inside +/-0.040 slab
+    # Widen the crown pad front-to-back into a plush strap while staying safely inside +/-0.038 slab
     ab = np.abs(np.arctan2(band["v"][:, 0], band["v"][:, 1] - C[1]))
     pad_w = lerp(Q(2.15, 2.05, 1.7), 1.30, sstep(0.55, 1.15, ab))
-    band["v"][:, 2] = ZB + (band["v"][:, 2] - ZB) * pad_w
+    band["v"][:, 2] = ZB + np.clip((band["v"][:, 2] - ZB) * pad_w, -0.037, 0.037)
     paint(band, slot="metal", fam="metal")
-    top = ab < 0.72                                                # cozy wool-padded headband cushion over the crown
-    paint(band, slot="hat2", fam="wool", where=top)
-    # Soft underside shade along the inner band facing the head
     inner_r = np.hypot(band["v"][:, 0], band["v"][:, 1] - C[1])
-    band["ao"] = lerp(0.76, 1.0, sstep(0.240, 0.275, inner_r))
+    band["ao"] = lerp(0.78, 1.0, sstep(0.246, 0.285, inner_r))
 
     cup = xf(cup, t=(cx, EAR[1] - 0.004, EAR[2] + 0.004), rot=(0, -0.09, 0))
     shade(cup, 0.88, 1.0)

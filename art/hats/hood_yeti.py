@@ -66,29 +66,24 @@ def _clear_cap(part):
 
 
 def make_shaggy_tuft(lod):
-    """Playful fluffy yeti hair-swirl tuft perched between the horns at the crown."""
-    parts = []
-    center = ball((0.0, 0.484, 0.032), (0.056, 0.044, 0.052), Q(8, 6), Q(5, 3))
-    if lod == 0:
-        wobble(center, 0.005, 0.04, 1103)
-    _clear_cap(center)
-    paint(center, slot="hat2", fam="wool")
-    parts.append(center)
-    if lod == 0:
-        # Two cute side curls framing the central crown tuft
-        curl = ball((0.054, 0.468, 0.052), (0.036, 0.028, 0.034), 6, 4)
-        _clear_cap(curl)
-        paint(curl, slot="hat2", fam="wool")
-        parts += [curl, flipx(curl)]
-    return parts
+    """Smooth cohesive plush yeti crown crest sweeping softly backward (no crumpled snowball lumps!)."""
+    steps = [
+        ((0.0, 0.440, 0.064), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.058, 0.064, 2.0),
+        ((0.0, 0.478, 0.032), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.052, 0.058, 2.0),
+        ((0.0, 0.498, -0.014), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.036, 0.040, 2.0),
+        ((0.0, 0.492, -0.052), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.016, 0.020, 2.0),
+    ]
+    if lod == 1:
+        steps = [steps[0], steps[1], steps[3]]
+    crest, _, _ = G.loft(steps, Q(10, 6), cap0=True, cap1=True)
+    _clear_cap(crest)
+    paint(crest, slot="hat2", fam="wool")
+    shade(crest, 0.84, 1.0, y0=0.43, y1=0.51)
+    return [crest]
 
 
 def build(lod):
     dome = H.make_hood_shell(lod, base_off=H.BASE_OFF + 0.007, crown_lift=0.022, seed=1101)
-    if lod == 0:
-        # Extra-shaggy tactile yeti fleece texture
-        wobble(dome, 0.0042, 0.065, 1102)
-        G.recalc_normals(dome)
     horn_l = make_yeti_horn(lod)
     horn_r = flipx(horn_l)
     parts = [dome, horn_l, horn_r]

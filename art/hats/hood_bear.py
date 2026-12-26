@@ -12,13 +12,13 @@ ASSET = dict(id="hood_bear", cls="hat", version=1, title="Polar Cub hood", slot=
 
 
 def make_bear_ear(lod):
-    """Chunky round LEFT polar bear ear with recessed inner cushion."""
-    outer = ball((0.204, 0.442, 0.022), (0.074, 0.072, 0.046), Q(12, 8, 5), Q(7, 5, 3))
+    """Chunky plush 3D round LEFT polar bear ear with recessed inner cushion."""
+    outer = ball((0.208, 0.452, 0.024), (0.070, 0.068, 0.052), Q(12, 8, 5), Q(7, 5, 3))
     paint(outer, slot="hat", fam="wool")
-    shade(outer, 0.84, 1.0, y0=0.36, y1=0.52)
+    shade(outer, 0.82, 1.0, y0=0.36, y1=0.52)
     parts = [outer]
     if lod < 2:
-        inner = ball((0.203, 0.440, 0.058), (0.044, 0.042, 0.016), Q(9, 6), Q(5, 4))
+        inner = ball((0.199, 0.436, 0.066), (0.044, 0.042, 0.018), Q(9, 6), Q(5, 4))
         paint(inner, slot="accent", fam="wool")
         parts.append(inner)
     return join(parts)

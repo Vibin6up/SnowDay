@@ -36,6 +36,10 @@ def build(lod, variant):
     f = U(0.016, base, wisps)
     for i, (x, y, z, r, sq, tilt) in enumerate(CURLS):
         k = 0.94 + 0.12 * ((i * 7) % 5) / 4
+        if variant == "band" and abs(z + 0.020) < 0.075:
+            continue                                               # leave a clean sculpted channel for the over-head band
+        if variant == "band" and abs(z + 0.020) < 0.120:
+            k *= 0.80
         b = ell((x, y, z), (r * k, r * k * sq, r * k * 0.98), rot=(0.10 * (i % 3 - 1), 0.22 * (i % 2 * 2 - 1), tilt))
         f = U(0.016, f, b)                                         # soft plush meld so curls read as one rich cloud
     f = cut(0.020, cut(0.012, f, H.EARS), H.NAPE)

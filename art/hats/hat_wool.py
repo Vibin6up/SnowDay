@@ -28,6 +28,33 @@ def line_gap(p):
     return p[:, 1] - (K.HAT_LINE_Y0 + K.HAT_LINE_SLOPE * p[:, 2])
 
 
+def orient_and_normals(p, kind_v):
+    """Consistent outward winding across every dome + cuff band with true area-weighted smooth normals.
+    (The stepped row lookup in surf() zeroes dP/dv, which caused fix_winding() to flip lower cuff bands inside out.)"""
+    v, t = p["v"], p["t"]
+    ctr = C + AX * 0.08
+    e1, e2 = v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]
+    fn = np.cross(e1, e2)
+    tc = (v[t[:, 0]] + v[t[:, 1]] + v[t[:, 2]]) / 3.0
+    outer_mask = (kind_v[t[:, 0]] < 2.0) & (kind_v[t[:, 1]] < 2.0) & (kind_v[t[:, 2]] < 2.0)
+    if np.einsum("ij,ij->i", fn[outer_mask], (tc - ctr)[outer_mask]).mean() < 0:
+        t = t[:, ::-1].copy()
+        fn = -fn
+    p["t"] = t
+    vn = np.zeros_like(v)
+    np.add.at(vn, t[:, 0], fn)
+    np.add.at(vn, t[:, 1], fn)
+    np.add.at(vn, t[:, 2], fn)
+    ln = np.linalg.norm(vn, axis=1, keepdims=True)
+    rad = v - ctr
+    rad /= np.maximum(np.linalg.norm(rad, axis=1, keepdims=True), 1e-12)
+    vn = np.where(ln > 1e-8, vn / np.maximum(ln, 1e-12), rad)
+    blend = np.where(kind_v == 1.0, 0.72, np.where(kind_v == 2.0, 1.0, 0.30))[:, None]
+    n_mix = vn * blend + rad * (1.0 - blend)
+    p["n"] = n_mix / np.maximum(np.linalg.norm(n_mix, axis=1, keepdims=True), 1e-12)
+    return p
+
+
 def build(lod):
     seg = Q(24, 16, 8)
     # 12 rows on lod0 (exact same tri count as before: 504 hat + 72 pom = 576!)
@@ -72,29 +99,18 @@ def build(lod):
         )
 
     hat = surf(seg, len(rows) - 1, fn, wrap_u=True)
-    # Keep real surface normals (blended slightly soft with radial direction) so the chunky knit ribs actually shade!
-    ctr = C + AX * 0.10
-    rad_n = hat["v"] - ctr
-    rad_n /= np.maximum(np.linalg.norm(rad_n, axis=1, keepdims=True), 1e-12)
     row = np.repeat(np.arange(len(rows)), seg)
     col = np.tile(np.arange(seg), len(rows))
     a_v = (col / seg) * 2 * np.pi
     kind = np.array([r[1] for r in rows])[row]
     h = np.array([r[0] for r in rows])[row]
-    # Pole normals straight along AX
-    surf_n = hat["n"]
-    bad = np.linalg.norm(surf_n, axis=1) < 0.5
-    surf_n[bad] = AX
-    blend = np.where(kind == 1.0, 0.72, 0.30)[:, None]
-    n_mix = surf_n * blend + rad_n * (1.0 - blend)
-    hat["n"] = n_mix / np.maximum(np.linalg.norm(n_mix, axis=1, keepdims=True), 1e-12)
-    hat = fix_winding(hat)
+    hat = orient_and_normals(hat, kind)
     # Crisp cozy Nordic contrast stripe (clean edge, zero mushy blur)
     stripe = ((h >= 0.48) & (h <= 0.64)).astype(float)
     paint(hat, slot="hat", slot2="hat2", mix=stripe, fam="wool")
     paint(hat, slot="hat2", fam="wool", where=kind >= 1.0)
-    # Tactile knit AO: deep fold crease above the cuff + alternating rib troughs on lod0 + dark underside
-    fold_ao = np.where((kind == 0.0) & (h >= 0.74), 0.72, np.where((kind == 0.0) & (h >= 0.66), 0.88, 1.0))
+    # Tactile knit AO: crisp deep fold crease above the cuff + alternating rib troughs on lod0 + dark underside
+    fold_ao = np.where((kind == 0.0) & (h >= 0.74), 0.64, np.where((kind == 0.0) & (h >= 0.66), 0.86, 1.0))
     rib_ao = np.where((kind == 1.0) & (lod == 0), 0.80 + 0.20 * (0.5 + 0.5 * np.cos(a_v * RIBS)), 1.0)
     cuff_roll_ao = np.where(kind == 1.0, 0.86 + 0.14 * np.sin(np.pi * np.clip((h - 0.79) / 0.21, 0, 1)), 1.0)
     hat["ao"] = np.where(kind == 2.0, 0.50, 1.0) * fold_ao * rib_ao * cuff_roll_ao

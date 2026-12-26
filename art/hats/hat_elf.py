@@ -28,6 +28,30 @@ def line_gap(p):
     return p[:, 1] - (K.HAT_LINE_Y0 + K.HAT_LINE_SLOPE * p[:, 2])
 
 
+def orient_and_normals(p, kind_v):
+    """Ensure consistent outward winding across every dome + cuff band and compute smooth vertex normals."""
+    v, t = p["v"], p["t"]
+    ctr = C + AX * 0.08
+    e1, e2 = v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]
+    fn = np.cross(e1, e2)
+    tc = (v[t[:, 0]] + v[t[:, 1]] + v[t[:, 2]]) / 3.0
+    outer_mask = (kind_v[t[:, 0]] < 2.0) & (kind_v[t[:, 1]] < 2.0) & (kind_v[t[:, 2]] < 2.0)
+    if np.einsum("ij,ij->i", fn[outer_mask], (tc - ctr)[outer_mask]).mean() < 0:
+        t = t[:, ::-1].copy()
+        fn = -fn
+    p["t"] = t
+    vn = np.zeros_like(v)
+    np.add.at(vn, t[:, 0], fn)
+    np.add.at(vn, t[:, 1], fn)
+    np.add.at(vn, t[:, 2], fn)
+    ln = np.linalg.norm(vn, axis=1, keepdims=True)
+    rad = v - ctr
+    rad /= np.maximum(np.linalg.norm(rad, axis=1, keepdims=True), 1e-12)
+    vn = np.where(ln > 1e-8, vn / np.maximum(ln, 1e-12), rad)
+    p["n"] = vn / np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12)
+    return p
+
+
 def build(lod):
     # 1. Fitted elf cap base + zig-zag scalloped turned-up cuff (obeys every `cap` fit rule!)
     seg = Q(24, 14, 8)
@@ -50,9 +74,10 @@ def build(lod):
             lo, hi = np.where(g > 0, mid, lo), np.where(g > 0, hi, mid)
         phi = np.maximum(h, 0.03 if lod == 2 else 0.0) * lo
         k = np.clip((h - 0.80) / 0.20, 0, 1)
-        # Playful 8-point upturned elf scallop wave along the upper edge of the cuff (never lowers the rim!)
+        # Playful 8-point upturned elf scallop wave along the cuff seam (keeps dome->cuff order monotonic -> 0 flipped tris!)
         zig = (0.5 + 0.5 * np.cos(a * 8.0)) ** 1.3
-        lift_zig = np.where((kind == 1.0) & (h < 0.90), zig * (0.044 if lod == 0 else 0.028), 0.0)
+        lift_zig = np.where((kind == 1.0) & (h < 0.90), zig * (0.022 if lod == 0 else 0.016),
+                            np.where((kind == 0.0) & (h >= 0.72), zig * (0.020 if lod == 0 else 0.014), 0.0))
         cuff_bump = CUFF_OFF * (np.sin(np.pi * np.clip(k * 0.85 + 0.15, 0, 1)) ** 0.65)
         dome_loft = (1.0 - h) ** 1.4 * 0.030
         off = BASE_OFF + dome_loft + np.where(kind == 1.0, cuff_bump, 0.0)
@@ -64,63 +89,64 @@ def build(lod):
         )
 
     cap_base = surf(seg, len(rows) - 1, fn, wrap_u=True)
-    ctr = C + AX * 0.10
-    rad_n = cap_base["v"] - ctr
-    rad_n /= np.maximum(np.linalg.norm(rad_n, axis=1, keepdims=True), 1e-12)
-    surf_n = cap_base["n"]
-    bad = np.linalg.norm(surf_n, axis=1) < 0.5
-    surf_n[bad] = AX
-    cap_base["n"] = surf_n * 0.52 + rad_n * 0.48
-    cap_base["n"] /= np.maximum(np.linalg.norm(cap_base["n"], axis=1, keepdims=True), 1e-12)
-    cap_base = fix_winding(cap_base)
-
     row = np.repeat(np.arange(len(rows)), seg)
     kind = np.array([r[1] for r in rows])[row]
     h = np.array([r[0] for r in rows])[row]
+    cap_base = orient_and_normals(cap_base, kind)
+
     paint(cap_base, slot="hat", fam="wool")
     paint(cap_base, slot="hat2", fam="wool", where=kind >= 1.0)
-    cap_base["ao"] = np.where(kind == 2.0, 0.52, np.where((kind == 0.0) & (h >= 0.72), 0.76, 1.0))
+    cap_base["ao"] = np.where(kind == 2.0, 0.52, np.where((kind == 0.0) & (h >= 0.72), 0.84, 1.0))
 
-    # 2. Tall whimsical curling elf spire arching high and curling jauntily into a spiral tip
+    # 2. Smoothly curving whimsical elf spire seated deeply & seamlessly into the dome (zero rear step ridge!)
     spine_pts = [
-        (0.000, 0.464, -0.022),
-        (0.018, 0.548, -0.032),
-        (0.068, 0.642, -0.044),
-        (0.145, 0.710, -0.050),
-        (0.228, 0.706, -0.048),
-        (0.270, 0.644, -0.045),
+        (0.000, 0.366, -0.026),
+        (0.004, 0.422, -0.032),
+        (0.012, 0.474, -0.036),
+        (0.028, 0.528, -0.040),
+        (0.054, 0.584, -0.044),
+        (0.090, 0.638, -0.047),
+        (0.138, 0.686, -0.050),
+        (0.192, 0.708, -0.050),
+        (0.238, 0.692, -0.048),
+        (0.264, 0.642, -0.045),
         tuple(BELL_POS),
     ]
-    spine_rads = [0.142, 0.114, 0.084, 0.056, 0.036, 0.022, 0.012]
+    spine_rads = [0.204, 0.184, 0.158, 0.132, 0.106, 0.084, 0.062, 0.046, 0.032, 0.022, 0.012]
     if lod == 1:
-        spine_pts = [spine_pts[i] for i in (0, 2, 4, 6)]
-        spine_rads = [spine_rads[i] for i in (0, 2, 4, 6)]
+        spine_pts = [spine_pts[i] for i in (0, 2, 4, 6, 8, 10)]
+        spine_rads = [spine_rads[i] for i in (0, 2, 4, 6, 8, 10)]
     elif lod == 2:
-        spine_pts = [spine_pts[i] for i in (0, 3, 6)]
-        spine_rads = [spine_rads[i] for i in (0, 3, 6)]
+        spine_pts = [spine_pts[i] for i in (0, 4, 8, 10)]
+        spine_rads = [spine_rads[i] for i in (0, 4, 8, 10)]
 
     Pt = np.array(spine_pts, float)
     T_vec = np.gradient(Pt, axis=0)
     T_vec /= np.linalg.norm(T_vec, axis=1, keepdims=True)
+    T_vec[0] = AX
     rings = []
+    ref = A(0.0, 0.0, 1.0)
     for i in range(len(Pt)):
         t_v = T_vec[i]
-        ref = A(0.0, 0.0, 1.0) if abs(t_v[2]) < 0.85 else A(1.0, 0.0, 0.0)
         e1 = np.cross(ref, t_v)
+        if np.linalg.norm(e1) < 1e-4:
+            e1 = np.cross(A(1.0, 0.0, 0.0), t_v)
         e1 /= np.linalg.norm(e1)
         e2 = np.cross(t_v, e1)
+        e2 /= np.linalg.norm(e2)
+        ref = e2
         rings.append((Pt[i], e1, e2, spine_rads[i], spine_rads[i]))
-    cone, _, _ = G.loft(rings, Q(12, 8, 5), cap0=False, cap1=True)
-    # Guarantee every cone vertex clears fit_skull by >= cap_outer_min + 0.006
+    cone, _, _ = G.loft(rings, Q(14, 9, 5), cap0=False, cap1=True)
+    # Guarantee every cone vertex clears fit_skull by >= cap_outer_min + 0.004
     rel_c = cone["v"] - C
     d_dir = rel_c / np.maximum(np.linalg.norm(rel_c, axis=1, keepdims=True), 1e-9)
     sd_val = np.array([K.fit_skull_sd(tuple(q)) for q in cone["v"]])
-    need = np.maximum(0.0, (K.FIT["cap_outer_min"] + 0.006) - sd_val)
+    need = np.maximum(0.0, (K.FIT["cap_outer_min"] + 0.004) - sd_val)
     if (need > 0).any():
         cone["v"] = cone["v"] + d_dir * need[:, None]
         G.recalc_normals(cone)
     paint(cone, slot="hat", fam="wool")
-    shade(cone, 0.80, 1.0, y0=0.45, y1=0.74)
+    shade(cone, 0.80, 1.0, y0=0.40, y1=0.74)
 
     # 3. Gleaming golden jingle bell dangling playfully from the curled elf tip
     bell_c = BELL_POS + A(-0.006, -0.042, 0.0)

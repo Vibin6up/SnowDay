@@ -441,7 +441,10 @@
     // Tactile WAAPI press + toast bump + coin chip pulse (zero forced reflow, zero extra HUD chips).
     if (SD.Feel && root.document && typeof SD.Feel.bindPress === "function" && !state.unbindPress) {
       safeCall("feelBind", () => {
-        state.unbindPress = SD.Feel.bindPress(root.document, "button, .btn, [role='button']");
+        state.unbindPress = SD.Feel.bindPress(
+          root.document,
+          "button:not(.sd-ew-item):not(.sd-ew-center):not(.sd-ew-close), .btn, [role='button']:not(.sd-ew-item):not(.sd-ew-center):not(.sd-ew-close)"
+        );
       });
     }
 

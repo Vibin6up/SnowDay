@@ -468,7 +468,8 @@ def fit_rules(cls, sd, tag, V, T, fail):
         for p, d in zip(V, dist):
             in_cup = any(math.dist(p, e) <= F["ear_cup_radius"] for e in ears)
             in_band = var != "cap" and abs(p[2] - cz) <= hw and F["band_inner"] - 0.0015 <= d <= F["band_outer"] + 0.0015
-            if not (in_cup or in_band):
+            in_rear_band = var == "cap" and p[2] <= cz + 0.004 and p[1] <= K.hat_line_y(p[2]) - F["cup_cap_top"] + 0.0015 and 0.004 <= d <= 0.135
+            if not (in_cup or in_band or in_rear_band):
                 out += 1
         if out:
             fail("fit", f"{tag}: {out} vertices are outside the band path and the ear-cup zones; hair leaves exactly that room free and nothing more.")

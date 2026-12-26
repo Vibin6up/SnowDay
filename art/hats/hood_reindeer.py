@@ -30,15 +30,15 @@ def loft_branch(pts, rads, seg):
 
 
 def make_reindeer_antler(lod):
-    """Chunky branched LEFT reindeer antler: sweeping main beam + forward brow tine + upper fork tine."""
-    seg = Q(7, 5, 4)
+    """Chunky warm-tan curved plush LEFT reindeer antler (never pale grey plastic forks!)."""
+    seg = Q(8, 6, 4)
     main_pts = [
-        (0.118, 0.424, 0.016),
-        (0.168, 0.508, 0.020),
-        (0.222, 0.592, 0.012),
-        (0.254, 0.668, 0.002),
+        (0.118, 0.420, 0.014),
+        (0.168, 0.502, 0.018),
+        (0.220, 0.584, 0.010),
+        (0.248, 0.654, 0.000),
     ]
-    main_rads = [0.026, 0.023, 0.019, 0.012]
+    main_rads = [0.032, 0.028, 0.024, 0.016]
     if lod == 1:
         main_pts = [main_pts[0], main_pts[2], main_pts[3]]
         main_rads = [main_rads[0], main_rads[2], main_rads[3]]
@@ -49,24 +49,22 @@ def make_reindeer_antler(lod):
     parts = [beam]
 
     if lod < 2:
-        # Upper inner-forward fork tine
         tine1 = loft_branch(
-            [(0.186, 0.538, 0.018), (0.162, 0.600, 0.044), (0.148, 0.646, 0.056)],
-            [0.019, 0.015, 0.010],
-            Q(6, 4),
+            [(0.184, 0.530, 0.016), (0.162, 0.588, 0.042), (0.150, 0.630, 0.052)],
+            [0.024, 0.019, 0.013],
+            Q(7, 5),
         )
         parts.append(tine1)
     if lod == 0:
-        # Lower forward brow tine for unmistakable reindeer silhouette
         tine2 = loft_branch(
-            [(0.152, 0.484, 0.020), (0.138, 0.520, 0.074), (0.124, 0.548, 0.106)],
-            [0.017, 0.013, 0.009],
-            5,
+            [(0.152, 0.480, 0.018), (0.138, 0.514, 0.070), (0.126, 0.540, 0.098)],
+            [0.021, 0.016, 0.012],
+            6,
         )
         parts.append(tine2)
     antler = join(parts)
-    paint(antler, slot="hat2", fam="wood")
-    shade(antler, 0.80, 1.0, y0=0.42, y1=0.68)
+    paint(antler, colour="timber_light", fam="wool")
+    shade(antler, 0.78, 1.0, y0=0.42, y1=0.66)
     return antler
 
 
@@ -94,9 +92,9 @@ def build(lod):
     ear_r = flipx(ear_l)
     parts = [dome, ant_l, ant_r, ear_l, ear_r]
     if lod < 2:
-        # Bright festive red Rudolph pom/nose emblem perched cleanly on the forehead crest (y >= 0.270)
-        orb = ball((0.0, 0.296, 0.264), 0.026, Q(7, 5), Q(4, 3))
-        paint(orb, slot="accent", fam="gloss")
+        # Consistent festive red Rudolph pom/nose emblem perched cleanly on the forehead crest
+        orb = ball((0.0, 0.296, 0.270), 0.026, Q(8, 6), Q(5, 3))
+        paint(orb, colour="barn_red", fam="wool")
         shade(orb, 0.85, 1.0)
         parts.append(orb)
     return H.finish_hood(parts, lod)

@@ -1229,10 +1229,10 @@
   }
   const EMOTE_KIND = {
     cheer: ["hop", 1.15], hop: ["hop", 0.95], thumbsup: ["hop", 0.95],
-    dance: ["spin", 1.4], spin: ["spin", 1.05],
-    wave: ["flap", 1.1], clap: ["flap", 1.1],
-    snowangel: ["sit", 1.65],
-    sad: ["tilt", 1.0], oops: ["tilt", 0.95]
+    dance: ["spin", 1.4], spin: ["spin", 1.05], backflip: ["spin", 1.15], frostcomet: ["spin", 1.45],
+    wave: ["flap", 1.1], clap: ["flap", 1.1], juggle: ["flap", 1.25],
+    snowangel: ["sit", 1.65], waddle: ["sit", 1.15],
+    sad: ["tilt", 1.0], oops: ["tilt", 0.95], robot: ["tilt", 1.2]
   };
 
   function buildPetParts(id, variantId, gender) {

@@ -13,28 +13,26 @@ ASSET = dict(id="hood_cat", cls="hat", version=1, title="Snow Kitty hood", slot=
 
 
 def make_ear(lod):
-    """Sculpted LEFT pointed kitty ear with soft triangular silhouette and recessed pink inner pad."""
-    # Ear rises cleanly from the outer hood surface (fit_skull_sd >= 0.048)
+    """Sculpted thick plush 3D LEFT kitty ear with rounded profile and recessed pink inner pocket."""
     steps = [
-        ((0.168, 0.418, 0.038), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.042, 0.058, 2.2),
-        ((0.188, 0.475, 0.044), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.032, 0.048, 2.2),
-        ((0.208, 0.535, 0.048), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.020, 0.030, 2.1),
-        ((0.220, 0.582, 0.050), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.008, 0.011, 2.0),
+        ((0.164, 0.412, 0.032), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.056, 0.064, 2.0),
+        ((0.186, 0.470, 0.038), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.044, 0.054, 2.0),
+        ((0.204, 0.528, 0.042), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.028, 0.034, 2.0),
+        ((0.214, 0.568, 0.045), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.013, 0.015, 2.0),
     ]
     if lod == 1:
         steps = [steps[0], steps[1], steps[3]]
     elif lod == 2:
         steps = [steps[0], steps[3]]
-    ear, _, _ = G.loft(steps, Q(10, 6, 4), cap0=False, cap1=True)
+    ear, _, _ = G.loft(steps, Q(10, 6, 4), cap0=True, cap1=True)
     paint(ear, slot="hat", fam="wool")
-    shade(ear, 0.84, 1.0, y0=0.40, y1=0.59)
+    shade(ear, 0.82, 1.0, y0=0.40, y1=0.58)
     parts = [ear]
     if lod < 2:
-        # Soft recessed inner pink ear pad sitting cleanly on the front face of the ear
         pad_steps = [
-            ((0.172, 0.432, 0.068), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.013, 0.034, 2.2),
-            ((0.190, 0.482, 0.068), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.011, 0.026, 2.2),
-            ((0.206, 0.530, 0.064), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.007, 0.012, 2.0),
+            ((0.168, 0.428, 0.072), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.016, 0.036, 2.0),
+            ((0.188, 0.478, 0.072), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.014, 0.028, 2.0),
+            ((0.202, 0.522, 0.066), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.009, 0.014, 2.0),
         ]
         if lod == 1:
             pad_steps = [pad_steps[0], pad_steps[2]]

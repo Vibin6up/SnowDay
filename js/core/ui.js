@@ -726,9 +726,13 @@
     if (draft.suit && draft.suit !== "none" && !draft.suitVariant && SD.save && typeof SD.save.suitVariantOf === "function") {
       draft.suitVariant = SD.save.suitVariantOf(draft.suit, o.player);
     }
+    const sb = $("soundBtn"), mx = $("audioMixer");
+    const prevSoundHidden = sb ? !!sb.hidden : true;
+    if (sb) sb.hidden = true;
+    if (mx) mx.hidden = true;
     C = { editing, lodge: isLodge, kid: o.kid, player: o.player || null, onDone: o.onDone, onCancel: o.onCancel,
       rideView: null, shownRide: undefined, shownPaint: undefined, highlightPaint: false, baseFace: 0, userTurn: 0, turnDir: 0,
-      prevFacing: o.kid ? o.kid.facing : 0, tabs, touched: {}, draft };
+      prevFacing: o.kid ? o.kid.facing : 0, prevSoundHidden, tabs, touched: {}, draft };
     C.tab = C.tabs.includes(o.startTab) ? o.startTab : C.tabs[0];
     if (hasP) C.rideView = SD.save.rideOf(o.player);
     if (!editing && draft.hat !== "none") { draft.hat = "none"; if (o.kid && typeof o.kid.setLook === "function") o.kid.setLook(draft); }   // a new kid starts without a hat: hair comes first
@@ -756,6 +760,7 @@
     if (C && C.bare && C.kid) { C.bare = ""; C.kid.setLook(C.draft); }
     detachCreatorControls();
     $("create").hidden = true; $("cpages").dataset.tab = ""; C = null;
+    if (prev && $("soundBtn")) $("soundBtn").hidden = !!prev.prevSoundHidden;
     if (prev && prev.kid) {
       if (prev.player && typeof prev.kid.setGrade === "function") prev.kid.setGrade(prev.player.grade || 3);
       if (prev.editing && typeof prev.kid.setRide === "function") { try { prev.kid.setRide(null); } catch (e) { console.error(e); } }
@@ -2146,8 +2151,10 @@
       if (closeModal) closeModal();
       if (SD.Town && SD.Town.refreshEmotes) SD.Town.refreshEmotes(p);
       if (SD.Town && typeof SD.Town.emote === "function") SD.Town.emote(id);
-      else if (activeKid && typeof activeKid.emote === "function") activeKid.emote(id);
-      if (A.sfx && A.sfx.emote) A.sfx.emote(id);
+      else if (activeKid && typeof activeKid.emote === "function") {
+        activeKid.emote(id);
+        if (id !== "clap" && A.sfx && A.sfx.emote) A.sfx.emote(id);
+      } else if (A.sfx && A.sfx.emote) A.sfx.emote(id);
       UI.toast(`${reward.name || reward.title || id}!`);
     } else if (k === "yard" || k === "yardProp") {
       const it = { id, name: reward.name || reward.title || id };

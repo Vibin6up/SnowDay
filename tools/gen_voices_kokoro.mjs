@@ -762,15 +762,20 @@ const GLUE_WORDS = {
   hundredths: "hundredths",
   thousandth: "thousandth",
   thousandths: "thousandths",
+  ninth: "ninth",
+  ninths: "ninths",
   twos: "2s",
   fives: "5s",
   tens_pl: "10s",
+  hundreds_pl: "100s",
   inch: "inch",
   inches: "inches",
   foot: "foot",
   feet: "feet",
   yard: "yard",
   yards: "yards",
+  mile: "mile",
+  miles: "miles",
   centimeter: "centimeter",
   centimeters: "centimeters",
   meter: "meter",
@@ -791,14 +796,68 @@ const GLUE_WORDS = {
   pounds: "pounds",
   ounce: "ounce",
   ounces: "ounces",
+  cup: "cup",
+  cups: "cups",
+  pint: "pint",
+  pints: "pints",
+  quart: "quart",
+  quarts: "quarts",
+  gallon: "gallon",
+  gallons: "gallons",
   hour: "hour",
   hours: "hours",
   minute: "minute",
   minutes: "minutes",
   second: "second",
   seconds: "seconds",
+  day: "day",
+  days: "days",
+  week: "week",
+  weeks: "weeks",
+  month: "month",
+  months: "months",
+  year: "year",
+  years: "years",
   unit: "unit",
   units: "units",
+  group: "group",
+  groups: "groups",
+  kid: "kid",
+  kids: "kids",
+  cookie: "cookie",
+  cookies: "cookies",
+  mitten: "mitten",
+  mittens: "mittens",
+  snowball: "snowball",
+  snowballs: "snowballs",
+  snowflake: "snowflake",
+  snowflakes: "snowflakes",
+  sticker: "sticker",
+  stickers: "stickers",
+  marble: "marble",
+  marbles: "marbles",
+  book: "book",
+  books: "books",
+  pencil: "pencil",
+  pencils: "pencils",
+  apple: "apple",
+  apples: "apples",
+  flower: "flower",
+  flowers: "flowers",
+  button: "button",
+  buttons: "buttons",
+  card: "card",
+  cards: "cards",
+  octagon: "octagon",
+  heptagon: "heptagon",
+  decagon: "decagon",
+  parallelogram: "parallelogram",
+  cylinder: "cylinder",
+  cone: "cone",
+  sphere: "sphere",
+  cube: "cube",
+  pyramid: "pyramid",
+  prism: "prism",
   yes: "yes",
   no: "no",
   acute: "acute",
@@ -958,6 +1017,20 @@ const GLUE_PHRASES = {
   think_about_parts: "Think about its parts:",
   plus_what_word_makes: "plus what word makes",
   your_code: "Your code:",
+  // Math & mini-game dynamic stitch glue
+  groups_of: "groups of",
+  snowballs_keep_going: "snowballs! Keep going, or decorate.",
+  right_so_you_get: "right, so you get",
+  you_get: "You get",
+  decoration_picks: "decoration picks",
+  optional_goal: "Optional goal:",
+  picks: "picks",
+  picks_lets_decorate: "picks. Let's decorate!",
+  streak_boxed: "streak! Boxed!",
+  bonus_round: "Bonus round:",
+  bonus_seconds: "bonus seconds!",
+  of_3_right_voices: "of 3 right! New voices unlocked!",
+  hmm_i_ordered: "Hmm, I ordered",
 };
 
 // Natural phonetic prompts so Kokoro af_heart pronounces bare single letters crisply (no "Teuh"!).
@@ -991,6 +1064,7 @@ const TTS_PROMPTS = {
   "word:twos": "twos",
   "word:fives": "fives",
   "word:tens_pl": "tens",
+  "word:hundreds_pl": "hundreds",
   "word:oh": "oh",
 };
 
@@ -1056,9 +1130,78 @@ const EXTRA_STATIC_PHRASES = {
   games_snowman_took_off: "Took one off! Roll it, or tap the stand to put it back.",
   games_snowman_roll: "Tap the snow or drag the ball to roll it. It gets bigger!",
   games_snowman_cheese: "Say cheese!",
+  games_snowman_as_big: "That's as big as it gets!",
+  games_snowman_just_right: "Just right! Tap the stand to stack it.",
+  games_snowman_big_bottom: "Big enough for the bottom! Tap the stand.",
+  games_snowman_big_bottom_top: "A big bottom! Now roll a smaller one for on top.",
+  games_snowman_roll_smaller: "Now roll a smaller one for on top!",
+  games_snowman_add_more: "A snowman! Add more, or tap Ready to decorate.",
+  games_snowman_unlock: "Answer questions to unlock decorations!",
+  games_snowman_unlock_more: "Answer questions to unlock more decorations! You already have 2 free picks.",
+  games_snowman_no_picks: "No picks left! Tap one you used to take it off.",
+  games_snowman_pick_first: "Pick a decoration first!",
+  games_snowman_matched: "You matched the request!",
+  games_snowman_matched_ws: "You matched the workshop request!",
   games_studio_unlock: "Answer 3 questions to unlock new instruments!",
   games_studio_compose: "Time to compose your Porch Jingle!",
+  games_studio_all5: "Awesome! You unlocked all 5 instruments!",
+  games_studio_3_of_3: "3 of 3! All 5 voices!",
+  games_studio_tap_squares: "Tap the colorful squares to compose your Porch Jingle!",
+  games_bakery_boxed: "Cookie boxed!",
+  games_bakery_packed: "Cookie packed! Ready for the next order!",
+  games_bakery_solve: "Solve to bake!",
   games_cocoa_wrong: "Not quite, but it still smells good!",
+  games_cocoa_add_marsh: "Add some marshmallows first!",
+  games_cocoa_tray_full: "The tray is full!",
+  games_cocoa_is_most: "is the most.",
+  games_cocoa_tap_bowl: "Tap the bowl, then Serve!",
+  games_cocoa_open: "Open for business! Serve each order.",
+  games_cocoa_perfect: "Perfect shift! Every order right!",
+  games_cocoa_cozy_done: "Cozy shift done! Great job!",
+  games_fishing_treasure_find: "Sunken Treasure! What a find!",
+  games_fishing_trout_catch: "Golden Trout! What a catch!",
+  games_fishing_slipped: "It slipped away. Maybe next time!",
+  games_fishing_treasure_quick: "Sunken Treasure! Tap it quick!",
+  games_fishing_trout_quick: "A Golden Trout! Tap it quick!",
+  games_fishing_what_catch: "What a catch!",
+  games_fishing_nice: "Nice fishing!",
+  games_fishing_haha_boot: "Haha, an old boot!",
+  games_skating_3_stars: "3 Ice Stars!",
+  games_skating_tap_drag: "Tap, drag, or use arrow keys to skate!",
+  games_skating_intro: "Skate around, catch stars, and find the right answers!",
+  games_snowball_tap_plus: "Tap the green plus to build!",
+  games_snowball_build_fort: "Build your snow fort! Tap a green plus to pack a block.",
+  games_snowball_great_fort: "Great fort!",
+  games_snowball_packed_last: "We packed your last blocks for you. Great fort!",
+  games_snowball_tap_kid: "Tap a kid to throw!",
+  games_snowball_tap_throw_duck: "Tap to throw! Duck to hide.",
+  games_snowball_calm_hint: "Tap a kid to throw! The other kids won't throw back.",
+  games_snowball_mega_hint: "Tap to throw! Hold Duck to hide and make snowballs. Block 5 snowballs for a Mega Snowball!",
+  games_snowball_times_up: "Time's up! Question break!",
+  games_snowball_times_up_long: "Time's up! Question break! The more you get right, the longer the bonus round.",
+  games_snowball_fort_fixed: "Fort fortified! Get ready!",
+  games_snowball_get_ready: "Get ready!",
+  games_snowball_ice_calm: "Your fort is fixed with ice blocks! Get ready!",
+  games_snowball_ice_fast: "Your fort is fixed with ice blocks! They throw faster now!",
+  games_snowball_faster_now: "They throw faster now!",
+  games_snowball_champ: "What a snowball champ!",
+  games_snowball_great_fight: "Great snowball fight!",
+  games_snowball_all_packed: "All packed! Tap Ready!",
+  games_snowball_all_14: "All 14 blocks packed! Tap Ready!",
+  // Core UI spoken cues (keepsake_books How-to-Play, town, save)
+  ui_cue_snowball: "Tap to toss snowballs, slide side to side, and hold to duck behind your fort!",
+  ui_cue_snowman: "Drag to roll snowballs big, stack smaller ones on top, then tap to dress your snowman!",
+  ui_cue_sled: "Steer left or right on the hill, pick the right answer gate and press Go, and scoop snowflakes!",
+  ui_cue_fishing: "Drop your line into the ice hole, tap the fish with the right answer, and tap Reel when you see the red bite mark!",
+  ui_cue_cocoa: "Look at the order bubble, tap the matching mug or add marshmallows, then serve with whipped cream!",
+  ui_cue_skating: "Glide around the ice rink with arrows or drag, skate through the right ice arch, and collect glowing stars!",
+  ui_cue_studio: "Tap colorful note squares to build a melody, switch cozy instruments, and press Play to hear your jingle!",
+  ui_cue_delivery: "Steer your snowmobile left and right, scoop up cocoa parcels, and ride into the right answer porch!",
+  ui_cue_bakery: "Pick a frosting color, tap the cookie to add fun sprinkles, then pack it into your ribbon gift box!",
+  ui_say_yes_no: "Say yes, or no thanks.",
+  ui_save_players_back: "Players are back:",
+  ui_save_already_here: "All the players in the copy are already here.",
+  ui_coming_soon: "is coming soon!",
 };
 
 const ITEM_NAMES = [
@@ -1108,6 +1251,17 @@ const ITEM_NAMES = [
   "Arctic White", "Red Fox", "Silver Fox", "Frost Blue", "Tawny Barn", "Great Horned",
   "Dutch Spotted", "Cinnamon", "Lop Grey", "Polar White", "Grizzly Brown", "Giant Panda",
   "Emperor", "Royal Blue", "Frost Pink", "Crimson Scarf", "Glacier Scarf", "Golden Scarf",
+  // Snowman Workshop themes, decorations, names & bakery/delivery names
+  "Royal Frosty", "Cozy Snowman", "Classic Frosty", "Silly Buddy", "Starry Frosty",
+  "Any Scarf", "Beanie and Scarf", "Top Hat and Carrot", "Rainbow Buttons and Earmuffs", "Star Buttons and Scarf",
+  "Coal eyes", "Carrot nose", "Coal smile", "Coal buttons", "Rainbow buttons", "Gold star buttons",
+  "Stick arms", "Top hat", "Red scarf", "Blue scarf", "Green scarf",
+  "King Frosty", "Queen Flurry", "Princess Sparkle", "Prince Snowflake",
+  "Mr. Frosty", "Sir Snowball", "Professor Chill", "Lord Flurry",
+  "Frosty Jr.", "Captain Chill", "Snowy McFlake", "Little Flurry",
+  "Chilly Willy", "Flurry the Snowman",
+  "Snowflake Crunch", "Starlight Sugar", "Evergreen Pine", "Gingerbread Joy", "Cozy Mittens",
+  "Pinecrest Cabin", "Maple Hollow", "Cocoa Ridge", "Starlight Chalet", "Summit Lodge",
   // Easy player names (bare word)
   "Frost", "Pip", "Milo",
   "Snowy", "Frosty", "Flurry", "Sparkle", "Maple", "Clover", "Cocoa",
@@ -1172,7 +1326,7 @@ const PET_BLURBS = [
 
 function buildJobs() {
   const jobs = [];
-  const manifest = { version: 3, engine: "kokoro-82m-v1.0", voices: VOICES, clips: {}, phrases: {} };
+  const manifest = { version: 4, engine: "kokoro-82m-v1.0", voices: VOICES, clips: {}, phrases: {} };
   const qPhrases = loadQPhraseSet();
   const seenClipKeys = new Set();
 
@@ -1326,6 +1480,27 @@ function buildJobs() {
     add(`item:pet_blurb_${i}`, "narrator", "narrator", `item/pet_blurb_${i}.mp3`, text, true);
   });
 
+  // 15. Optional vocab pack (assets/audio/voices/vocab_list.json, if present) for K-5 Math, Word Problems & ELA stitching (af_heart)
+  const vocabPath = path.join(OUT_DIR, "vocab_list.json");
+  if (existsSync(vocabPath)) {
+    try {
+      const vocabWords = JSON.parse(readFileSync(vocabPath, "utf8"));
+      if (Array.isArray(vocabWords)) {
+        const seenVocab = new Set();
+        for (const raw of vocabWords) {
+          const w = String(raw || "").toLowerCase().trim();
+          if (!w || !/^[a-z]+(?:'[a-z]+)?(?:-[a-z]+)?$/.test(w)) continue;
+          const np = normPhrase(w);
+          if (!np || seenVocab.has(np) || manifest.phrases[np] || qPhrases.has(np) || !isSafePhraseKey(np)) continue;
+          seenVocab.add(np);
+          const slug = np.replace(/[^a-z0-9_'-]/g, "_");
+          if (seenClipKeys.has(`vocab:${slug}`)) continue;
+          add(`vocab:${slug}`, "narrator", "narrator", `vocab/${slug}.mp3`, w, true);
+        }
+      }
+    } catch {}
+  }
+
   // Also add exact lowercase/bare lookups for picture names and common contractions
   // Note: buildPhraseIndex() in js/core/tts.js auto-indexes every clip's .text; skip secret-scan words and q/index.json phrases.
   for (const [k, text] of Object.entries(UI_PROMPTS)) {
@@ -1406,7 +1581,7 @@ async function runWorker(bitrate) {
 async function main() {
   const args = process.argv.slice(2);
   let workersCount = 4;
-  let bitrate = "48k";
+  let bitrate = "32k";
   let isWorker = false;
   let forceRegen = false;
   for (let i = 0; i < args.length; i++) {
@@ -1442,7 +1617,15 @@ async function main() {
     const prevEntry = prevManifest && prevManifest.clips && prevManifest.clips[job.key] && prevManifest.clips[job.key][job.slot];
     const prevTts = (prevEntry && prevEntry.tts) || (prevEntry && prevEntry.text);
     const sameMeta = !!(prevEntry && prevEntry.text === job.text && prevTts === (job.ttsText || job.text) && prevEntry.voice === job.voice && prevEntry.path === job.webPath);
-    if (!forceRegen && sameMeta && existsSync(job.outPath)) {
+    if (!forceRegen && (sameMeta || (!prevEntry && job.key.startsWith("vocab:"))) && existsSync(job.outPath)) {
+      const sz = statSync(job.outPath).size;
+      if (sz > 500) {
+        skippedBytes += sz;
+        skippedCount++;
+        continue;
+      }
+    }
+    if (!forceRegen && !prevEntry && existsSync(job.outPath)) {
       const sz = statSync(job.outPath).size;
       if (sz > 500) {
         skippedBytes += sz;
@@ -1464,8 +1647,8 @@ async function main() {
   if (pending.length > 0) {
     const workerEnv = Object.assign({}, process.env, {
       CUDA_VISIBLE_DEVICES: "",
-      OMP_NUM_THREADS: "4",
-      ORT_INTRA_OP_NUM_THREADS: "4",
+      OMP_NUM_THREADS: "1",
+      ORT_INTRA_OP_NUM_THREADS: "1",
       ORT_INTER_OP_NUM_THREADS: "1",
     });
 

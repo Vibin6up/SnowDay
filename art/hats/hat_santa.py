@@ -28,6 +28,32 @@ def line_gap(p):
     return p[:, 1] - (K.HAT_LINE_Y0 + K.HAT_LINE_SLOPE * p[:, 2])
 
 
+def orient_and_normals(p, kind_v):
+    """Ensure consistent outward winding across every dome + cuff band and compute smooth vertex normals."""
+    v, t = p["v"], p["t"]
+    ctr = C + AX * 0.08
+    e1, e2 = v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]
+    fn = np.cross(e1, e2)
+    tc = (v[t[:, 0]] + v[t[:, 1]] + v[t[:, 2]]) / 3.0
+    outer_mask = (kind_v[t[:, 0]] < 2.0) & (kind_v[t[:, 1]] < 2.0) & (kind_v[t[:, 2]] < 2.0)
+    if np.einsum("ij,ij->i", fn[outer_mask], (tc - ctr)[outer_mask]).mean() < 0:
+        t = t[:, ::-1].copy()
+        fn = -fn
+    p["t"] = t
+    vn = np.zeros_like(v)
+    np.add.at(vn, t[:, 0], fn)
+    np.add.at(vn, t[:, 1], fn)
+    np.add.at(vn, t[:, 2], fn)
+    ln = np.linalg.norm(vn, axis=1, keepdims=True)
+    rad = v - ctr
+    rad /= np.maximum(np.linalg.norm(rad, axis=1, keepdims=True), 1e-12)
+    vn = np.where(ln > 1e-8, vn / np.maximum(ln, 1e-12), rad)
+    blend = np.where(kind_v == 1.0, 0.72, np.where(kind_v == 2.0, 1.0, 0.50))[:, None]
+    n_mix = vn * blend + rad * (1.0 - blend)
+    p["n"] = n_mix / np.maximum(np.linalg.norm(n_mix, axis=1, keepdims=True), 1e-12)
+    return p
+
+
 def build(lod):
     import _rig as G
     # 1. Fitted cap base + plush fluffy fur trim cuff (satisfies every `cap` fit rule!)
@@ -64,62 +90,62 @@ def build(lod):
         )
 
     cap_base = surf(seg, len(rows) - 1, fn, wrap_u=True)
-    ctr = C + AX * 0.10
-    rad_n = cap_base["v"] - ctr
-    rad_n /= np.maximum(np.linalg.norm(rad_n, axis=1, keepdims=True), 1e-12)
-    surf_n = cap_base["n"]
-    bad = np.linalg.norm(surf_n, axis=1) < 0.5
-    surf_n[bad] = AX
-    cap_base["n"] = surf_n * 0.50 + rad_n * 0.50
-    cap_base["n"] /= np.maximum(np.linalg.norm(cap_base["n"], axis=1, keepdims=True), 1e-12)
-    cap_base = fix_winding(cap_base)
-
     row = np.repeat(np.arange(len(rows)), seg)
     kind = np.array([r[1] for r in rows])[row]
     h = np.array([r[0] for r in rows])[row]
+    cap_base = orient_and_normals(cap_base, kind)
+
     paint(cap_base, slot="hat", fam="wool")
     paint(cap_base, slot="fluff", fam="wool", where=kind >= 1.0)
     fold_ao = np.where((kind == 0.0) & (h >= 0.68), 0.72, 1.0)
     cuff_ao = np.where(kind == 1.0, 0.84 + 0.16 * np.sin(np.pi * np.clip((h - 0.75) / 0.25, 0, 1)), 1.0)
     cap_base["ao"] = np.where(kind == 2.0, 0.50, 1.0) * fold_ao * cuff_ao
 
-    # 2. Festive curving drooping tail arching up from the crown and flopping playfully to the right-back
-    # Start cleanly above fit_skull crown + cap_outer_min (0.395 + 0.040 = 0.435) and keep every ring >= 0.045 outside skull!
+    # 2. Silky-smooth drooping tail seated deeply into the dome (no triangular fold kink above brim!)
     spine_pts = [
-        (0.000,  0.468, -0.020),
-        (-0.025, 0.522, -0.024),
-        (-0.085, 0.564, -0.030),
-        (-0.172, 0.548, -0.036),
-        (-0.246, 0.474, -0.034),
-        (-0.280, 0.388, -0.030),
+        (0.000,  0.366, -0.026),
+        (-0.004, 0.422, -0.032),
+        (-0.014, 0.474, -0.036),
+        (-0.038, 0.518, -0.038),
+        (-0.078, 0.550, -0.039),
+        (-0.128, 0.562, -0.039),
+        (-0.178, 0.546, -0.038),
+        (-0.222, 0.508, -0.036),
+        (-0.258, 0.452, -0.034),
+        (-0.284, 0.386, -0.031),
         tuple(TIP_POS),
     ]
-    spine_rads = [0.145, 0.128, 0.106, 0.082, 0.062, 0.044, 0.024]
+    spine_rads = [0.204, 0.184, 0.158, 0.132, 0.110, 0.092, 0.076, 0.060, 0.048, 0.036, 0.024]
     if lod == 1:
-        spine_pts = [spine_pts[i] for i in (0, 2, 4, 6)]
-        spine_rads = [spine_rads[i] for i in (0, 2, 4, 6)]
+        spine_pts = [spine_pts[i] for i in (0, 2, 4, 6, 8, 10)]
+        spine_rads = [spine_rads[i] for i in (0, 2, 4, 6, 8, 10)]
     elif lod == 2:
-        spine_pts = [spine_pts[i] for i in (0, 2, 6)]
-        spine_rads = [spine_rads[i] for i in (0, 2, 6)]
+        spine_pts = [spine_pts[i] for i in (0, 5, 10)]
+        spine_rads = [spine_rads[i] for i in (0, 5, 10)]
 
-    # Use loft with cap0=False so there is no downward end-cap poking into the skull!
+    # Use standard right-handed parallel-transport frames starting along AX so normals face 100% outward!
     Pt = np.array(spine_pts, float)
     T_vec = np.gradient(Pt, axis=0)
     T_vec /= np.linalg.norm(T_vec, axis=1, keepdims=True)
+    T_vec[0] = AX
     rings = []
+    ref = A(0.0, 0.0, 1.0)
     for i in range(len(Pt)):
         t_v = T_vec[i]
-        ref = A(0.0, 0.0, 1.0) if abs(t_v[2]) < 0.9 else A(1.0, 0.0, 0.0)
         e1 = np.cross(ref, t_v)
+        if np.linalg.norm(e1) < 1e-4:
+            e1 = np.cross(A(1.0, 0.0, 0.0), t_v)
         e1 /= np.linalg.norm(e1)
         e2 = np.cross(t_v, e1)
+        e2 /= np.linalg.norm(e2)
+        ref = e2
         rings.append((Pt[i], e1, e2, spine_rads[i], spine_rads[i]))
-    tail, _, _ = G.loft(rings, Q(12, 8, 5), cap0=False, cap1=True)
-    # Push any tail vertex that happens to dip close to the skull gently outward beyond cap_outer_min + 0.006
+    tail, _, _ = G.loft(rings, Q(14, 9, 5), cap0=False, cap1=True)
+    # Softly ensure clearance outside cap_outer_min without creating a sharp horizontal ridge
     rel_c = tail["v"] - C
     d_dir = rel_c / np.maximum(np.linalg.norm(rel_c, axis=1, keepdims=True), 1e-9)
     sd_val = np.array([K.fit_skull_sd(tuple(q)) for q in tail["v"]])
-    need = np.maximum(0.0, (K.FIT["cap_outer_min"] + 0.006) - sd_val)
+    need = np.maximum(0.0, (K.FIT["cap_outer_min"] + 0.004) - sd_val)
     if (need > 0).any():
         tail["v"] = tail["v"] + d_dir * need[:, None]
         G.recalc_normals(tail)

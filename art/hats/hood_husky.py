@@ -13,12 +13,12 @@ ASSET = dict(id="hood_husky", cls="hat", version=1, title="Sled Husky hood", slo
 
 
 def make_husky_ear(lod):
-    """Perky, thick-rimmed upright LEFT sled husky ear (broader base, slightly more upright than fox)."""
+    """Perky, thick plush 3D upright LEFT sled husky ear with rounded volume and recessed inner pad."""
     steps = [
-        ((0.158, 0.418, 0.032), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.048, 0.068, 2.4),
-        ((0.178, 0.488, 0.040), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.040, 0.058, 2.3),
-        ((0.194, 0.560, 0.046), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.025, 0.038, 2.2),
-        ((0.204, 0.612, 0.050), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.011, 0.014, 2.0),
+        ((0.166, 0.428, 0.030), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.052, 0.064, 2.0),
+        ((0.176, 0.484, 0.036), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.048, 0.058, 2.0),
+        ((0.192, 0.554, 0.042), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.032, 0.040, 2.0),
+        ((0.200, 0.600, 0.046), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.015, 0.018, 2.0),
     ]
     if lod == 1:
         steps = [steps[0], steps[1], steps[3]]
@@ -26,69 +26,43 @@ def make_husky_ear(lod):
         steps = [steps[0], steps[3]]
     ear, _, _ = G.loft(steps, Q(10, 6, 4), cap0=False, cap1=True)
     paint(ear, slot="hat", fam="wool")
-    paint(ear, slot="accent", fam="wool", where=ear["v"][:, 1] > 0.555)
-    shade(ear, 0.84, 1.0, y0=0.40, y1=0.62)
+    paint(ear, slot="accent", fam="wool", where=ear["v"][:, 1] > 0.548)
+    shade(ear, 0.82, 1.0, y0=0.40, y1=0.61)
     parts = [ear]
     if lod < 2:
         pad_steps = [
-            ((0.160, 0.432, 0.068), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.015, 0.042, 2.3),
-            ((0.176, 0.494, 0.070), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.012, 0.032, 2.2),
-            ((0.190, 0.548, 0.064), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.007, 0.014, 2.0),
+            ((0.158, 0.430, 0.072), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.016, 0.040, 2.0),
+            ((0.174, 0.490, 0.072), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.014, 0.030, 2.0),
+            ((0.188, 0.544, 0.066), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0), 0.009, 0.015, 2.0),
         ]
         if lod == 1:
             pad_steps = [pad_steps[0], pad_steps[2]]
-        pad, _, _ = G.loft(pad_steps, Q(7, 5), cap0=True, cap1=True)
+        pad, _, _ = G.loft(pad_steps, Q(8, 5), cap0=True, cap1=True)
         paint(pad, slot="hat2", fam="wool")
         parts.append(pad)
     return join(parts)
 
 
 def make_husky_blaze(lod):
-    """Iconic snowy husky forehead V-blaze / widow's-peak tuft & fluffy brow tufts (strictly y >= 0.240)."""
+    """Smooth sculpted snowy husky forehead V-blaze hugging the front dome cleanly (zero jagged teeth!)."""
     import kitspec as K
-    parts = []
-    # Center forehead V-tuft pointing gently toward the brow ridge
-    tuft_steps = [
-        ((0.0, 0.354, 0.236), (0.0, 0.35, 0.94), (1.0, 0.0, 0.0), 0.018, 0.054, 2.3),
-        ((0.0, 0.308, 0.262), (0.0, 0.22, 0.97), (1.0, 0.0, 0.0), 0.020, 0.042, 2.2),
-        ((0.0, 0.266, 0.274), (0.0, 0.10, 0.99), (1.0, 0.0, 0.0), 0.012, 0.018, 2.0),
-    ]
-    if lod == 1:
-        tuft_steps = [tuft_steps[0], tuft_steps[2]]
-    tuft, _, _ = G.loft(tuft_steps, Q(8, 5), cap0=True, cap1=True)
-    rel = tuft["v"] - H.C
+    # Sleek rounded teardrop blaze lying flush along the front crown above the cuff (rotated around its own center!)
+    blaze = ball((0.0, 0.0, 0.0), (0.048, 0.056, 0.022), Q(10, 6), Q(6, 4))
+    blaze = xf(blaze, t=(0.0, 0.318, 0.244), rot=(0.48, 0.0, 0.0))
+    rel = blaze["v"] - H.C
     d_dir = rel / np.maximum(np.linalg.norm(rel, axis=1, keepdims=True), 1e-9)
-    sd_val = np.array([K.fit_skull_sd(tuple(q)) for q in tuft["v"]])
+    sd_val = np.array([K.fit_skull_sd(tuple(q)) for q in blaze["v"]])
     need = np.maximum(0.0, (K.FIT["cap_outer_min"] + 0.006) - sd_val)
     if (need > 0).any():
-        tuft["v"] = tuft["v"] + d_dir * need[:, None]
-        G.recalc_normals(tuft)
-    paint(tuft, slot="hat2", fam="wool")
-    shade(tuft, 0.86, 1.0, y0=0.25, y1=0.36)
-    parts.append(tuft)
-
-    if lod == 0:
-        # Soft side brow mask tufts framing the husky's iconic sled-dog forehead pattern
-        for sx in (1.0, -1.0):
-            fluff = ball((sx * 0.138, 0.288, 0.232), (0.046, 0.030, 0.022), 7, 4)
-            rel_f = fluff["v"] - H.C
-            df = rel_f / np.maximum(np.linalg.norm(rel_f, axis=1, keepdims=True), 1e-9)
-            sdf = np.array([K.fit_skull_sd(tuple(q)) for q in fluff["v"]])
-            nf = np.maximum(0.0, (K.FIT["cap_outer_min"] + 0.006) - sdf)
-            if (nf > 0).any():
-                fluff["v"] = fluff["v"] + df * nf[:, None]
-                G.recalc_normals(fluff)
-            paint(fluff, slot="hat2", fam="wool")
-            parts.append(fluff)
-    return parts
+        blaze["v"] = blaze["v"] + d_dir * need[:, None]
+        G.recalc_normals(blaze)
+    paint(blaze, slot="hat2", fam="wool")
+    shade(blaze, 0.88, 1.0, y0=0.26, y1=0.38)
+    return [blaze]
 
 
 def build(lod):
     dome = H.make_hood_shell(lod, base_off=H.BASE_OFF + 0.003, seed=901)
-    # Paint snowy husky facial mask band along the front forehead rim above the brow
-    v = dome["v"]
-    mask = (v[:, 2] > 0.14) & (v[:, 1] < 0.34) & (np.abs(v[:, 0]) < 0.16)
-    paint(dome, slot="hat2", fam="wool", where=mask)
     ear_l = make_husky_ear(lod)
     ear_r = flipx(ear_l)
     parts = [dome, ear_l, ear_r]

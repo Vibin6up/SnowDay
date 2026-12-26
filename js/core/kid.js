@@ -3806,8 +3806,9 @@
       this.react(name);
       if (this === (SD.App && SD.App.kid) || this.speakEmotes) {
         const gender = this.look && this.look.type === "girl" ? "girl" : "boy";
-        if (name === "clap" && SD.A && SD.A.sfx && SD.A.sfx.clap) SD.A.sfx.clap();
+        if (name === "clap" && SD.A && SD.A.sfx && SD.A.sfx.clap) { this._lastClapSfxAt = Date.now(); SD.A.sfx.clap(); }
         if (SD.A && SD.A.playVoiceClip && EMOTE_PHRASES[name]) {
+          this._lastEmoteVoiceAt = Date.now();
           SD.A.playVoiceClip("emote:" + name, gender, EMOTE_PHRASES[name]);
         }
         if (SD.Ach && typeof SD.Ach.track === "function") {
@@ -3918,19 +3919,36 @@
         }
       }
       if (A) {
+        const inChair = !!(this._kit && this._kit.wheelchair) || !!(this.look && (this.look.wheelchair === true || this.look.wheelchair === "wheelchair" || this.look.mobilityAid === "wheelchair"));
         A.p += dt / (DUR[A.type] || 1); const k = Math.min(1, A.p), env = Math.max(0, Math.min(1, k / 0.15, (1 - k) / 0.2)), bump = (a, b) => (k > a && k < b ? Math.sin((k - a) / (b - a) * Math.PI) : 0), T = this.t;
         pose.hy *= 1 - env; pose.ty *= 1 - env; pose.lyA = null; pose.armD = null; RV.env = env;
         if (A.type === "cheer") {
           const j = bump(0.12, 0.5) + bump(0.56, 0.84) * 0.6, jj = Math.sqrt(Math.max(0, j));
-          pose.y += j * 0.55; pose.sq += -0.16 * bump(0, 0.14) + 0.1 * j - 0.12 * bump(0.48, 0.58) - 0.08 * bump(0.84, 0.96);
-          pose.az[0] = -this._armUp * env; pose.az[1] = this._armUp * env; pose.ax[0] = Math.sin(T * 16) * 0.12 * env; pose.ax[1] = -Math.sin(T * 16) * 0.12 * env;
-          pose.crA = null; pose.cr = Math.max(pose.cr, 0.82 * jj);
-          pose.leg[0] = -0.78 * jj; pose.leg[1] = 0.24 * jj;
-          this._lzA[0] = 0.24 * j; this._lzA[1] = 0.24 * j; pose.lzA = this._lzA;
+          if (inChair) {
+            pose.y = 0; pose.spin = 0; pose.rx = 0; pose.roll = 0; pose.sq = 1;
+            pose.az[0] = -this._armUp * env; pose.az[1] = this._armUp * env;
+            pose.ax[0] = Math.sin(T * 16) * 0.12 * env; pose.ax[1] = -Math.sin(T * 16) * 0.12 * env;
+          } else {
+            pose.y += j * 0.55; pose.sq += -0.16 * bump(0, 0.14) + 0.1 * j - 0.12 * bump(0.48, 0.58) - 0.08 * bump(0.84, 0.96);
+            pose.az[0] = -this._armUp * env; pose.az[1] = this._armUp * env; pose.ax[0] = Math.sin(T * 16) * 0.12 * env; pose.ax[1] = -Math.sin(T * 16) * 0.12 * env;
+            pose.crA = null; pose.cr = Math.max(pose.cr, 0.82 * jj);
+            pose.leg[0] = -0.78 * jj; pose.leg[1] = 0.24 * jj;
+            this._lzA[0] = 0.24 * j; this._lzA[1] = 0.24 * j; pose.lzA = this._lzA;
+          }
           pose.hx = -0.18 * env; pose.expr = "open"; pose.joy = k > 0.1 && k < 0.9;
         }
-        else if (A.type === "hop") { const j = bump(0.15, 0.85); pose.y += j * 0.36; pose.sq += -0.14 * bump(0, 0.18) + 0.09 * j - 0.1 * bump(0.84, 1); pose.az[0] = -0.8 * env; pose.az[1] = 0.8 * env; pose.expr = "open"; }
-        else if (A.type === "spin") { const j = bump(0.05, 0.9), e = k * k * (3 - 2 * k); pose.spin = e * TAU; pose.y += j * 0.2; pose.sq += 0.05 * j - 0.08 * bump(0.88, 1); pose.az[0] = -0.9 * env; pose.az[1] = 0.9 * env; pose.expr = "open"; pose.joy = env > 0.85; }
+        else if (A.type === "hop") {
+          const j = bump(0.15, 0.85);
+          if (inChair) { pose.y = 0; pose.spin = 0; pose.rx = 0; pose.roll = 0; pose.sq = 1; }
+          else { pose.y += j * 0.36; pose.sq += -0.14 * bump(0, 0.18) + 0.09 * j - 0.1 * bump(0.84, 1); }
+          pose.az[0] = -0.8 * env; pose.az[1] = 0.8 * env; pose.expr = "open";
+        }
+        else if (A.type === "spin") {
+          const j = bump(0.05, 0.9), e = k * k * (3 - 2 * k);
+          if (inChair) { pose.y = 0; pose.spin = 0; pose.rx = 0; pose.roll = 0; pose.sq = 1; }
+          else { pose.spin = e * TAU; pose.y += j * 0.2; pose.sq += 0.05 * j - 0.08 * bump(0.88, 1); }
+          pose.az[0] = -0.9 * env; pose.az[1] = 0.9 * env; pose.expr = "open"; pose.joy = env > 0.85;
+        }
         else if (A.type === "oops") { pose.az[0] = -0.95 * env; pose.az[1] = 0.95 * env; pose.hz = 0.22 * env; pose.tz = Math.sin(k * Math.PI * 4) * 0.07 * env; pose.sq -= 0.05 * env; pose.expr = "o"; }
         else if (A.type === "sad") { pose.hx = 0.32 * env; pose.sq -= 0.04 * env; pose.az[0] = -0.08; pose.az[1] = 0.08; pose.lean += 0.08 * env; pose.expr = "frown"; }
         else if (A.type === "wave") {
@@ -3969,11 +3987,19 @@
         }
         else if (A.type === "dance") {
           const b = Math.sin(T * 7), b2 = Math.sin(T * 3.5), phC = Math.cos(T * 3.5);
-          pose.y += Math.abs(b) * 0.1 * env; pose.tz = b2 * 0.13 * env; pose.hz = -b2 * 0.12 * env; pose.sq += 0.03 * b * env;
-          pose.az[0] = lerp(-0.18, -1.52 - 0.88 * b2, env); pose.az[1] = lerp(0.18, 1.52 - 0.88 * b2, env);
-          pose.ax[0] = (-0.72 - 0.52 * phC) * env; pose.ax[1] = (-0.72 + 0.52 * phC) * env;
-          this._armDA[0] = this._arm * (0.86 + 0.08 * phC); this._armDA[1] = this._arm * (0.86 - 0.08 * phC); pose.armD = this._armDA;
-          pose.leg[0] = 0.3 * b2 * env; pose.leg[1] = -0.3 * b2 * env; pose.spin = sstep(0.4, 0.75, k) * TAU; pose.expr = "open"; pose.joy = env > 0.9;
+          if (inChair) {
+            pose.y = 0; pose.spin = 0; pose.rx = 0; pose.roll = 0; pose.sq = 1;
+            pose.tz = b2 * 0.08 * env; pose.hz = -b2 * 0.10 * env;
+            pose.az[0] = lerp(-0.18, -1.52 - 0.88 * b2, env); pose.az[1] = lerp(0.18, 1.52 - 0.88 * b2, env);
+            pose.ax[0] = (-0.72 - 0.52 * phC) * env; pose.ax[1] = (-0.72 + 0.52 * phC) * env;
+          } else {
+            pose.y += Math.abs(b) * 0.1 * env; pose.tz = b2 * 0.13 * env; pose.hz = -b2 * 0.12 * env; pose.sq += 0.03 * b * env;
+            pose.az[0] = lerp(-0.18, -1.52 - 0.88 * b2, env); pose.az[1] = lerp(0.18, 1.52 - 0.88 * b2, env);
+            pose.ax[0] = (-0.72 - 0.52 * phC) * env; pose.ax[1] = (-0.72 + 0.52 * phC) * env;
+            this._armDA[0] = this._arm * (0.86 + 0.08 * phC); this._armDA[1] = this._arm * (0.86 - 0.08 * phC); pose.armD = this._armDA;
+            pose.leg[0] = 0.3 * b2 * env; pose.leg[1] = -0.3 * b2 * env; pose.spin = sstep(0.4, 0.75, k) * TAU;
+          }
+          pose.expr = "open"; pose.joy = env > 0.9;
         }
         else if (A.type === "thumbsup") {
           pose.ax[1] = -1.62 * env; pose.az[1] = 0.22 * env; pose.ax[0] = -0.35 * env; pose.az[0] = -0.58 * env;
@@ -3986,20 +4012,33 @@
         }
         else if (A.type === "snowangel") {
           const sw = 0.5 - 0.5 * Math.cos(T * 4.2), dn = sstep(0, 0.16, k) * (1 - sstep(0.86, 1, k));
-          pose.rx = -Math.PI / 2 * dn; pose.y = (0.165 * (this._hs || 1)) * dn;
-          pose.ax[0] = 0.08 * dn; pose.ax[1] = 0.08 * dn;
-          pose.az[0] = -0.16 - (0.32 + 2.48 * sw) * dn; pose.az[1] = 0.16 + (0.32 + 2.48 * sw) * dn;
-          pose.leg[0] = 0.05 * dn; pose.leg[1] = 0.05 * dn; pose.lzA = null; pose.crA = null; pose.cr = 0;
-          pose.lz = 0.72 * sw * dn; pose.sq = 1; pose.expr = "open"; pose.joy = dn > 0.9;
+          if (inChair) {
+            pose.y = 0; pose.spin = 0; pose.rx = 0; pose.roll = 0; pose.sq = 1;
+            pose.ax[0] = -0.25 * dn; pose.ax[1] = -0.25 * dn;
+            pose.az[0] = -0.24 - (0.35 + 1.85 * sw) * dn; pose.az[1] = 0.24 + (0.35 + 1.85 * sw) * dn;
+            pose.expr = "open"; pose.joy = dn > 0.9;
+          } else {
+            pose.rx = -Math.PI / 2 * dn; pose.y = (0.30 * (this._hs || 1)) * dn;
+            pose.ax[0] = 0.08 * dn; pose.ax[1] = 0.08 * dn;
+            pose.az[0] = -0.16 - (0.32 + 2.48 * sw) * dn; pose.az[1] = 0.16 + (0.32 + 2.48 * sw) * dn;
+            pose.leg[0] = 0.05 * dn; pose.leg[1] = 0.05 * dn; pose.lzA = null; pose.crA = null; pose.cr = 0;
+            pose.lz = 0.72 * sw * dn; pose.sq = 1; pose.expr = "open"; pose.joy = dn > 0.9;
+          }
         }
         else if (A.type === "backflip") {
           const prep = bump(0, 0.18), j = bump(0.14, 0.8), e = sstep(0.16, 0.78, k), tk = bump(0.22, 0.72), land = bump(0.76, 0.96);
-          pose.rx = -e * TAU; pose.y += ((this._hip || HIP) * 1.15) * (1 - Math.cos(pose.rx)) + j * 1.35;
-          pose.sq += -0.16 * prep + 0.08 * j - 0.18 * land; pose.cr = Math.max(pose.cr, 0.55 * tk + 0.35 * prep);
-          pose.lean += 0.22 * prep; pose.leg[0] = -0.7 * tk; pose.leg[1] = -0.7 * tk;
-          pose.ax[0] = 0.65 * prep - 1.55 * j; pose.ax[1] = 0.65 * prep - 1.55 * j;
-          pose.az[0] = -0.07 - (1.65 * j + 1.9 * land) * env; pose.az[1] = 0.07 + (1.65 * j + 1.9 * land) * env;
-          pose.hx = (0.2 * prep - 0.25 * j) * env; pose.expr = "open"; pose.joy = k > 0.18 && k < 0.95;
+          if (inChair) {
+            pose.y = 0; pose.spin = 0; pose.rx = 0; pose.roll = 0; pose.sq = 1;
+            pose.az[0] = -0.18 - 1.65 * j * env; pose.az[1] = 0.18 + 1.65 * j * env;
+            pose.hx = -0.16 * j * env; pose.expr = "open"; pose.joy = k > 0.18 && k < 0.95;
+          } else {
+            pose.rx = -e * TAU; pose.y += ((this._hip || HIP) * 1.15) * (1 - Math.cos(pose.rx)) + j * 1.35;
+            pose.sq += -0.16 * prep + 0.08 * j - 0.18 * land; pose.cr = Math.max(pose.cr, 0.55 * tk + 0.35 * prep);
+            pose.lean += 0.22 * prep; pose.leg[0] = -0.7 * tk; pose.leg[1] = -0.7 * tk;
+            pose.ax[0] = 0.65 * prep - 1.55 * j; pose.ax[1] = 0.65 * prep - 1.55 * j;
+            pose.az[0] = -0.07 - (1.65 * j + 1.9 * land) * env; pose.az[1] = 0.07 + (1.65 * j + 1.9 * land) * env;
+            pose.hx = (0.2 * prep - 0.25 * j) * env; pose.expr = "open"; pose.joy = k > 0.18 && k < 0.95;
+          }
         }
         else if (A.type === "juggle") {
           const ph = k * Math.PI * 6, sL = Math.sin(ph), sR = -sL;
@@ -4010,20 +4049,29 @@
           pose.expr = "open"; pose.joy = env > 0.85;
         }
         else if (A.type === "waddle") {
-          const ph = k * Math.PI * 6, sw = Math.sin(ph + 0.7), roll = sw * 0.34 * env;
-          pose.roll = roll; pose.tz = sw * 0.40 * env; pose.hz = -sw * 0.28 * env; pose.hy = sw * 0.22 * env; pose.lean = 0.14 * env;
-          const lL = Math.max(0, -sw), lR = Math.max(0, sw);
-          pose.leg[0] = -lL * 0.56 * env; pose.leg[1] = -lR * 0.56 * env; pose.lz = 0;
-          if (!riding) {
-            this._lzA[0] = (0.08 + lL * 0.32) * env; this._lzA[1] = (0.08 + lR * 0.32) * env; pose.lzA = this._lzA;
-            this._crA[0] = lL * 0.52 * env; this._crA[1] = lR * 0.52 * env; pose.crA = this._crA;
+          const ph = k * Math.PI * 6, sw = Math.sin(ph + 0.7);
+          if (inChair) {
+            pose.y = 0; pose.spin = 0; pose.rx = 0; pose.roll = 0; pose.sq = 1; pose.tz = 0;
+            pose.hz = -sw * 0.16 * env; pose.hy = sw * 0.14 * env; pose.lean = 0.06 * env;
+            pose.ax[0] = (-0.22 + 0.12 * sw) * env; pose.ax[1] = (-0.22 - 0.12 * sw) * env;
+            pose.az[0] = -0.18 - 0.14 * Math.max(0, sw) * env; pose.az[1] = 0.18 + 0.14 * Math.max(0, -sw) * env;
+            pose.expr = "open"; pose.joy = env > 0.85;
+          } else {
+            const roll = sw * 0.34 * env;
+            pose.roll = roll; pose.tz = sw * 0.40 * env; pose.hz = -sw * 0.28 * env; pose.hy = sw * 0.22 * env; pose.lean = 0.14 * env;
+            const lL = Math.max(0, -sw), lR = Math.max(0, sw);
+            pose.leg[0] = -lL * 0.56 * env; pose.leg[1] = -lR * 0.56 * env; pose.lz = 0;
+            if (!riding) {
+              this._lzA[0] = (0.08 + lL * 0.32) * env; this._lzA[1] = (0.08 + lR * 0.32) * env; pose.lzA = this._lzA;
+              this._crA[0] = lL * 0.52 * env; this._crA[1] = lR * 0.52 * env; pose.crA = this._crA;
+            }
+            const armL = (0.96 + 0.30 * sw) * env, armR = (0.96 - 0.30 * sw) * env;
+            pose.ax[0] = (-0.34 + 0.14 * sw) * env; pose.ax[1] = (-0.34 - 0.14 * sw) * env;
+            pose.az[0] = pose.az[0] * (1 - env) - armL; pose.az[1] = pose.az[1] * (1 - env) + armR;
+            const dropY = (HIPX * (this._lw || 1) * Math.sin(Math.abs(roll)) - (1 - Math.cos(roll)) * hip) * 0.65;
+            pose.y = Math.max(0, pose.y + dropY); pose.sq += 0.05 * Math.cos(ph * 2) * env;
+            pose.expr = "open"; pose.joy = env > 0.85;
           }
-          const armL = (0.96 + 0.30 * sw) * env, armR = (0.96 - 0.30 * sw) * env;
-          pose.ax[0] = (-0.34 + 0.14 * sw) * env; pose.ax[1] = (-0.34 - 0.14 * sw) * env;
-          pose.az[0] = pose.az[0] * (1 - env) - armL; pose.az[1] = pose.az[1] * (1 - env) + armR;
-          const dropY = (HIPX * (this._lw || 1) * Math.sin(Math.abs(roll)) - (1 - Math.cos(roll)) * hip) * 0.65;
-          pose.y = Math.max(0, pose.y + dropY); pose.sq += 0.05 * Math.cos(ph * 2) * env;
-          pose.expr = "open"; pose.joy = env > 0.85;
         }
         else if (A.type === "robot") {
           const N = ROBOT_POSES.length, u = k * N, step = Math.min(N - 1, Math.floor(u)), sub = u - step, snap = sstep(0, 0.26, sub);
@@ -4037,13 +4085,23 @@
         }
         else if (A.type === "frostcomet") {
           const prep = bump(0, 0.16), j = bump(0.12, 0.88), e = sstep(0.14, 0.84, k), land = bump(0.84, 0.98);
-          pose.y += j * 1.65; pose.spin = e * TAU * 2; pose.rx = -Math.sin(e * Math.PI) * 0.68;
-          pose.sq += -0.15 * prep + 0.10 * j - 0.16 * land;
-          pose.cr = Math.max(pose.cr, 0.42 * prep + 0.35 * bump(0.2, 0.78));
-          pose.leg[0] = -0.52 * j; pose.leg[1] = 0.38 * j;
-          pose.ax[0] = 0.55 * prep - 2.25 * j; pose.ax[1] = 0.55 * prep - 2.25 * j;
-          pose.az[0] = -0.07 - (1.85 * j + 1.4 * land) * env; pose.az[1] = 0.07 + (1.85 * j + 1.4 * land) * env;
-          pose.hx = (0.18 * prep - 0.24 * j) * env; pose.expr = "open"; pose.joy = k > 0.14 && k < 0.95;
+          if (inChair) {
+            pose.y = 0; pose.spin = 0; pose.rx = 0; pose.roll = 0; pose.sq = 1;
+            pose.ax[0] = -1.65 * j * env; pose.ax[1] = -1.65 * j * env;
+            pose.az[0] = -0.22 - 1.15 * j * env; pose.az[1] = 0.22 + 1.15 * j * env;
+            pose.hx = -0.18 * j * env; pose.expr = "open"; pose.joy = k > 0.14 && k < 0.95;
+          } else {
+            pose.y += j * 1.65; pose.spin = e * TAU * 2; pose.rx = -Math.sin(e * Math.PI) * 0.68;
+            pose.sq += -0.15 * prep + 0.10 * j - 0.16 * land;
+            pose.cr = Math.max(pose.cr, 0.42 * prep + 0.35 * bump(0.2, 0.78));
+            pose.leg[0] = -0.52 * j; pose.leg[1] = 0.38 * j;
+            pose.ax[0] = 0.55 * prep - 2.25 * j; pose.ax[1] = 0.55 * prep - 2.25 * j;
+            pose.az[0] = -0.07 - (1.85 * j + 1.4 * land) * env; pose.az[1] = 0.07 + (1.85 * j + 1.4 * land) * env;
+            pose.hx = (0.18 * prep - 0.24 * j) * env; pose.expr = "open"; pose.joy = k > 0.14 && k < 0.95;
+          }
+        }
+        if (inChair) {
+          pose.y = 0; pose.spin = 0; pose.rx = 0; pose.roll = 0; pose.sq = 1;
         }
         if (A.p >= 1) this.act = null;
         if (riding) {

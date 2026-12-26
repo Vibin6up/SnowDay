@@ -45,18 +45,18 @@ def make_fluff_muff(lod):
         puff_prof = [(0.068, -0.028), (0.080, 0.004), (0.054, 0.034), (0.0, 0.044)]
         cap_prof = None
 
-    puff = lathe(puff_prof, Q(12, 8, 5))
+    puff = lathe(puff_prof, Q(14, 9, 5))
     if lod == 0:
         # Organic fluffy cloud-puff lobes & cozy hand-pressed wool dimples!
         az = np.arctan2(puff["v"][:, 0], puff["v"][:, 2])
-        fluff_wave = 1.0 + 0.055 * np.cos(az * 6.0)
+        fluff_wave = 1.0 + 0.040 * np.cos(az * 6.0)
         puff["v"][:, 0] *= fluff_wave
         puff["v"][:, 2] *= fluff_wave
-        wobble(puff, 0.0045, 0.042, 913)
+        wobble(puff, 0.0032, 0.042, 913)
     paint(puff, slot="fluff", fam="wool")
 
     if cap_prof is not None:
-        cap = lathe(cap_prof, Q(10, 6))
+        cap = lathe(cap_prof, Q(12, 7))
         paint(cap, slot="hat", fam="wool")
         muff = join(puff, cap)
     else:
@@ -75,11 +75,52 @@ def clamp_to_ear_zone(p, ear_center, max_r=0.102):
     return p
 
 
+def make_rear_band(lod, cx, cy, cz):
+    """Cozy solid-colour cable-knit behind-the-head wrap-around band linking both `.cap` muffs cleanly below the hat line."""
+    n = Q(17, 9, 5)
+    amax = np.pi / 2.0
+    ang = np.linspace(-amax, amax, n)
+    s_abs = np.abs(np.sin(ang)) ** 0.88
+    c_val = np.cos(ang)
+    x = np.copysign(cx * s_abs, np.sin(ang))
+    z_start = cz - 0.006
+    z_back = -0.238
+    z = z_start + (z_back - z_start) * (c_val ** 0.96)
+    y_end = cy - 0.006
+    y_mid = 0.008
+    y = y_end + (y_mid - y_end) * (c_val ** 1.05)
+    arc = [(float(xi), float(yi), float(zi)) for xi, yi, zi in zip(x, y, z)]
+    t_abs = np.abs(ang) / amax
+    rads = lerp(0.0145, 0.0115, sstep(0.35, 0.88, t_abs))
+    if lod == 0:
+        rads = rads * (1.0 + 0.10 * np.cos(ang * 12.0))
+    band = tube(arc, rads, Q(6, 4, 3))
+    # Hard clamp top strictly below hat line - cup_cap_top - 0.0025 and z behind band plane
+    band["v"][:, 2] = np.minimum(band["v"][:, 2], K.FIT["band_plane_z"] + 0.002)
+    max_y = K.hat_line_y(band["v"][:, 2]) - K.FIT["cup_cap_top"] - 0.0025
+    band["v"][:, 1] = np.minimum(band["v"][:, 1], max_y)
+    # Clamp radially into rear-band skull tolerance (0.010 .. 0.130)
+    q = band["v"] - C[None, :]
+    k0 = np.linalg.norm(q / R[None, :], axis=1)
+    k1 = np.maximum(np.linalg.norm(q / (R[None, :] ** 2), axis=1), 1e-9)
+    sd = k0 * (k0 - 1.0) / k1
+    g = (q / (R[None, :] ** 2)) / k1[:, None]
+    over = np.maximum(sd - 0.130, 0.0)
+    under = np.maximum(0.010 - sd, 0.0)
+    band["v"] = band["v"] + g * (under - over)[:, None]
+    # Clean solid single-slot knit band (zero vertex-color gradient bleed!)
+    paint(band, slot="hat2", fam="wool")
+    inner_r = np.hypot(band["v"][:, 0], band["v"][:, 2] - C[2])
+    band["ao"] = lerp(0.78, 1.0, sstep(0.220, 0.268, inner_r))
+    return band
+
+
 def build(lod, variant=None):
     muff = make_fluff_muff(lod)
     cx = 0.256
     if variant == "cap":
         # Plush ear puffs seated cleanly over the ear, tucked snugly below the sloping cap hat line (for beanie_muffs!)
+        # Connected by a cozy behind-the-head knit wrap-around band curving smoothly around the nape.
         k = 0.79
         cz = EAR[2] + 0.002
         # Guarantee every vertex <= hat_line_y(z) - cup_cap_top(0.008) while covering the ear cleanly
@@ -90,33 +131,31 @@ def build(lod, variant=None):
         max_y = K.hat_line_y(muff["v"][:, 2]) - K.FIT["cup_cap_top"] - 0.002
         muff["v"][:, 1] = np.minimum(muff["v"][:, 1], max_y)
         shade(muff, 0.86, 1.0)
-        p = join(muff, flipx(muff))
+        band = make_rear_band(lod, cx + 0.002, cy, cz)
+        p = join(band, muff, flipx(muff))
         bake_ao(p, dist=0.06, rays=Q(24, 16, 10), strength=0.45)
         gap = K.hat_line_y(p["v"][:, 2]) - p["v"][:, 1]
         p["ao"] = p["ao"] * lerp(0.70, 1.0, sstep(0.006, 0.048, gap))
         return p
 
-    # Cozy chunky knitted winter headband arcing over the crown (pure knit wool, zero metal slider arms!)
-    n = Q(14, 9, 5)
+    # Cozy chunky knitted winter headband arcing proudly over the crown (pure solid knit wool, zero clipping!)
+    n = Q(16, 9, 5)
     amax = 1.90
     ang = np.linspace(-amax, amax, n)
     t_abs = np.abs(ang) / amax
-    # Hugs safely inside band_inner..band_outer (0.034..0.085) with generous hair clearance
-    offs = lerp(0.062, 0.056, t_abs ** 1.3)
+    # High proud arch strictly inside band_inner..band_outer (0.034..0.085) so full band shows over all 6 hairstyles
+    offs = lerp(0.068, 0.060, t_abs ** 1.3)
     # Chunky cozy knit thickness with gentle cable-knit ripples at LOD0
-    rads = lerp(0.016, 0.013, sstep(0.35, 0.80, t_abs))
+    rads = lerp(0.0170, 0.0135, sstep(0.35, 0.80, t_abs))
     if lod == 0:
-        rads = rads * (1.0 + 0.12 * np.cos(ang * 10.0))
+        rads = rads * (1.0 + 0.10 * np.cos(ang * 10.0))
     arc = [tuple(skull_point(a, o)) for a, o in zip(ang, offs)]
     band = tube(arc, rads, Q(6, 4, 3))
     # Widen softly front-to-back into a flat knit winter strap strictly inside +/-0.036 slab (< 0.040!)
-    band["v"][:, 2] = ZB + np.clip((band["v"][:, 2] - ZB) * Q(1.85, 1.75, 1.50), -0.036, 0.036)
+    band["v"][:, 2] = ZB + np.clip((band["v"][:, 2] - ZB) * Q(1.90, 1.78, 1.50), -0.036, 0.036)
     paint(band, slot="hat2", fam="wool")
-    # Cozy contrast knit trim stripe near the ear muff joins
-    ab = np.abs(np.arctan2(band["v"][:, 0], band["v"][:, 1] - C[1]))
-    paint(band, slot="hat", fam="wool", where=(ab > 1.35))
     inner_r = np.hypot(band["v"][:, 0], band["v"][:, 1] - C[1])
-    band["ao"] = lerp(0.76, 1.0, sstep(0.240, 0.278, inner_r))
+    band["ao"] = lerp(0.78, 1.0, sstep(0.246, 0.285, inner_r))
 
     muff = xf(muff, t=(cx, EAR[1] - 0.002, EAR[2] + 0.002), rot=(0.0, -0.06, 0.0))
     clamp_to_ear_zone(muff, EAR, max_r=0.102)

@@ -82,7 +82,7 @@
 .sd-ew[hidden]{display:none !important;}
 .sd-ew-dialog{
   position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;
-  width:min(420px,100%);max-height:100%;padding:16px;
+  width:min(420px,100%);max-height:calc(100vh - 24px);overflow-y:auto;padding:16px;
   border:3px solid var(--ew-ink);border-radius:28px;
   background:linear-gradient(180deg,#ffffff 0%,#eef7ff 65%,#dceeff 100%);
   box-shadow:0 16px 32px rgba(22,40,92,.28),0 6px 0 var(--ew-ink),var(--ew-hi);
@@ -106,7 +106,7 @@
 }
 .sd-ew-close:hover{transform:scale(1.06);}
 .sd-ew-close:active{transform:translateY(2px) scale(0.95);box-shadow:0 1px 0 var(--ew-ink);}
-.sd-ew-close:focus-visible{outline:4px solid var(--ew-sun);outline-offset:2px;}
+.sd-ew-close:focus-visible{outline:3px solid #1d2b4f;outline-offset:2px;box-shadow:0 0 0 6px #ffcf4a,0 3px 0 var(--ew-ink);}
 .sd-ew-stage{
   position:relative;width:calc(var(--ew-radius) * 2 + 76px);height:calc(var(--ew-radius) * 2 + 76px);
   max-width:100%;display:grid;place-items:center;
@@ -118,44 +118,65 @@
   pointer-events:none;
 }
 .sd-ew-center{
-  position:relative;z-index:1;width:128px;min-height:128px;padding:10px;
+  position:relative;z-index:2;width:142px;height:142px;min-height:142px;padding:12px;
+  box-sizing:border-box;
   border:3px solid var(--ew-ink);border-radius:50%;
   background:linear-gradient(180deg,#ffffff,#e6f4ff);
   box-shadow:0 5px 0 rgba(29,43,79,.14),var(--ew-hi);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px;
-  pointer-events:none;
+  color:var(--ew-ink);font-family:var(--ew-display);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:3px;
+  pointer-events:auto;cursor:pointer;user-select:none;touch-action:manipulation;
+  transform:scale(1);
+  transition:transform 140ms cubic-bezier(0.22,1.38,0.36,1),background-color 140ms ease,box-shadow 140ms ease;
 }
-.sd-ew-center-icon{font-size:34px;line-height:1.1;}
-.sd-ew-center-label{font:700 16px/1.15 var(--ew-display);color:var(--ew-ink);overflow-wrap:anywhere;}
-.sd-ew-list{position:absolute;inset:0;z-index:2;}
+.sd-ew-center:hover{background:linear-gradient(180deg,#fff9dc,#ffe994);transform:scale(1.04);}
+.sd-ew-center:active{transform:scale(0.95);box-shadow:0 2px 0 rgba(29,43,79,.18);}
+.sd-ew-center:focus-visible{outline:3px solid #1d2b4f;outline-offset:2px;box-shadow:0 0 0 6px #ffcf4a,0 5px 0 rgba(29,43,79,.14);}
+.sd-ew-center[data-locked="true"]{
+  border-style:dashed;
+  background:linear-gradient(180deg,#e4ecf6 0%,#d3e0f0 100%);
+  opacity:.86;
+  cursor:default;
+}
+.sd-ew-center[data-locked="true"]:hover{background:linear-gradient(180deg,#e4ecf6 0%,#d3e0f0 100%);transform:scale(1);}
+.sd-ew-center-icon{font-size:34px;line-height:1.1;pointer-events:none;}
+.sd-ew-center-label{font:700 16px/1.15 var(--ew-display);max-width:100%;color:var(--ew-ink);overflow-wrap:break-word;word-break:normal;pointer-events:none;}
+.sd-ew-list{position:absolute;inset:0;z-index:3;pointer-events:none;}
 .sd-ew-item{
-  position:absolute;left:50%;top:50%;z-index:2;
+  position:absolute;
+  left:calc(50% + var(--ew-radius) * var(--ew-x, 0));
+  top:calc(50% + var(--ew-radius) * var(--ew-y, -1));
+  margin:-26px 0 0 -26px;
+  z-index:3;box-sizing:border-box;
   min-width:52px;min-height:52px;width:52px;height:52px;padding:4px;
   border:3px solid var(--ew-ink);border-radius:50%;
   background:linear-gradient(180deg,#ffffff 0%,#f0f8ff 70%,#dbeeff 100%);
   box-shadow:0 4px 0 var(--ew-ink),var(--ew-hi);
   color:var(--ew-ink);font:700 24px/1 var(--ew-display);
   display:inline-flex;align-items:center;justify-content:center;flex-direction:column;gap:2px;
-  cursor:pointer;user-select:none;touch-action:manipulation;
-  transform:translate(-50%,-50%) rotate(var(--ew-angle,0deg)) translateY(calc(var(--ew-radius) * -1)) rotate(calc(var(--ew-angle,0deg) * -1)) scale(1);
-  transition:transform 180ms cubic-bezier(0.22,1.38,0.36,1),opacity 160ms ease,box-shadow 140ms ease,background-color 140ms ease;
+  cursor:pointer;user-select:none;touch-action:manipulation;pointer-events:auto;
+  transform:scale(1);
+  transition:transform 140ms cubic-bezier(0.22,1.38,0.36,1),opacity 160ms ease,box-shadow 140ms ease,background-color 140ms ease;
 }
 .sd-ew-item-icon,.sd-ew-item-label{pointer-events:none;}
 .sd-ew-item-label{display:none;font:700 12px/1.05 var(--ew-display);text-align:center;}
 .sd-ew-item:hover,.sd-ew-item[data-active="true"]{
-  z-index:3;
+  z-index:4;
   background:linear-gradient(180deg,#fff3b8 0%,#ffdf6b 100%);
-  transform:translate(-50%,-50%) rotate(var(--ew-angle,0deg)) translateY(calc(var(--ew-radius) * -1)) rotate(calc(var(--ew-angle,0deg) * -1)) scale(1.1);
+  transform:scale(1.1);
 }
 .sd-ew-item:active{
-  transform:translate(-50%,-50%) rotate(var(--ew-angle,0deg)) translateY(calc(var(--ew-radius) * -1)) rotate(calc(var(--ew-angle,0deg) * -1)) scale(0.92);
+  transform:scale(0.92);
   box-shadow:0 1px 0 var(--ew-ink);
 }
-.sd-ew-item:focus-visible{outline:4px solid var(--ew-sun);outline-offset:3px;z-index:4;}
+.sd-ew-item:focus-visible{outline:3px solid #1d2b4f;outline-offset:2px;box-shadow:0 0 0 6px #ffcf4a,0 4px 0 var(--ew-ink);z-index:5;}
 .sd-ew-item[data-locked="true"]{
-  opacity:.74;
-  background:linear-gradient(180deg,#f1f5f9 0%,#dde7f3 100%);
+  opacity:.95;
+  background:linear-gradient(180deg,#cdddf2 0%,#b4cae8 100%);
   border-style:dashed;
+}
+.sd-ew-item[data-locked="true"] .sd-ew-item-icon{
+  filter:drop-shadow(0 1px 2px rgba(29,43,79,.36));
 }
 .sd-ew-item[data-locked="true"]::before{
   content:"\\1F512";position:absolute;right:-5px;bottom:-5px;
@@ -184,11 +205,17 @@
 .sd-ew[data-layout="grid"] .sd-ew-stage{width:100%;height:auto;display:block;}
 .sd-ew[data-layout="grid"] .sd-ew-ring,.sd-ew[data-layout="grid"] .sd-ew-center{display:none;}
 .sd-ew[data-layout="grid"] .sd-ew-list{
-  position:static;display:grid;grid-template-columns:repeat(var(--ew-cols,4),minmax(0,1fr));gap:10px;width:100%;
+  position:static;display:grid;grid-template-columns:repeat(var(--ew-cols,4),minmax(0,1fr));grid-auto-rows:1fr;gap:10px;width:100%;pointer-events:auto;
+}
+.sd-ew[data-layout="grid"] .sd-ew-item:nth-child(13):last-child{
+  grid-column:2 / span 2;
 }
 .sd-ew[data-layout="grid"] .sd-ew-item{
-  position:relative;left:auto;top:auto;width:100%;min-width:48px;min-height:58px;height:auto;padding:8px 4px;
+  position:relative;left:auto;top:auto;margin:0;width:100%;min-width:48px;min-height:58px;height:auto;padding:8px 4px;
   border-radius:18px;transform:scale(1);
+}
+.sd-ew[data-layout="grid"] .sd-ew-item[data-locked="true"]::before{
+  top:-6px;bottom:auto;right:-6px;
 }
 .sd-ew[data-layout="grid"] .sd-ew-item-label{display:block;}
 .sd-ew[data-layout="grid"] .sd-ew-item:hover,.sd-ew[data-layout="grid"] .sd-ew-item[data-active="true"]{transform:scale(1.04);}
@@ -197,10 +224,14 @@
   .sd-ew-dialog{width:min(520px,100%);padding:12px;}
   .sd-ew-stage{width:100%;height:auto;display:block;}
   .sd-ew-ring,.sd-ew-center{display:none;}
-  .sd-ew-list{position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;}
+  .sd-ew-list{position:static;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:8px;width:100%;pointer-events:auto;}
+  .sd-ew-item:nth-child(13):last-child{grid-column:2 / span 2;}
   .sd-ew-item{
-    position:relative;left:auto;top:auto;width:100%;min-width:44px;min-height:52px;height:auto;padding:6px 2px;
+    position:relative;left:auto;top:auto;margin:0;width:100%;min-width:44px;min-height:52px;height:auto;padding:6px 2px;
     border-radius:16px;transform:scale(1);
+  }
+  .sd-ew-item[data-locked="true"]::before{
+    top:-6px;bottom:auto;right:-6px;
   }
   .sd-ew-item-label{display:block;font-size:11px;}
   .sd-ew-item:hover,.sd-ew-item[data-active="true"]{transform:scale(1.03);}
@@ -208,38 +239,32 @@
 }
 .sd-ew[data-reduce-motion="true"] .sd-ew-dialog,
 .sd-ew[data-reduce-motion="true"] .sd-ew-close,
+.sd-ew[data-reduce-motion="true"] .sd-ew-center,
 .sd-ew[data-reduce-motion="true"] .sd-ew-item,
 .sd-ew[data-calm="true"] .sd-ew-dialog,
 .sd-ew[data-calm="true"] .sd-ew-close,
+.sd-ew[data-calm="true"] .sd-ew-center,
 .sd-ew[data-calm="true"] .sd-ew-item{
   transition:none !important;animation:none !important;
 }
 .sd-ew[data-reduce-motion="true"] .sd-ew-item:hover,
 .sd-ew[data-reduce-motion="true"] .sd-ew-item[data-active="true"],
 .sd-ew[data-reduce-motion="true"] .sd-ew-item:active,
+.sd-ew[data-reduce-motion="true"] .sd-ew-center:hover,
+.sd-ew[data-reduce-motion="true"] .sd-ew-center:active,
 .sd-ew[data-reduce-motion="true"] .sd-ew-close:hover,
 .sd-ew[data-reduce-motion="true"] .sd-ew-close:active,
 .sd-ew[data-calm="true"] .sd-ew-item:hover,
 .sd-ew[data-calm="true"] .sd-ew-item[data-active="true"],
 .sd-ew[data-calm="true"] .sd-ew-item:active,
-.sd-ew[data-calm="true"] .sd-ew-close:hover,
-.sd-ew[data-calm="true"] .sd-ew-close:active{
-  transform:translate(-50%,-50%) rotate(var(--ew-angle,0deg)) translateY(calc(var(--ew-radius) * -1)) rotate(calc(var(--ew-angle,0deg) * -1));
-}
-.sd-ew[data-reduce-motion="true"][data-layout="grid"] .sd-ew-item:hover,
-.sd-ew[data-reduce-motion="true"][data-layout="grid"] .sd-ew-item[data-active="true"],
-.sd-ew[data-reduce-motion="true"][data-layout="grid"] .sd-ew-item:active,
-.sd-ew[data-calm="true"][data-layout="grid"] .sd-ew-item:hover,
-.sd-ew[data-calm="true"][data-layout="grid"] .sd-ew-item[data-active="true"],
-.sd-ew[data-calm="true"][data-layout="grid"] .sd-ew-item:active,
-.sd-ew[data-reduce-motion="true"] .sd-ew-close:hover,
-.sd-ew[data-reduce-motion="true"] .sd-ew-close:active,
+.sd-ew[data-calm="true"] .sd-ew-center:hover,
+.sd-ew[data-calm="true"] .sd-ew-center:active,
 .sd-ew[data-calm="true"] .sd-ew-close:hover,
 .sd-ew[data-calm="true"] .sd-ew-close:active{
   transform:none;
 }
 @media (prefers-reduced-motion:reduce){
-  .sd-ew-dialog,.sd-ew-close,.sd-ew-item{transition:none !important;animation:none !important;}
+  .sd-ew-dialog,.sd-ew-close,.sd-ew-center,.sd-ew-item{transition:none !important;animation:none !important;}
 }
 `;
 
@@ -261,6 +286,7 @@
   }
 
   function detectCalm() {
+    if (SD.save && SD.save.settings && SD.save.settings.calmMode) return true;
     return !!(SD.Access && typeof SD.Access.is === "function" && SD.Access.is("sensoryCalm"));
   }
 
@@ -867,9 +893,11 @@
     ring.className = "sd-ew-ring";
     ring.setAttribute("aria-hidden", "true");
 
-    const center = doc.createElement("div");
+    const center = doc.createElement("button");
+    center.type = "button";
     center.className = "sd-ew-center";
-    center.setAttribute("aria-hidden", "true");
+    center.setAttribute("tabindex", "-1");
+    center.setAttribute("aria-label", "Play " + EMOTES[0].label);
 
     const centerIcon = doc.createElement("span");
     centerIcon.className = "sd-ew-center-icon";
@@ -898,7 +926,11 @@
       btn.setAttribute("aria-label", emote.ariaLabel);
       btn.setAttribute("tabindex", i === 0 ? "0" : "-1");
       if (btn.style && typeof btn.style.setProperty === "function") {
-        btn.style.setProperty("--ew-angle", ((i * 360) / EMOTES.length).toFixed(3) + "deg");
+        const angleDeg = (i * 360) / EMOTES.length;
+        const rad = ((angleDeg - 90) * Math.PI) / 180;
+        btn.style.setProperty("--ew-angle", angleDeg.toFixed(3) + "deg");
+        btn.style.setProperty("--ew-x", Math.cos(rad).toFixed(6));
+        btn.style.setProperty("--ew-y", Math.sin(rad).toFixed(6));
       }
 
       const iconEl = doc.createElement("span");
@@ -987,7 +1019,10 @@
       const focusedInfo = ui.getEmoteState(st.activeIndex);
       centerIcon.textContent = focused.icon;
       centerLabel.textContent = focused.label + (focusedInfo && focusedInfo.locked ? " \uD83D\uDD12" : "");
-      status.textContent = (focusedInfo && focusedInfo.locked) ? (focusedInfo.notice || st.lastNotice || "") : (st.lastNotice || "");
+      center.setAttribute("aria-label", (focusedInfo && focusedInfo.locked) ? focusedInfo.ariaLabel : ("Play " + focused.label));
+      center.setAttribute("data-locked", String(!!(focusedInfo && focusedInfo.locked)));
+      const lockedMsg = (focusedInfo && focusedInfo.locked) ? (focusedInfo.notice || st.lastNotice || "") : "";
+      status.textContent = lockedMsg || st.lastNotice || "Tap an emote!";
 
       for (let i = 0; i < buttons.length; i++) {
         const btn = buttons[i];
@@ -1050,6 +1085,10 @@
     }
 
     const onCloseClick = () => { ui.close("button"); };
+    const onCenterClick = () => {
+      ui.select(ui.getState().activeIndex);
+      if (ui.isOpen()) focusActive();
+    };
     const onBackdropClick = (e) => {
       if (e && e.target === el) ui.close("backdrop");
     };
@@ -1058,6 +1097,11 @@
       if (ui.isOpen()) focusActive();
     };
     const onItemFocus = (i) => () => {
+      ui.focusIndex(i);
+      refresh();
+    };
+    const onItemPointerEnter = (i) => () => {
+      if (!ui.isOpen()) return;
       ui.focusIndex(i);
       refresh();
     };
@@ -1081,16 +1125,21 @@
 
     const itemClicks = [];
     const itemFocuses = [];
+    const itemEnters = [];
     closeBtn.addEventListener("click", onCloseClick);
+    center.addEventListener("click", onCenterClick);
     el.addEventListener("click", onBackdropClick);
     dialog.addEventListener("keydown", onKeyDown, true);
     for (let i = 0; i < buttons.length; i++) {
       const clickFn = onItemClick(i);
       const focusFn = onItemFocus(i);
+      const enterFn = onItemPointerEnter(i);
       itemClicks.push(clickFn);
       itemFocuses.push(focusFn);
+      itemEnters.push(enterFn);
       buttons[i].addEventListener("click", clickFn);
       buttons[i].addEventListener("focus", focusFn);
+      buttons[i].addEventListener("pointerenter", enterFn);
     }
 
     syncMotion();
@@ -1112,11 +1161,13 @@
       stopTick();
       stopScan();
       closeBtn.removeEventListener("click", onCloseClick);
+      center.removeEventListener("click", onCenterClick);
       el.removeEventListener("click", onBackdropClick);
       dialog.removeEventListener("keydown", onKeyDown, true);
       for (let i = 0; i < buttons.length; i++) {
         buttons[i].removeEventListener("click", itemClicks[i]);
         buttons[i].removeEventListener("focus", itemFocuses[i]);
+        buttons[i].removeEventListener("pointerenter", itemEnters[i]);
       }
       if (typeof el.remove === "function") {
         el.remove();

@@ -92,21 +92,38 @@ def make_santa_buckle(lod):
 def build(lod):
     seg = Q(16, 10, 6)
     if lod == 0:
-        rows = [(0.614, 0.145, 0.120, 0.002)] + FULL
+        # Raised plush snowy fur hem cuff with razor-crisp transition ring at y=0.665 -> 0.669!
+        rows = [
+            (0.614, 0.145, 0.120, 0.002),
+            (0.618, 0.252, 0.198, 0.002),
+            (0.642, 0.258, 0.204, 0.003),
+            (0.664, 0.254, 0.200, 0.003),
+            (0.669, 0.241, 0.188, 0.003),
+        ] + FULL[2:]
     elif lod == 1:
-        rows = [(0.614, 0.145, 0.120, 0.002)] + [FULL[i] for i in (0, 1, 3, 5, 7, 8, 10, 12)]
+        rows = [
+            (0.614, 0.145, 0.120, 0.002),
+            (0.620, 0.254, 0.200, 0.002),
+            (0.664, 0.254, 0.200, 0.003),
+            (0.669, 0.241, 0.188, 0.003),
+        ] + [FULL[i] for i in (3, 5, 7, 8, 10, 12)]
     else:
-        rows = [FULL[i] for i in (0, 3, 5, 8, 12)]
+        rows = [
+            (0.618, 0.252, 0.198, 0.002),
+            (0.664, 0.250, 0.196, 0.003),
+        ] + [FULL[i] for i in (3, 5, 8, 12)]
 
     body = G.trunk(rows, seg, pw=PW)
     v = body["v"]
-    hem_fur = v[:, 1] < 0.668
+    hem_fur = v[:, 1] < 0.666
     paint(body, slot="main", fam="wool")
     paint(body, slot="fluff", fam="wool", where=hem_fur)
     if lod == 0:
-        # Pillowy white fur puff around the coat's bottom hem
-        bot_m = hem_fur & (v[:, 1] > 0.616)
-        v[:, [0, 2]] = np.where(bot_m[:, None], v[:, [0, 2]] * 1.036, v[:, [0, 2]])
+        # Subtle organic faux-fur puff undulation around the coat's bottom hem
+        bot_m = hem_fur & (v[:, 1] > 0.617)
+        ang = np.arctan2(v[:, 0], v[:, 2] + 0.002)
+        puff = 1.0 + 0.018 * np.cos(ang * 8.0)
+        v[:, [0, 2]] = np.where(bot_m[:, None], v[:, [0, 2]] * puff[:, None], v[:, [0, 2]])
         G.recalc_normals(body)
     G.trunk_weights(body, hem_follows_thighs=0.62)
 
@@ -183,6 +200,7 @@ def build(lod):
     if lod < 2:
         G.line_ao(p, p["v"][:, 1], 0.874, 0.009, 0.30)
         G.line_ao(p, p["v"][:, 1], 0.936, 0.009, 0.26)
+        G.line_ao(p, p["v"][:, 1], 0.669, 0.008, 0.32)
     return p
 
 

@@ -1,5 +1,6 @@
 {
   "voice": "af_heart",
+  "version": 4,
   "speed": 0.95,
   "bitrate": "32k",
   "phrases": {
